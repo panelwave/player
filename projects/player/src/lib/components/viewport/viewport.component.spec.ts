@@ -1891,6 +1891,33 @@ describe('ViewportComponent', () => {
       expect(item.url).toBe(selectImageVariantForWidth(variants, width)!.src);
     });
 
+    it('warms the next panel’s clip start and poster in panel view', () => {
+      const preloadService = TestBed.inject(PreloadService);
+      const manifestService = TestBed.inject(ManifestService);
+      const addSpy = spyOn(preloadService, 'add');
+      spyOn(manifestService, 'getAsset').and.returnValue({
+        id: 'vid-next',
+        category: 'video',
+        poster: { src: 'next-poster.jpg' },
+        variants: [{ src: 'next-rev.mp4', direction: 'reverse' }, { src: 'next.mp4' }],
+      } as never);
+      spyOn(component, 'getContainerWidth').and.returnValue(700);
+
+      component.viewMode = 'panel';
+      component.graph = { entry: 'pa', edges: [{ from: 'pa', to: 'pb' }] };
+      component.panels = {
+        pb: { layers: [{ id: 'layer-video', kind: 'video', assetId: 'vid-next' }] } as unknown as Panel,
+      };
+      component.currentPanelId = 'pa';
+      component.panel = mockPanel;
+      component.ngOnChanges(panelChange(null, mockPanel));
+
+      const items = addSpy.calls.allArgs().map(([item]) => item);
+      expect(items).toContain(jasmine.objectContaining({ id: 'video:next.mp4', type: 'video', priority: 'high', panelId: 'pb' }));
+      expect(items).toContain(jasmine.objectContaining({ id: 'next-poster.jpg', type: 'image', panelId: 'pb' }));
+      expect(items.some((i) => i.id.includes('next-rev'))).toBeFalse();
+    });
+
     it('warms the host look-ahead (preloadTargets) at each target’s width share, in page view too', () => {
       const preloadService = TestBed.inject(PreloadService);
       const manifestService = TestBed.inject(ManifestService);

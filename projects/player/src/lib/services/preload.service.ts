@@ -379,18 +379,51 @@ export class PreloadService {
   }
 
   /**
-   * Preload video
+   * Warm the start of a video: buffer until the browser could play it
+   * (`canplay`), then release the element. The fetched range stays in the
+   * HTTP/media cache, so the layer that mounts next starts without a stall.
+   * Only metadata is fetched on 2G; nothing on data-saver (the queue is
+   * already stopped there). Gives up after `VIDEO_WARMUP_MS`.
    */
   private async preloadVideo(url: string): Promise<void> {
+    const slow = this.networkInfo?.effectiveType === '2g' || this.networkInfo?.effectiveType === 'slow-2g';
     return new Promise((resolve, reject) => {
       const video = document.createElement('video');
+      video.muted = true;
+      video.preload = slow ? 'metadata' : 'auto';
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const release = () => {
+        if (timer) clearTimeout(timer);
+        video.removeAttribute('src');
+        video.load();
+      };
+      video.addEventListener(
+        slow ? 'loadedmetadata' : 'canplay',
+        () => {
+          release();
+          resolve();
+        },
+        { once: true }
+      );
+      video.addEventListener(
+        'error',
+        () => {
+          release();
+          reject(new Error('Video load failed'));
+        },
+        { once: true }
+      );
+      timer = setTimeout(() => {
+        release();
+        resolve();
+      }, PreloadService.VIDEO_WARMUP_MS);
       video.src = url;
-      video.preload = 'metadata';
-      video.addEventListener('loadedmetadata', () => resolve(), { once: true });
-      video.addEventListener('error', () => reject(new Error('Video load failed')), { once: true });
       video.load();
     });
   }
+
+  /** Longest a clip warm-up may hold a preload slot. */
+  static readonly VIDEO_WARMUP_MS = 15_000;
 
   /**
    * Detect network connection

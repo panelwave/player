@@ -738,6 +738,10 @@ export class ViewportComponent implements OnChanges, OnDestroy {
 
     targets.forEach((target, index) => {
       for (const layer of target.panel.layers ?? []) {
+        if (layer.kind === 'video' && this.viewMode === 'panel' && typeof layer.assetId === 'string') {
+          this.preloadVideoLayer(layer.assetId, target.panelId, index);
+          continue;
+        }
         if (layer.kind !== 'image' || typeof layer.assetId !== 'string') {
           continue;
         }
@@ -754,6 +758,28 @@ export class ViewportComponent implements OnChanges, OnDestroy {
         }
       }
     });
+  }
+
+  /**
+   * Panel view: warm the start of the next panels' clips (the forward variant
+   * the layer will play, not only its metadata) and their posters, so a
+   * series of short clips — an imported film — plays on without a stall.
+   * Streaming (HLS) variants are left to the player; the preload service
+   * skips clips on data-saver and 2G connections.
+   */
+  private preloadVideoLayer(assetId: string, panelId: string, index: number): void {
+    const asset = this.manifestService.getAsset(assetId, this.locale) as
+      | { category?: string; poster?: { src?: string }; variants?: Array<{ src?: string; direction?: string; streaming?: boolean }> }
+      | undefined;
+    if (asset?.category !== 'video') return;
+    const forward = asset.variants?.find((v) => v.direction !== 'reverse') ?? asset.variants?.[0];
+    const priority = index < 2 ? 'high' : index < 6 ? 'medium' : 'low';
+    if (asset.poster?.src) {
+      this.preloadService.add({ id: asset.poster.src, type: 'image', url: this.assetUrlService.resolve(asset.poster.src, 'image'), priority, panelId });
+    }
+    if (forward?.src && !forward.streaming) {
+      this.preloadService.add({ id: `video:${forward.src}`, type: 'video', url: this.assetUrlService.resolve(forward.src, 'video'), priority, panelId });
+    }
   }
 
   /**

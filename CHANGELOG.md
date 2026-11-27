@@ -8,6 +8,12 @@ semver. The reader-facing product changelog lives on the docs site
 ## [Unreleased]
 
 ### Added
+- **Video clips play on without a stall (panel view).** The look-ahead now
+  warms the start of the next panels' clips — the variant the layer will play,
+  buffered until it could start (`canplay`), not only its metadata — and their
+  posters, within `settings.preload.panelsAhead`. A film imported as one clip
+  per shot reads as a continuous sequence. Streaming (HLS) variants are left
+  alone; on 2G only the metadata is read, on data-saver nothing.
 - **Panel borders (format 1.14).** The player now draws the line around
   every panel — in page, panel and canvas view, and therefore in every print
   export (PDF, CBZ, webtoon, EPUB, KDP) rendered through the standalone

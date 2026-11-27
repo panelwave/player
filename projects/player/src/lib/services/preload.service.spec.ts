@@ -344,6 +344,55 @@ describe('PreloadService', () => {
     });
   });
 
+  describe('video warm-up', () => {
+    /** A stand-in <video> that records what the service sets and lets the test fire events. */
+    function fakeVideo() {
+      const listeners: Record<string, () => void> = {};
+      const el = {
+        muted: false,
+        preload: '',
+        src: '',
+        load: jasmine.createSpy('load'),
+        removeAttribute: jasmine.createSpy('removeAttribute'),
+        addEventListener: (type: string, fn: () => void) => (listeners[type] = fn),
+        fire: (type: string) => listeners[type]?.(),
+      };
+      return el;
+    }
+
+    function startVideo(effectiveType?: string) {
+      const el = fakeVideo();
+      const create = document.createElement.bind(document);
+      spyOn(document, 'createElement').and.callFake(((tag: string) => (tag === 'video' ? el : create(tag))) as never);
+      if (effectiveType) {
+        (service as unknown as { networkInfo: unknown }).networkInfo = { effectiveType, downlink: 1, rtt: 300, saveData: false };
+      }
+      const statuses: PreloadStatus[] = [];
+      service.status$.subscribe((s) => statuses.push(s));
+      service.add({ id: 'video:clip.mp4', type: 'video', url: 'https://cdn.test/clip.mp4', priority: 'high' });
+      return { el, statuses };
+    }
+
+    it('buffers the start until the clip can play, then releases the element', async () => {
+      const { el, statuses } = startVideo();
+      expect(el.preload).toBe('auto');
+      expect(el.muted).toBeTrue();
+      expect(el.src).toBe('https://cdn.test/clip.mp4');
+      el.fire('canplay');
+      await new Promise((r) => setTimeout(r, 0));
+      expect(el.removeAttribute).toHaveBeenCalledWith('src');
+      expect(statuses.map((s) => s.status)).toContain('loaded');
+    });
+
+    it('only reads the metadata on 2G', async () => {
+      const { el, statuses } = startVideo('2g');
+      expect(el.preload).toBe('metadata');
+      el.fire('loadedmetadata');
+      await new Promise((r) => setTimeout(r, 0));
+      expect(statuses.map((s) => s.status)).toContain('loaded');
+    });
+  });
+
   describe('getQueueStatus', () => {
     it('should return queue statistics', () => {
       const status = service.getQueueStatus();
