@@ -20,7 +20,7 @@ semver. The reader-facing product changelog lives on the docs site
     fit. The first `---` line starts the second column. Otherwise the text
     is one centred column, narrower than a wide portrait page and full
     width on a phone.
-  - **Too long:** two columns that don't fit shrink a little, then fall back
+  - **Too long:** two columns that don't fit shrink (down to 70 %), then fall back
     to one scrolling column. Print shrinks them to fit.
   - **Code:** the page canvas (page view) and `pw-viewport` (panel view)
     carry the page's reading size as `data-pw-reading-px` and

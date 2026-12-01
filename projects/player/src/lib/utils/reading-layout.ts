@@ -37,8 +37,8 @@ export const READING_MEASURE_EM = 33;
 export const READING_MIN_COLUMN_EM = 20;
 /** Space between the two columns. */
 export const READING_COLUMN_GAP_EM = 2.5;
-/** Screen: two columns that do not fit shrink to this before they fall back to one scrolling column. */
-export const READING_MIN_SHRINK = 0.85;
+/** Screen: two columns that do not fit shrink to this (70 % of the reading size) before they fall back to one scrolling column. */
+export const READING_MIN_SHRINK = 0.7;
 
 /**
  * Body text size (px of the page's format frame) for a 10.5 pt style. Unknown
