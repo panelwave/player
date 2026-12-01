@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { SpeechBubblesComponent, clampCenter, MIN_LETTERING_PX } from './speech-bubbles.component';
+import { SpeechBubblesComponent, clampCenter, clampCenterIn, MIN_LETTERING_PX } from './speech-bubbles.component';
 import { ManifestService } from '../../../services/manifest.service';
 import { artworkLetteringScale } from '../../../utils/balloon-config';
 import type { SpeechBubble } from '../../../types';
@@ -227,6 +227,13 @@ describe('SpeechBubblesComponent', () => {
       expect(clampCenter(95, 40, 100)).toBe(80);
       expect(clampCenter(50, 40, 100)).toBe(50);
       expect(clampCenter(5, 120, 100)).toBe(50);
+    });
+
+    it('clampCenterIn keeps the span inside [lo, hi] (a frame inside the panel)', () => {
+      expect(clampCenterIn(10, 40, 100, 300)).toBe(120);
+      expect(clampCenterIn(295, 40, 100, 300)).toBe(280);
+      expect(clampCenterIn(200, 40, 100, 300)).toBe(200);
+      expect(clampCenterIn(0, 400, 100, 300)).toBe(200);
     });
   });
 
@@ -580,6 +587,47 @@ describe('SpeechBubblesComponent body anchoring', () => {
       const bottom = toContainer({ x: 0, y: vb[1] + vb[3] }).y;
       expect(authoredTipY).toBeGreaterThanOrEqual(top - 1);
       expect(authoredTipY).toBeLessThanOrEqual(bottom + 1);
+    });
+
+    it('a framed placement (schema 1.13) keeps the boosted body inside the FRAME, not the image box', () => {
+      // The image box is 375 × 600; the page shows only its middle band
+      // (vy 0.3, vh 0.4 → y 180…420). The balloon sits just inside the
+      // frame's top, its tail pointing down: boosted about the tip, the body
+      // grows upward past the frame — it must slide down into it.
+      component.containerWidth = 375;
+      component.containerHeight = 600;
+      component.visibleY = 0.3;
+      component.visibleH = 0.4;
+      component.anchorTailTip = true;
+      component.readingScale = 0.2;
+      component.bubbles = [asBubble({
+        id: 'b1',
+        text: { 'en-US': 'Fourteen coming! Bus into the barrier, multiple crush injuries.' },
+        shape: { x: 0.3, y: 0.31, w: 0.2, h: 0.04 },
+        balloonConfig: { fontFamily: 'Arial, sans-serif', fontSize: 12, maxWidth: 200, maxHeight: 100, tail: { position: 180, length: 45 } },
+      })];
+      component.renderAllBalloons();
+      const w = fixture.nativeElement.querySelector('.speech-bubble-wrapper') as HTMLElement;
+      expect(w.style.transform).toBe(`scale(${MIN_LETTERING_PX / 12})`);
+      expect(toContainer({ x: 0, y: 0 }).y).toBeGreaterThanOrEqual(180 - 0.5);
+      expect(bodyBottom()).toBeLessThanOrEqual(420 + 0.5);
+    });
+
+    it('a caption glued to the image box edge glues to the frame edge when the frame cuts it', () => {
+      component.containerWidth = 400;
+      component.containerHeight = 600;
+      component.visibleY = 0.25; // the frame starts at y 150
+      component.visibleH = 0.5;
+      component.bubbles = [asBubble({
+        id: 'b1',
+        text: { 'en-US': 'Berlin, May 2016.' },
+        shape: { x: 0.05, y: 0, w: 0.4, h: 0.05 }, // authored flush with the image's top
+        balloonConfig: { fontFamily: 'Arial, sans-serif', fontSize: 12, maxWidth: 200, maxHeight: 60, tail: { enabled: false } },
+      })];
+      component.renderAllBalloons();
+      const w = fixture.nativeElement.querySelector('.speech-bubble-wrapper') as HTMLElement;
+      // At scale 1 the wrapper's top is the visual top: on the frame's top edge.
+      expect(parseFloat(w.style.top)).toBeCloseTo(150, 0);
     });
 
     it('a long tail never shrinks or re-wraps the balloon: only the body has to fit the panel', () => {

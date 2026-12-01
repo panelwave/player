@@ -52,8 +52,13 @@ export const MIN_LETTERING_PX = 9;
 
 /** Centre coordinate that keeps a `size`-long balloon inside [0, extent] (centred when it cannot fit). */
 export function clampCenter(center: number, size: number, extent: number): number {
-  if (size >= extent) return extent / 2;
-  return Math.min(extent - size / 2, Math.max(size / 2, center));
+  return clampCenterIn(center, size, 0, extent);
+}
+
+/** Centre coordinate that keeps a `size`-long balloon inside [lo, hi] (centred when it cannot fit). */
+export function clampCenterIn(center: number, size: number, lo: number, hi: number): number {
+  if (size >= hi - lo) return (lo + hi) / 2;
+  return Math.min(hi - size / 2, Math.max(lo + size / 2, center));
 }
 
 /**
@@ -124,6 +129,18 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
    * both views.
    */
   @Input() scaleTailWithBoost = false;
+
+  /**
+   * The part of the container readers see, as fractions of it (schema 1.13
+   * framed placements: the frame `vx`/`vy`/`vw`/`vh` of the image box the
+   * balloons are normalized to). Balloons are kept, slid and glued inside it
+   * instead of the whole container, so the frame never cuts them off. Default
+   * 0 / 0 / 1 / 1 = the whole container.
+   */
+  @Input() visibleX = 0;
+  @Input() visibleY = 0;
+  @Input() visibleW = 1;
+  @Input() visibleH = 1;
 
   /**
    * Work-level balloon config defaults (from settings.typography.balloon_config)
@@ -212,6 +229,10 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
       changes['screenScale'] ||
       changes['anchorTailTip'] ||
       changes['scaleTailWithBoost'] ||
+      changes['visibleX'] ||
+      changes['visibleY'] ||
+      changes['visibleW'] ||
+      changes['visibleH'] ||
       changes['workBalloonConfig'] ||
       changes['characters'];
 
@@ -302,6 +323,20 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
     return firstKey ? bubble.text[firstKey] : '';
   }
 
+  /** The visible part of the container in px (see visibleX…), clamped to the container. */
+  visibleBounds(): { left: number; top: number; right: number; bottom: number; width: number; height: number } {
+    const fraction = (v: number, fallback: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback);
+    const x = fraction(this.visibleX, 0);
+    const y = fraction(this.visibleY, 0);
+    const w = Math.max(0.001, Math.min(1 - x, fraction(this.visibleW, 1)));
+    const h = Math.max(0.001, Math.min(1 - y, fraction(this.visibleH, 1)));
+    const left = x * this.containerWidth;
+    const top = y * this.containerHeight;
+    const width = w * this.containerWidth;
+    const height = h * this.containerHeight;
+    return { left, top, right: left + width, bottom: top + height, width, height };
+  }
+
   /**
    * Compute the pixel position of a bubble from its normalized bounding box
    */
@@ -336,6 +371,10 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
 
     if (!this.bubbles || this.bubbles.length === 0) return;
     if (this.containerWidth <= 0 || this.containerHeight <= 0) return;
+
+    // Balloons fit, slide and glue inside the part readers see (a framed
+    // placement's frame), not the whole image box they are normalized to.
+    const vis = this.visibleBounds();
 
     const fontSpecs = new Set<string>();
     for (const bubble of this.bubbles) {
@@ -392,8 +431,8 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
         // by the remaining overshoot for up to three passes.
         let maxWidth = Number(renderOpts['maxWidth']) || svgWidth;
         let usedOpts: Record<string, unknown> = renderOpts;
-        for (let pass = 0; pass < 3 && bodyWidth() > 0 && this.containerWidth > 0 && bodyWidth() * scale > this.containerWidth + 0.5; pass++) {
-          const narrower = Math.max(40, Math.floor(maxWidth * (this.containerWidth / (bodyWidth() * scale)) * 0.99));
+        for (let pass = 0; pass < 3 && bodyWidth() > 0 && vis.width > 0 && bodyWidth() * scale > vis.width + 0.5; pass++) {
+          const narrower = Math.max(40, Math.floor(maxWidth * (vis.width / (bodyWidth() * scale)) * 0.99));
           if (narrower >= maxWidth) break;
           maxWidth = narrower;
           usedOpts = { ...renderOpts, maxWidth, maxHeight: 0 };
@@ -402,7 +441,7 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
           svgHeight = result.svg?.style.height ? parseFloat(result.svg.style.height) : svgHeight;
         }
         if (bodyWidth() > 0 && bodyHeight() > 0) {
-          scale = Math.max(0.05, Math.min(scale, this.containerWidth / bodyWidth(), this.containerHeight / bodyHeight()));
+          scale = Math.max(0.05, Math.min(scale, vis.width / bodyWidth(), vis.height / bodyHeight()));
         }
 
         // Tip-anchored (anchorTailTip): the tail tip stays on the AUTHORED
@@ -499,10 +538,11 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
           centerX = authoredTip.x - (localTip.x + bodyOffsetX) * scale;
           centerY = authoredTip.y - (localTip.y + bodyOffsetY) * scale;
         } else {
-          if (boxLeft <= eps) centerX = visualW / 2;
-          else if (boxRight >= this.containerWidth - eps) centerX = this.containerWidth - visualW / 2;
-          if (boxTop <= eps) centerY = visualH / 2;
-          else if (boxBottom >= this.containerHeight - eps) centerY = this.containerHeight - visualH / 2;
+          // Glued to the visible edge (the container's, or a frame's that cuts it).
+          if (boxLeft <= vis.left + eps) centerX = vis.left + visualW / 2;
+          else if (boxRight >= vis.right - eps) centerX = vis.right - visualW / 2;
+          if (boxTop <= vis.top + eps) centerY = vis.top + visualH / 2;
+          else if (boxBottom >= vis.bottom - eps) centerY = vis.bottom - visualH / 2;
         }
 
         // A tip-anchored balloon whose body would cross the panel border keeps its
@@ -512,8 +552,8 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
         if (authoredTip && tailOpts) {
           const placedCx = centerX + bodyOffsetX * scale;
           const placedCy = centerY + bodyOffsetY * scale;
-          const bodyCx = clampCenter(placedCx, bodyWidth() * scale, this.containerWidth);
-          const bodyCy = clampCenter(placedCy, bodyHeight() * scale, this.containerHeight);
+          const bodyCx = clampCenterIn(placedCx, bodyWidth() * scale, vis.left, vis.right);
+          const bodyCy = clampCenterIn(placedCy, bodyHeight() * scale, vis.top, vis.bottom);
           if (Math.abs(bodyCx - placedCx) > 0.5 || Math.abs(bodyCy - placedCy) > 0.5) {
             const aimed = tailTipToTailConfig(
               { cx: 0, cy: 0, width: result.width, height: result.height },
@@ -537,12 +577,12 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
         // pushed across the panel border and clipped: keep its body inside the
         // panel. A balloon that is not anchored on an authored tip keeps its
         // tail inside too while the whole balloon fits.
-        const keepBody = (center: number, offset: number, whole: number, body: number, extent: number): number =>
-          !authoredTip && whole <= extent
-            ? clampCenter(center, whole, extent)
-            : clampCenter(center + offset, body, extent) - offset;
-        centerX = keepBody(centerX, bodyOffsetX * scale, visualW, bodyWidth() * scale, this.containerWidth);
-        centerY = keepBody(centerY, bodyOffsetY * scale, visualH, bodyHeight() * scale, this.containerHeight);
+        const keepBody = (center: number, offset: number, whole: number, body: number, lo: number, hi: number): number =>
+          !authoredTip && whole <= hi - lo
+            ? clampCenterIn(center, whole, lo, hi)
+            : clampCenterIn(center + offset, body, lo, hi) - offset;
+        centerX = keepBody(centerX, bodyOffsetX * scale, visualW, bodyWidth() * scale, vis.left, vis.right);
+        centerY = keepBody(centerY, bodyOffsetY * scale, visualH, bodyHeight() * scale, vis.top, vis.bottom);
 
         // The wrapper is scaled about its center, so its visual center lands
         // exactly on (centerX, centerY).

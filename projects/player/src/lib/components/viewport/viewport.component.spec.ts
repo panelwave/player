@@ -8,6 +8,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
 import { ViewportComponent, PerformanceMetrics } from './viewport.component';
 import { LayerRendererComponent } from '../layer-renderer/layer-renderer.component';
+import { SpeechBubblesComponent } from '../overlays/speech-bubbles/speech-bubbles.component';
 import { ManifestService } from '../../services/manifest.service';
 import { PreloadService } from '../../services/preload.service';
 import { quantizeTargetWidth, selectImageVariantForWidth } from '../../utils/image-variant-utils';
@@ -357,6 +358,19 @@ describe('ViewportComponent', () => {
       expect(component.panelBoxStyle({ panelId: 'p2', x: 0.1, y: 0.1, w: 0.5, h: 0.5 })).toEqual({ left: '0%', top: '0%', width: '100%', height: '100%' });
       // Bubbles, hotspots and image variants stay normalized to the BOX (no page canvas mounted here → 0)
       expect(component.getPagePanelWidth(framed)).toBe(0);
+    });
+
+    it('page view hands the frame to the balloons, so they stay inside the visible part of the box', () => {
+      fixture.componentRef.setInput('viewMode', 'page');
+      fixture.componentRef.setInput('speechEnabled', true);
+      fixture.componentRef.setInput('panels', {
+        p1: { title: { 'en-US': 'Panel 1' }, layers: [],
+          speechBubbles: [{ id: 'b1', text: { 'en-US': 'Hi' }, shape: { x: 0.8, y: 0.3, w: 0.1, h: 0.1 } }] } as unknown as Panel,
+      });
+      fixture.componentRef.setInput('page', { id: 'm2', layout: { format: 'mobile-portrait', placements: [framed] }, readingOrder: ['p1'] } as Page);
+      fixture.detectChanges();
+      const bubbles = fixture.debugElement.query(By.directive(SpeechBubblesComponent)).componentInstance as SpeechBubblesComponent;
+      expect([bubbles.visibleX, bubbles.visibleY, bubbles.visibleW, bubbles.visibleH]).toEqual([0.71875, 0.25, 0.28125, 0.5]);
     });
 
     it('hit tests and culling use the frame, not the box', () => {

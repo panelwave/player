@@ -224,6 +224,10 @@
                               [readingScale]="getPageReadingScale(placement)"
                               [anchorTailTip]="true"
                               [scaleTailWithBoost]="true"
+                              [visibleX]="cropOf(placement).vx"
+                              [visibleY]="cropOf(placement).vy"
+                              [visibleW]="cropOf(placement).vw"
+                              [visibleH]="cropOf(placement).vh"
                               [workBalloonConfig]="workBalloonConfig"
                               [characters]="characters">
                             </pw-speech-bubbles>
@@ -349,6 +353,10 @@
                           [readingScale]="getPageReadingScale(placement)"
                           [anchorTailTip]="true"
                           [scaleTailWithBoost]="true"
+                          [visibleX]="cropOf(placement).vx"
+                          [visibleY]="cropOf(placement).vy"
+                          [visibleW]="cropOf(placement).vw"
+                          [visibleH]="cropOf(placement).vh"
                           [workBalloonConfig]="workBalloonConfig"
                           [characters]="characters">
                         </pw-speech-bubbles>

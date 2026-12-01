@@ -25,6 +25,15 @@ semver. The reader-facing product changelog lives on the docs site
   Demo work "Panel Borders" (format sample 19).
 
 ### Fixed
+- **Page view: balloons stay inside a framed panel's visible part (format
+  1.13).** Balloons are placed on the image box, but a framed placement shows
+  only its frame (`vx`/`vy`/`vw`/`vh`). Lettering grown to the reading size
+  (about the tail tip) was kept inside the box, not the frame, so a balloon
+  near a cropped edge was cut off. `pw-speech-bubbles` has new `visibleX`/
+  `visibleY`/`visibleW`/`visibleH` inputs (fractions of the box). Page view,
+  including the outgoing page of a page transition, passes the frame. Every
+  balloon is now kept inside the frame: the size limit, the slide and the
+  edge glue. Panel and canvas view show the whole box and are unchanged.
 - **Page view: no more half hairline around panels.** A page-view panel had
   a black background under a 90 % transparent 1 px border; the hairline this
   made sat outside the frame, so on phones (page fitted to its panels) its

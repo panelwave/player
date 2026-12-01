@@ -42,7 +42,7 @@ import { quantizeTargetWidth, selectImageVariantForWidth } from '../../utils/ima
 import { pageAspectRatio } from '../../utils/page-format-utils';
 import { resolvePageBackground } from '../../utils/page-background';
 import { panelArtworkAspect } from '../../utils/layer-reference';
-import { framesBounds, placementBoxStyle, placementFrame, type BoxStyle, type FrameRect } from '../../utils/placement-frame';
+import { framesBounds, placementBoxStyle, placementCrop, placementFrame, type BoxStyle, type FrameRect } from '../../utils/placement-frame';
 import { artworkLetteringScale, pageLetteringScale } from '../../utils/balloon-config';
 import { PanelBorderComponent } from '../panel-border/panel-border.component';
 import {
@@ -1545,6 +1545,15 @@ export class ViewportComponent implements OnChanges, OnDestroy {
    */
   frameOf(placement: PanelPlacement): FrameRect {
     return placementFrame(placement);
+  }
+
+  /**
+   * The frame as fractions of the placement's image box (`vx`/`vy`/`vw`/`vh`,
+   * whole box when unframed): the part of the box readers see. Page-view
+   * balloons stay inside it, so a frame never cuts one off.
+   */
+  cropOf(placement: PanelPlacement): { vx: number; vy: number; vw: number; vh: number } {
+    return placementCrop(placement);
   }
 
   /**
