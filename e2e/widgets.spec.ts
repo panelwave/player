@@ -87,7 +87,23 @@ test.describe('content widgets', () => {
   });
 
   test('the scroll box scrolls with the wheel; its link opens a new tab', async ({ page, context }) => {
+    // A text that overflows its box with any font: the demo text only just
+    // fills it, and with CI's fallback fonts (no Georgia in the Linux image)
+    // and the scroll-text Markdown styles applied it no longer overflows.
+    await page.route('**/assets/widgets-manifest.json', async (route) => {
+      const response = await route.fetch();
+      const manifest = await response.json();
+      const more = Array.from({ length: 8 }, (_, i) => `Paragraph ${i + 1}: a river keeps reshaping its bends for as long as it flows.`).join('\n\n');
+      for (const chapter of manifest.chapters) {
+        for (const panel of Object.values(chapter.panels) as { layers?: { kind: string; text: Record<string, string> }[] }[]) {
+          for (const layer of panel.layers ?? []) if (layer.kind === 'scrollText') layer.text['en-US'] += `\n\n${more}`;
+        }
+      }
+      await route.fulfill({ response, json: manifest });
+    });
+    await openPlayer(page, WIDGETS);
     const box = widget(page, 'scrollText').locator('.scroller');
+    await expect.poll(() => box.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(50);
     await expect(box.locator('h2')).toHaveText('Meanders');
     await box.hover();
     await page.mouse.wheel(0, 400);
