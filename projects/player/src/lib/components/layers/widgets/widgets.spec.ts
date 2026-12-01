@@ -467,6 +467,24 @@ describe('content widgets', () => {
         expect(content.classList.contains('two-columns')).toBeFalse();
       });
 
+      it('a one-column fallback scrolls: a scroll event never re-runs the column layout', () => {
+        const { ctx, host } = inPage({ px: 20, w: 1920, h: 1080 }, 1920, { w: 1500, h: 220 }, { text: { 'en-US': text(14) } });
+        expect(ctx.fixture.componentInstance.columns).toBe(1);
+        const scroller = host.querySelector('.scroller') as HTMLElement;
+        const bottom = scroller.scrollHeight - scroller.clientHeight;
+        expect(bottom).toBeGreaterThan(200);
+        scroller.scrollTop = bottom;
+        ctx.fixture.componentInstance.onScroll();
+        expect(scroller.scrollTop).toBeGreaterThanOrEqual(bottom - 1);
+        expect(ctx.fixture.componentInstance.columns).toBe(1);
+        expect(ctx.fixture.componentInstance.atBottom).toBeTrue();
+        // A later re-layout (resize, fonts) keeps the reader's place too.
+        scroller.scrollTop = 300;
+        (ctx.fixture.componentInstance as unknown as { measure(): void }).measure();
+        expect(scroller.scrollTop).toBeCloseTo(300, 0);
+        expect(ctx.fixture.componentInstance.columns).toBe(1);
+      });
+
       it('the first --- starts the second column; further breaks stay dividers', () => {
         const { content } = inPage({ px: 20, w: 1920, h: 1080 }, 1920, { w: 1700, h: 700 },
           { text: { 'en-US': 'One.\n\n---\n\nTwo.\n\n---\n\nThree.' } });

@@ -153,8 +153,15 @@ export class ScrollTextLayerComponent implements OnChanges, AfterViewInit, OnDes
     return out;
   }
 
+  /**
+   * Scrolling only moves the fades. The layout runs on changes, resizes and
+   * font loads: re-running the reading layout here tried two columns first,
+   * which clamped the scroll position, so a one-column fallback could not be
+   * scrolled (it jumped back up on every scroll event).
+   */
   onScroll(): void {
-    this.measure();
+    const el = this.scrollerRef?.nativeElement;
+    if (el) this.updateScrollState(el);
   }
 
   /**
@@ -270,8 +277,19 @@ export class ScrollTextLayerComponent implements OnChanges, AfterViewInit, OnDes
   private measure(): void {
     const el = this.scrollerRef?.nativeElement;
     if (!el) return;
-    if (this.reading) this.layoutReading(el);
-    else if (this.print) this.fitForPrint(el);
+    if (this.reading) {
+      // The trial layouts (two columns first) can clamp the scroll position: keep the reader's place.
+      const keep = el.scrollTop;
+      this.layoutReading(el);
+      if (keep > 0 && el.scrollTop !== keep) el.scrollTop = keep;
+    } else if (this.print) {
+      this.fitForPrint(el);
+    }
+    this.updateScrollState(el);
+  }
+
+  /** Overflow and the top / bottom fades from the scroller's current position. */
+  private updateScrollState(el: HTMLElement): void {
     const overflowing = el.scrollHeight > el.clientHeight + 1;
     const atTop = el.scrollTop <= 1;
     const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
