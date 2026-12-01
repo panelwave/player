@@ -245,6 +245,10 @@ export class LayerRendererComponent {
   /** Print renders: the widget's design size (its reference-space box), else null. */
   printFitSize(): PrintFitSize | null {
     if (!this.isWidget() || !isPrintRender()) return null;
+    // Scroll text (schema 1.16) prints its text laid out in its real box and
+    // shrinks it to fit; a miniature of its design box would leave most of the
+    // text cut off on a frame of another shape (a tall A4 frame).
+    if (this.layer.kind === 'scrollText') return null;
     const reference = this.layerReference();
     if (!reference) return null;
     const box = layerBoxPercent(this.layer, reference);

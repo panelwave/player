@@ -9,6 +9,14 @@
  * to PRINT_MIN_SCALE, never below PRINT_MIN_FONT_PX); what still does not
  * fit is clipped, with a "continued in the digital edition" line and the QR
  * code to the online reader.
+ *
+ * `layout: "reading"` (schema 1.16): a page of text. The text size comes from
+ * the page (`--pw-reading-font`, set by the viewport from the page format —
+ * utils/reading-layout), scaled by the style's `sizePt` against 10.5 pt; the
+ * text block is centred at ~70 characters per line, two columns in a
+ * landscape box (the first `---` starts the second). Two columns that do not
+ * fit shrink a little and then fall back to one scrolling column (screen);
+ * print shrinks them to fit.
  */
 import {
   AfterViewInit,
@@ -32,6 +40,7 @@ import { isPrintRender } from '../../../../utils/widget-utils';
 import { PrintContextService } from '../../../../services/print-context.service';
 import { PrintQrComponent } from '../print-qr/print-qr.component';
 import { localized, widgetRootStyles, widgetText } from '../widget-shared';
+import { READING_MIN_SHRINK, readingColumns, readingStyleRatio } from '../../../../utils/reading-layout';
 
 /** Reference size the `sizePt` of a text style is relative to inside a widget. */
 const BASE_PT = 14;
@@ -84,8 +93,8 @@ export class ScrollTextLayerComponent implements OnChanges, AfterViewInit, OnDes
       this.resize.observe(el);
     }
     this.measure();
-    // Print: fit again once the web fonts are in (their metrics differ).
-    if (this.print && typeof document !== 'undefined') void document.fonts?.ready.then(() => this.measure());
+    // Print and the reading layout: fit again once the web fonts are in (their metrics differ).
+    if ((this.print || this.reading) && typeof document !== 'undefined') void document.fonts?.ready.then(() => this.measure());
   }
 
   ngOnDestroy(): void {
@@ -99,6 +108,14 @@ export class ScrollTextLayerComponent implements OnChanges, AfterViewInit, OnDes
   get plain(): boolean {
     return this.layer?.appearance === 'plain';
   }
+
+  /** Schema 1.16 reading layout: a page of text. */
+  get reading(): boolean {
+    return this.layer?.layout === 'reading';
+  }
+
+  /** Reading layout: the number of columns the text was laid out in (1 while unmeasured). */
+  columns: 1 | 2 = 1;
 
   get regionLabel(): string {
     return this.title || widgetText(this.translate, 'scroll_region');
@@ -124,7 +141,12 @@ export class ScrollTextLayerComponent implements OnChanges, AfterViewInit, OnDes
     const style: TextStyle = { ...(preset ?? {}), ...(this.layer?.style ?? {}) };
     const out: Record<string, string> = {};
     if (style.font) out['font-family'] = `${style.font}, var(--pw-theme-font-body, Georgia, serif)`;
-    if (typeof style.sizePt === 'number' && style.sizePt > 0) out['font-size'] = `${style.sizePt / BASE_PT}em`;
+    if (this.reading) {
+      // The card letters at the page's reading size; sizePt counts against 10.5 pt.
+      out['font-size'] = `calc(${Math.round(readingStyleRatio(style.sizePt) * 10000) / 10000}em * var(--pw-reading-shrink, 1))`;
+    } else if (typeof style.sizePt === 'number' && style.sizePt > 0) {
+      out['font-size'] = `${style.sizePt / BASE_PT}em`;
+    }
     if (style.color) out['color'] = style.color;
     if (style.weight) out['font-weight'] = String(style.weight);
     if (style.align) out['text-align'] = style.align;
@@ -167,10 +189,89 @@ export class ScrollTextLayerComponent implements OnChanges, AfterViewInit, OnDes
     }
   }
 
+  /**
+   * Reading layout: the page's body text size in CSS px. The viewport tags the
+   * page canvas (page view) and itself (panel view) with the size in px of the
+   * page's format frame and the frame size (`data-pw-reading-px`,
+   * `data-pw-frame-w/h`): page view scales it by the canvas width, panel view
+   * as the page would show on this screen (like panel borders). Null outside a
+   * viewport (the widget's box-based size applies).
+   */
+  static readingFontPx(el: HTMLElement): number | null {
+    const holder = el.closest<HTMLElement>('[data-pw-reading-px]');
+    if (!holder) return null;
+    const px = Number(holder.getAttribute('data-pw-reading-px'));
+    const fw = Number(holder.getAttribute('data-pw-frame-w'));
+    const fh = Number(holder.getAttribute('data-pw-frame-h'));
+    if (!(px > 0) || !(fw > 0) || !(fh > 0)) return null;
+    if (holder.classList.contains('page-canvas')) {
+      const width = holder.clientWidth;
+      return width > 0 ? px * (width / fw) : null;
+    }
+    const rect = holder.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 ? px * Math.min(rect.width / fw, rect.height / fh) : null;
+  }
+
+  /**
+   * Reading layout: centre the text block at the measure, two columns when the
+   * box allows them; columns that do not fit shrink (screen: to
+   * READING_MIN_SHRINK, then one scrolling column; print: like fitForPrint).
+   */
+  private layoutReading(el: HTMLElement): void {
+    const content = el.querySelector<HTMLElement>('.content');
+    if (!content) return;
+    const card = el.closest<HTMLElement>('.pw-scroll');
+    const reading = ScrollTextLayerComponent.readingFontPx(el);
+    if (card) {
+      if (reading) card.style.setProperty('--pw-reading-font', `${Math.round(reading * 100) / 100}px`);
+      else card.style.removeProperty('--pw-reading-font');
+    }
+    const cs = getComputedStyle(el);
+    const px = (v: string) => parseFloat(v) || 0;
+    const box = {
+      width: el.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight),
+      height: el.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom),
+    };
+    if (!(box.width > 0) || !(box.height > 0)) return;
+    const apply = (shrink: number, maxColumns: 1 | 2): 1 | 2 => {
+      content.style.setProperty('--pw-reading-shrink', String(shrink));
+      const font = parseFloat(getComputedStyle(content).fontSize) || 16;
+      const cols = readingColumns(box, font, maxColumns);
+      content.style.maxWidth = `${cols.width}px`;
+      content.style.columnCount = cols.columns === 2 ? '2' : '';
+      content.style.columnGap = cols.columns === 2 ? `${cols.gap}px` : '';
+      content.classList.toggle('two-columns', cols.columns === 2);
+      return cols.columns;
+    };
+    const fits = () => content.offsetHeight <= box.height + 1;
+
+    let columns = apply(1, 2);
+    const base = parseFloat(getComputedStyle(content).fontSize) || 16;
+    let shrink = 1;
+    if (this.print) {
+      while (!fits() && shrink > PRINT_MIN_SCALE && base * (shrink - PRINT_SCALE_STEP) >= PRINT_MIN_FONT_PX) {
+        shrink = Math.round((shrink - PRINT_SCALE_STEP) * 100) / 100;
+        columns = apply(shrink, columns);
+      }
+      this.printScale = shrink;
+    } else if (columns === 2) {
+      while (!fits() && shrink - PRINT_SCALE_STEP >= READING_MIN_SHRINK - 1e-6) {
+        shrink = Math.round((shrink - PRINT_SCALE_STEP) * 100) / 100;
+        columns = apply(shrink, 2);
+      }
+      if (!fits()) columns = apply(1, 1);
+    }
+    if (columns !== this.columns) {
+      this.columns = columns;
+      this.cdr.markForCheck();
+    }
+  }
+
   private measure(): void {
     const el = this.scrollerRef?.nativeElement;
     if (!el) return;
-    if (this.print) this.fitForPrint(el);
+    if (this.reading) this.layoutReading(el);
+    else if (this.print) this.fitForPrint(el);
     const overflowing = el.scrollHeight > el.clientHeight + 1;
     const atTop = el.scrollTop <= 1;
     const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;

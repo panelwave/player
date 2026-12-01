@@ -1,0 +1,325 @@
+{
+  "panelwave": {
+    "version": "1.16.0",
+    "schema": "https://panelwave.org/schema/1.0/panelwave.schema.json",
+    "generator": "panelwave-sample-gen/1.0"
+  },
+  "meta": {
+    "id": "work-reading-layout",
+    "title": {
+      "en-US": "Reading Layout",
+      "de-DE": "Leselayout"
+    },
+    "description": {
+      "en-US": "A chapter-opening text page in the scroll-text reading layout (format 1.16.0): book-size text that follows the page, two columns on landscape pages (a `---` line starts the second column), one centred column on portrait pages, full width on phones."
+    },
+    "creators": [
+      {
+        "role": "writer",
+        "name": "Test Author"
+      }
+    ],
+    "tags": [
+      "test",
+      "widgets",
+      "format-1.16"
+    ],
+    "locales": [
+      "en-US",
+      "de-DE"
+    ],
+    "default_locale": "en-US"
+  },
+  "assets": {
+    "catalog": [
+      {
+        "id": "img-strip",
+        "category": "image",
+        "alt": {
+          "en-US": "A beach below a walled city at dusk",
+          "de-DE": "Ein Strand unterhalb einer ummauerten Stadt in der Dämmerung"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1015/1800/450",
+            "w": 1800,
+            "h": 450,
+            "mime": "image/jpeg"
+          }
+        ]
+      }
+    ]
+  },
+  "settings": {
+    "typography": {
+      "default_page_bg_color": "#FFFFFF",
+      "textStyles": {
+        "prose": {
+          "font": "Georgia",
+          "sizePt": 11,
+          "color": "#3b2b1f"
+        }
+      }
+    }
+  },
+  "ui": {
+    "theme": {
+      "mode": "light",
+      "colors": {
+        "surface": "#f6efe2",
+        "onSurface": "#3b2b1f",
+        "surfaceMuted": "#ece3d2",
+        "onSurfaceMuted": "#6b5a48",
+        "accent": "#9a3b2e",
+        "onAccent": "#ffffff",
+        "border": "#d8c8ae",
+        "focus": "#2563eb",
+        "link": "#9a3b2e"
+      }
+    }
+  },
+  "chapters": [
+    {
+      "id": "ch1",
+      "title": {
+        "en-US": "Prologue",
+        "de-DE": "Prolog"
+      },
+      "panels": {
+        "p-img": {
+          "title": {
+            "en-US": "The beach",
+            "de-DE": "Der Strand"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-strip",
+              "assetId": "img-strip",
+              "z": 0
+            }
+          ]
+        },
+        "p-text": {
+          "title": {
+            "en-US": "The Wooden Horse (text)",
+            "de-DE": "Das hölzerne Pferd (Text)"
+          },
+          "layers": [
+            {
+              "kind": "scrollText",
+              "id": "ly-prose",
+              "z": 1,
+              "x": 54.61,
+              "y": 30.72,
+              "width": 1711.22,
+              "height": 962.56,
+              "format": "markdown",
+              "layout": "reading",
+              "styleRef": "prose",
+              "title": {
+                "en-US": "Prologue",
+                "de-DE": "Prolog"
+              },
+              "text": {
+                "en-US": "## The Wooden Horse\n\n*A text page in the reading layout (format 1.16)*\n\nFor ten years the army camped on the beach below the city. The walls held, the gates held, and the songs of the besieged carried down to the ships every evening. Nobody remembered any more who had started the war, only who had died in it.\n\nThen a carpenter began to build. He built at night, out of the planks of ships that would never sail again, and by the end of the month a horse stood on the sand, taller than the walls, its belly hollow and its eyes painted white.\n\n---\n\nIn the morning the camp was gone. Only the horse remained, and a single man who said he had been left behind to die. The horse, he told the guards, was a gift to the gods of the city — too large, on purpose, to fit through any gate.\n\nThey tore down part of their own wall to bring it in. That night they drank to the end of the war, and when the city was asleep a hatch opened in the belly of the horse.\n\n**Why two columns?** On a wide page one line of text would run across the whole screen. Two columns keep every line short enough to read; a line with only three dashes starts the second column. On a phone or a tall page the text is one column.",
+                "de-DE": "## Das hölzerne Pferd\n\n*Eine Textseite im Leselayout (Format 1.16)*\n\nZehn Jahre lang lag das Heer am Strand unterhalb der Stadt. Die Mauern hielten, die Tore hielten, und jeden Abend wehten die Lieder der Belagerten zu den Schiffen hinunter. Niemand wusste mehr, wer den Krieg begonnen hatte, nur noch, wer in ihm gestorben war.\n\nDann begann ein Zimmermann zu bauen. Er baute nachts, aus den Planken von Schiffen, die nie wieder fahren würden, und am Ende des Monats stand ein Pferd im Sand, höher als die Mauern, mit hohlem Bauch und weiß gemalten Augen.\n\n---\n\nAm Morgen war das Lager verschwunden. Nur das Pferd war geblieben und ein einzelner Mann, der sagte, man habe ihn zum Sterben zurückgelassen. Das Pferd, erzählte er den Wachen, sei ein Geschenk an die Götter der Stadt – absichtlich zu groß für jedes Tor.\n\nSie rissen ein Stück ihrer eigenen Mauer ein, um es hereinzuholen. In der Nacht tranken sie auf das Ende des Krieges, und als die Stadt schlief, öffnete sich eine Luke im Bauch des Pferdes.\n\n**Warum zwei Spalten?** Auf einer breiten Seite liefe eine Zeile über den ganzen Bildschirm. Zwei Spalten halten jede Zeile lesbar kurz; eine Zeile mit nur drei Strichen beginnt die zweite Spalte. Auf dem Handy und auf hohen Seiten steht der Text in einer Spalte."
+              }
+            }
+          ]
+        }
+      },
+      "pages": [
+        {
+          "id": "pg-desktop",
+          "title": {
+            "en-US": "Text page",
+            "de-DE": "Textseite"
+          },
+          "layout": {
+            "format": "desktop-landscape",
+            "canvasSize": {
+              "width": 1920,
+              "height": 1080
+            },
+            "placements": [
+              {
+                "panelId": "p-img",
+                "x": 0.04,
+                "y": 0.04,
+                "w": 0.92,
+                "h": 0.3,
+                "z": 0
+              },
+              {
+                "panelId": "p-text",
+                "x": 0.04,
+                "y": 0.37,
+                "w": 0.92,
+                "h": 0.59,
+                "z": 1
+              }
+            ]
+          },
+          "readingOrder": [
+            "p-img",
+            "p-text"
+          ]
+        },
+        {
+          "id": "pg-a4l",
+          "title": {
+            "en-US": "Text page",
+            "de-DE": "Textseite"
+          },
+          "layout": {
+            "format": "a4-landscape",
+            "canvasSize": {
+              "width": 1123,
+              "height": 794
+            },
+            "placements": [
+              {
+                "panelId": "p-img",
+                "x": 0.04,
+                "y": 0.04,
+                "w": 0.92,
+                "h": 0.3,
+                "z": 0
+              },
+              {
+                "panelId": "p-text",
+                "x": 0.04,
+                "y": 0.37,
+                "w": 0.92,
+                "h": 0.59,
+                "z": 1
+              }
+            ]
+          },
+          "readingOrder": [
+            "p-img",
+            "p-text"
+          ]
+        },
+        {
+          "id": "pg-a4p",
+          "title": {
+            "en-US": "Text page",
+            "de-DE": "Textseite"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p-img",
+                "x": 0.05,
+                "y": 0.035,
+                "w": 0.9,
+                "h": 0.16,
+                "z": 0
+              },
+              {
+                "panelId": "p-text",
+                "x": 0.05,
+                "y": 0.215,
+                "w": 0.9,
+                "h": 0.75,
+                "z": 1
+              }
+            ]
+          },
+          "readingOrder": [
+            "p-img",
+            "p-text"
+          ]
+        },
+        {
+          "id": "pg-tablet",
+          "title": {
+            "en-US": "Text page",
+            "de-DE": "Textseite"
+          },
+          "layout": {
+            "format": "tablet-portrait",
+            "canvasSize": {
+              "width": 768,
+              "height": 1024
+            },
+            "placements": [
+              {
+                "panelId": "p-img",
+                "x": 0.04,
+                "y": 0.03,
+                "w": 0.92,
+                "h": 0.17,
+                "z": 0
+              },
+              {
+                "panelId": "p-text",
+                "x": 0.04,
+                "y": 0.22,
+                "w": 0.92,
+                "h": 0.75,
+                "z": 1
+              }
+            ]
+          },
+          "readingOrder": [
+            "p-img",
+            "p-text"
+          ]
+        },
+        {
+          "id": "pg-mobile",
+          "title": {
+            "en-US": "Text page",
+            "de-DE": "Textseite"
+          },
+          "layout": {
+            "format": "mobile-portrait",
+            "canvasSize": {
+              "width": 375,
+              "height": 667
+            },
+            "placements": [
+              {
+                "panelId": "p-img",
+                "x": 0.03,
+                "y": 0.02,
+                "w": 0.94,
+                "h": 0.13,
+                "z": 0
+              },
+              {
+                "panelId": "p-text",
+                "x": 0.03,
+                "y": 0.17,
+                "w": 0.94,
+                "h": 0.81,
+                "z": 1
+              }
+            ]
+          },
+          "readingOrder": [
+            "p-img",
+            "p-text"
+          ]
+        }
+      ],
+      "graph": {
+        "entry": "p-img",
+        "edges": [
+          {
+            "from": "p-img",
+            "to": "p-text"
+          }
+        ]
+      }
+    }
+  ]
+}

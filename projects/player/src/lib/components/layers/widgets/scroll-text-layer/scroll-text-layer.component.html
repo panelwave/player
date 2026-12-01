@@ -1,4 +1,4 @@
-<div class="pw-card pw-scroll" [class.plain]="plain" [class.print]="print" [ngStyle]="rootStyles">
+<div class="pw-card pw-scroll" [class.plain]="plain" [class.print]="print" [class.reading]="reading" [ngStyle]="rootStyles">
   @if (title) {
     <div class="heading pw-ellipsis" aria-hidden="true">{{ title }}</div>
   }
@@ -12,7 +12,7 @@
     [attr.aria-label]="regionLabel"
     [attr.tabindex]="print ? null : 0"
     (scroll)="onScroll()">
-    <div class="content" [ngStyle]="textStyles" [innerHTML]="html"></div>
+    <div class="content" [ngStyle]="textStyles" [attr.lang]="reading ? locale : null" [innerHTML]="html"></div>
   </div>
   @if (print && (overflowing || printLink)) {
     <div class="continued pw-muted" [class.with-qr]="!!printLink">

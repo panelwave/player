@@ -459,6 +459,13 @@ export interface ScrollTextLayer extends WidgetLayerBase {
   kind: 'scrollText';
   text: LocalizedString;
   format?: 'plain' | 'markdown';
+  /**
+   * `box` (default): the text scrolls inside the widget box at the widget text
+   * size. `reading` (schema 1.16): a page of text — size from the page format,
+   * ~70 characters per line, two columns in a landscape box (`---` starts the
+   * second), otherwise one centred column (utils/reading-layout).
+   */
+  layout?: 'box' | 'reading';
   styleRef?: string;
   style?: TextStyle;
 }

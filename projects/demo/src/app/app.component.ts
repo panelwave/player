@@ -177,6 +177,11 @@ export class AppComponent implements OnInit, OnDestroy {
       label: 'Panel Borders',
       url: 'assets/panel-borders-manifest.json',
     },
+    {
+      id: 'reading',
+      label: 'Reading Layout',
+      url: 'assets/reading-layout-manifest.json',
+    },
   ];
 
   activeDemo = 'sample';

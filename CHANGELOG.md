@@ -8,6 +8,27 @@ semver. The reader-facing product changelog lives on the docs site
 ## [Unreleased]
 
 ### Added
+- **Scroll text reading layout (format 1.16).** `ScrollTextLayer.layout:
+  "reading"` turns a scroll text into a page of text, e.g. a chapter's
+  opening essay.
+  - **Size:** the text follows the page format, not the box: 14 px on an A4
+    frame (10.5 pt), 16 on phones, 18 on tablets, 20 on Desktop, 40 on
+    Bigscreen, scaled with the page. A text style's `sizePt` counts against
+    10.5 pt.
+  - **Measure:** at most ~70 characters per line.
+  - **Columns:** a landscape box gets two columns when two readable columns
+    fit. The first `---` line starts the second column. Otherwise the text
+    is one centred column, narrower than a wide portrait page and full
+    width on a phone.
+  - **Too long:** two columns that don't fit shrink a little, then fall back
+    to one scrolling column. Print shrinks them to fit.
+  - **Code:** the page canvas (page view) and `pw-viewport` (panel view)
+    carry the page's reading size as `data-pw-reading-px` and
+    `data-pw-frame-w/h`. New `utils/reading-layout`, which the CMS editor
+    copies. Demo work "Reading Layout" (format sample 20).
+- **Thematic break in the scroll-text Markdown.** A line of `---`, `***` or
+  `___` renders as `<hr>`: a short centred divider, or the column break in
+  the reading layout.
 - **Panel borders (format 1.14).** The player now draws the line around
   every panel — in page, panel and canvas view, and therefore in every print
   export (PDF, CBZ, webtoon, EPUB, KDP) rendered through the standalone
@@ -25,6 +46,18 @@ semver. The reader-facing product changelog lives on the docs site
   Demo work "Panel Borders" (format sample 19).
 
 ### Fixed
+- **Scroll text prints its whole text (PDF export).** In a print render a
+  scroll text was laid out at its design size (the box in the panel's
+  reference space) and zoomed into its frame, anchored top-left. On a frame
+  of another shape, such as a tall A4 frame, that left a small card whose
+  text shrank and was cut off. Scroll text is now laid out in its real box,
+  in either layout, and shrunk to fit. Other widgets keep their print
+  miniature.
+- **Scroll-text Markdown gets its styles.** The heading, paragraph, list,
+  link and code rules never reached the text: it is rendered through
+  `innerHTML`, and Angular's style encapsulation scoped the rules away. They
+  apply now (`::ng-deep` under `.content`), so headings are 1.3/1.15/1em
+  instead of the browser's 1.5em, and paragraphs have 0.7em spacing.
 - **Page view: balloons stay inside a framed panel's visible part (format
   1.13).** Balloons are placed on the image box, but a framed placement shows
   only its frame (`vx`/`vy`/`vw`/`vh`). Lettering grown to the reading size

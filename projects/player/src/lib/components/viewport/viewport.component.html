@@ -173,7 +173,8 @@
             [style.--pw-t-duration]="pageLeaveDuration"
             [style.--pw-t-easing]="pageLeaveEasing"
             aria-hidden="true">
-            <div class="page-canvas" [style.background-color]="pageBackgroundOf(leavingPage)">
+            <div class="page-canvas" [style.background-color]="pageBackgroundOf(leavingPage)"
+                 [attr.data-pw-reading-px]="readingFrameOf(leavingPage)?.px ?? null" [attr.data-pw-frame-w]="readingFrameOf(leavingPage)?.width ?? null" [attr.data-pw-frame-h]="readingFrameOf(leavingPage)?.height ?? null">
               @for (placement of getLeavingPagePlacements(); track placement.panelId) {
                 <div
                   class="panel-container"
@@ -255,6 +256,9 @@
       <div
         class="page-canvas"
         [style.background-color]="pageBackgroundOf(page)"
+        [attr.data-pw-reading-px]="readingFrameOf(page)?.px ?? null"
+        [attr.data-pw-frame-w]="readingFrameOf(page)?.width ?? null"
+        [attr.data-pw-frame-h]="readingFrameOf(page)?.height ?? null"
         [attr.tabindex]="-1"
         (click)="onPanelClickWithFocus($event)"
         (keydown.enter)="onCanvasKeyboardActivate($event)"

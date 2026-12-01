@@ -45,6 +45,7 @@ import { panelArtworkAspect } from '../../utils/layer-reference';
 import { framesBounds, placementBoxStyle, placementCrop, placementFrame, type BoxStyle, type FrameRect } from '../../utils/placement-frame';
 import { artworkLetteringScale, pageLetteringScale } from '../../utils/balloon-config';
 import { PanelBorderComponent } from '../panel-border/panel-border.component';
+import { readingTextFramePx } from '../../utils/reading-layout';
 import {
   formatFramePx,
   pageScaleOnScreen,
@@ -90,7 +91,13 @@ export interface ViewportPreloadTarget {
     imports: [LayerRendererComponent, SpeechBubblesComponent, HotspotsOverlayComponent, PwIconComponent, PanelAnimationDirective, BubbleClockDirective, LockedPanelComponent, PanelBorderComponent],
     templateUrl: './viewport.component.html',
     styleUrls: ['./viewport.component.css'],
-    changeDetection: ChangeDetectionStrategy.OnPush
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+      // Panel view: the current page's reading text size (schema 1.16), see readingFrameOf.
+      '[attr.data-pw-reading-px]': 'readingFrameOf(page)?.px ?? null',
+      '[attr.data-pw-frame-w]': 'readingFrameOf(page)?.width ?? null',
+      '[attr.data-pw-frame-h]': 'readingFrameOf(page)?.height ?? null',
+    },
 })
 export class ViewportComponent implements OnChanges, OnDestroy {
   private manifestService = inject(ManifestService);
@@ -1002,6 +1009,25 @@ export class ViewportComponent implements OnChanges, OnDestroy {
   pageBackgroundOf(page: Page | null | undefined): string {
     return resolvePageBackground(page, this.manifestService.getManifest()?.settings);
   }
+
+  /**
+   * Schema 1.16 reading layout: the page's body text size in px of its format
+   * frame, and the frame size. Set as data attributes on the page canvas
+   * (page view) and the host (panel view); a reading-layout scroll text scales
+   * the size by the canvas width / the screen itself on every measure.
+   */
+  readingFrameOf(page: Page | null | undefined): { px: number; width: number; height: number } | null {
+    if (!page?.layout) return null;
+    const cached = this.readingFrameCache;
+    if (cached?.page === page) return cached.value;
+    const frame = formatFramePx(page.layout.format, page.layout.canvasSize, pageAspectRatio(page));
+    const value = frame.width > 0 && frame.height > 0
+      ? { px: readingTextFramePx(page.layout.format, frame), width: frame.width, height: frame.height }
+      : null;
+    this.readingFrameCache = { page, value };
+    return value;
+  }
+  private readingFrameCache: { page: Page; value: { px: number; width: number; height: number } | null } | null = null;
 
   /** Background of the whole viewport: the current panel's page color. */
   getViewportBackground(): string {

@@ -5,9 +5,11 @@
  * no input can create a tag or attribute the renderer did not write itself.
  * Supported: headings (`#` and `##` → h2, `###` → h3, `####` → h4 — the
  * page owns h1, and a widget's first heading must not skip a level), paragraphs, `**bold**` / `__bold__`, `*italic*` / `_italic_`,
- * `` `code` ``, bullet (`-`, `*`, `+`) and numbered (`1.`) lists, and
+ * `` `code` ``, bullet (`-`, `*`, `+`) and numbered (`1.`) lists,
  * `[text](url)` links with http(s) / mailto URLs only (opened in a new tab,
- * `rel="noopener noreferrer"`). Anything else is plain text.
+ * `rel="noopener noreferrer"`), and a thematic break (a line of three or more
+ * `-`, `*` or `_`, format 1.16 → `<hr>`: the reading layout's column break, a
+ * divider elsewhere). Anything else is plain text.
  *
  * Pure and dependency-free: the CMS copies this file for its editor preview
  * (keep it self-contained).
@@ -62,7 +64,11 @@ function renderInline(escaped: string): string {
 type Block =
   | { type: 'p'; lines: string[] }
   | { type: 'ul' | 'ol'; items: string[] }
-  | { type: 'h'; level: number; text: string };
+  | { type: 'h'; level: number; text: string }
+  | { type: 'hr' };
+
+/** A thematic break: three or more `-`, `*` or `_` (spaces between allowed), nothing else. */
+const THEMATIC_BREAK = /^\s{0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/;
 
 /** Render the Markdown subset to HTML (safe to bind with [innerHTML]). */
 export function renderSafeMarkdown(source: string | null | undefined): string {
@@ -82,6 +88,12 @@ export function renderSafeMarkdown(source: string | null | undefined): string {
     const line = raw.trimEnd();
     if (!line.trim()) {
       flush();
+      continue;
+    }
+    // Before lists: "- - -" and "* * *" are breaks, not list items.
+    if (THEMATIC_BREAK.test(line)) {
+      flush();
+      blocks.push({ type: 'hr' });
       continue;
     }
     const heading = /^\s*(#{1,4})\s+(.+)$/.exec(line);
@@ -115,6 +127,8 @@ export function renderSafeMarkdown(source: string | null | undefined): string {
       switch (b.type) {
         case 'h':
           return `<h${b.level}>${renderInline(b.text)}</h${b.level}>`;
+        case 'hr':
+          return '<hr>';
         case 'ul':
         case 'ol':
           return `<${b.type}>${b.items.map((i) => `<li>${renderInline(i)}</li>`).join('')}</${b.type}>`;

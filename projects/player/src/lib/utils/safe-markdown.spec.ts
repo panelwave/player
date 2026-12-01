@@ -13,6 +13,17 @@ describe('safe-markdown', () => {
       expect(renderSafeMarkdown('one\ntwo\n\nthree')).toBe('<p>one two</p><p>three</p>');
     });
 
+    it('renders a thematic break (---, ***, ___, - - -) as <hr> between blocks (format 1.16)', () => {
+      expect(renderSafeMarkdown('One\n\n---\n\nTwo')).toBe('<p>One</p><hr><p>Two</p>');
+      expect(renderSafeMarkdown('One\n\n***\n\nTwo')).toBe('<p>One</p><hr><p>Two</p>');
+      expect(renderSafeMarkdown('One\n___\nTwo')).toBe('<p>One</p><hr><p>Two</p>');
+      expect(renderSafeMarkdown('- - -')).toBe('<hr>');
+      // not breaks: two dashes, text after the dashes, a list item
+      expect(renderSafeMarkdown('--')).toBe('<p>--</p>');
+      expect(renderSafeMarkdown('--- x')).toBe('<p>--- x</p>');
+      expect(renderSafeMarkdown('- item')).toBe('<ul><li>item</li></ul>');
+    });
+
     it('renders bullet and numbered lists', () => {
       expect(renderSafeMarkdown('- a\n* b\n+ c')).toBe('<ul><li>a</li><li>b</li><li>c</li></ul>');
       expect(renderSafeMarkdown('1. a\n2) b')).toBe('<ol><li>a</li><li>b</li></ol>');

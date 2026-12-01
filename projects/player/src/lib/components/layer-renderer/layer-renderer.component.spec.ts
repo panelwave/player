@@ -318,6 +318,19 @@ describe('LayerRendererComponent content widget layers (schema 1.10)', () => {
     expect(styles['--pw-widget-font']).toBe('clamp(11px, calc(18 * 100cqh / 100), 20px)');
   });
 
+  it('print: widgets keep their design-size miniature, scroll text is laid out in its real box (schema 1.16)', () => {
+    document.documentElement.classList.add('pw-print');
+    try {
+      expect(component.printFitSize()).toEqual({ width: 400, height: 100 });
+      const text = { kind: 'scrollText' as const, id: 's1', x: 0, y: 0, width: 800, height: 600, text: { 'en-US': 'x' } };
+      component.layer = text;
+      component.panelLayers = [background, text];
+      expect(component.printFitSize()).toBeNull();
+    } finally {
+      document.documentElement.classList.remove('pw-print');
+    }
+  });
+
   it('is a widget, marks the wrapper and is not keyboard-clickable itself', () => {
     fixture.detectChanges();
     const wrapper: HTMLElement = fixture.nativeElement.querySelector('.layer-wrapper');

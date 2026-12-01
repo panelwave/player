@@ -383,6 +383,17 @@ describe('content widgets', () => {
       expect(el(fixture).querySelector('.heading')?.textContent).toContain('Background');
     });
 
+    it('styles the rendered markdown (innerHTML elements reach the component CSS)', () => {
+      const { fixture } = setup(ScrollTextLayerComponent);
+      fixture.componentRef.setInput('layer', { kind: 'scrollText', id: 's1', width: 400, height: 300, format: 'markdown', text: { 'en-US': '## Title\n\nText' } });
+      fixture.detectChanges();
+      const content = el(fixture).querySelector('.content') as HTMLElement;
+      const h2 = content.querySelector('h2') as HTMLElement;
+      // h2 is 1.3em of the text (a browser default h2 is 1.5em)
+      expect(parseFloat(getComputedStyle(h2).fontSize) / parseFloat(getComputedStyle(content).fontSize)).toBeCloseTo(1.3, 2);
+      expect(getComputedStyle(h2).marginTop).toBe('0px'); // first child
+    });
+
     it('renders plain text paragraphs per locale', () => {
       const { fixture } = setup(ScrollTextLayerComponent);
       fixture.componentRef.setInput('layer', { kind: 'scrollText', id: 's1', width: 400, height: 300, text: { 'en-US': 'One', 'de-DE': 'Eins\n\nZwei' } });
@@ -400,6 +411,69 @@ describe('content widgets', () => {
       expect(content.style.fontFamily).toContain('Source Serif 4');
       expect(content.style.fontSize).toBe('1.5em');
       expect(content.style.color).toBe('rgb(68, 85, 102)');
+    });
+
+    describe('reading layout (schema 1.16)', () => {
+      const text = (paragraphs: number) =>
+        Array.from({ length: paragraphs }, (_, i) => `Paragraph ${i + 1}: for ten years the army camped on the beach below the city, and the walls held.`).join('\n\n');
+      let page: HTMLElement;
+
+      /** The widget in a page canvas of a format (px of its frame) shown `canvasWidth` wide, in a box. */
+      function inPage(format: { px: number; w: number; h: number }, canvasWidth: number, box: { w: number; h: number }, layer: Record<string, unknown>) {
+        const ctx = setup(ScrollTextLayerComponent);
+        page = document.createElement('div');
+        page.className = 'page-canvas';
+        page.setAttribute('data-pw-reading-px', String(format.px));
+        page.setAttribute('data-pw-frame-w', String(format.w));
+        page.setAttribute('data-pw-frame-h', String(format.h));
+        page.style.cssText = `width:${canvasWidth}px;height:${Math.round(canvasWidth * format.h / format.w)}px`;
+        document.body.appendChild(page);
+        const host = el(ctx.fixture);
+        host.style.cssText = `display:block;width:${box.w}px;height:${box.h}px`;
+        page.appendChild(host);
+        ctx.fixture.componentRef.setInput('layer', { kind: 'scrollText', id: 's1', width: box.w, height: box.h, format: 'markdown', layout: 'reading', ...layer });
+        ctx.fixture.detectChanges();
+        (ctx.fixture.componentInstance as unknown as { measure(): void }).measure();
+        const content = host.querySelector('.content') as HTMLElement;
+        return { ctx, host, content, card: host.querySelector('.pw-scroll') as HTMLElement };
+      }
+
+      afterEach(() => page?.remove());
+
+      it('letters at the page size and sets a wide landscape box in two columns of at most ~70 characters', () => {
+        // Desktop page (20 px for 10.5 pt) shown 1600 px wide → 16.67 px
+        const { card, content, ctx } = inPage({ px: 20, w: 1920, h: 1080 }, 1600, { w: 1400, h: 600 }, { text: { 'en-US': text(4) } });
+        expect(card.classList.contains('reading')).toBeTrue();
+        expect(card.style.getPropertyValue('--pw-reading-font')).toBe('16.67px');
+        expect(content.classList.contains('two-columns')).toBeTrue();
+        expect(content.style.columnCount).toBe('2');
+        expect(parseFloat(content.style.maxWidth)).toBeLessThanOrEqual(2 * 33 * 16.67 + 2.5 * 16.67 + 1);
+        expect(ctx.fixture.componentInstance.columns).toBe(2);
+      });
+
+      it('a portrait A4 box gets one centred column narrower than the page; sizePt counts against 10.5 pt', () => {
+        manifest = { settings: { typography: { textStyles: { prose: { sizePt: 11 } } } } } as unknown as PanelWaveManifest;
+        const { content } = inPage({ px: 14, w: 794, h: 1123 }, 794, { w: 700, h: 800 }, { styleRef: 'prose', text: { 'en-US': text(3) } });
+        const font = parseFloat(getComputedStyle(content).fontSize);
+        expect(font).toBeCloseTo(14 * 11 / 10.5, 1);
+        expect(content.classList.contains('two-columns')).toBeFalse();
+        expect(parseFloat(content.style.maxWidth)).toBeCloseTo(33 * font, 0);
+        expect(parseFloat(content.style.maxWidth)).toBeLessThan(700);
+      });
+
+      it('two columns that do not fit fall back to one scrolling column on screen', () => {
+        const { content, ctx } = inPage({ px: 20, w: 1920, h: 1080 }, 1920, { w: 1500, h: 220 }, { text: { 'en-US': text(14) } });
+        expect(ctx.fixture.componentInstance.columns).toBe(1);
+        expect(content.classList.contains('two-columns')).toBeFalse();
+      });
+
+      it('the first --- starts the second column; further breaks stay dividers', () => {
+        const { content } = inPage({ px: 20, w: 1920, h: 1080 }, 1920, { w: 1700, h: 700 },
+          { text: { 'en-US': 'One.\n\n---\n\nTwo.\n\n---\n\nThree.' } });
+        const [first, second] = Array.from(content.querySelectorAll('hr'));
+        expect(getComputedStyle(first).breakAfter).toBe('column');
+        expect(getComputedStyle(second).breakAfter).not.toBe('column');
+      });
     });
 
     it('opens links in a new tab instead of navigating', () => {

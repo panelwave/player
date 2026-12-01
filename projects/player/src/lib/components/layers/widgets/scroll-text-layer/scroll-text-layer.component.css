@@ -45,47 +45,49 @@
   overflow: hidden;
 }
 
+/* The text arrives through [innerHTML]: its elements carry no _ngcontent
+   attribute, so rules for them go through ::ng-deep (scoped by .content). */
 .content {
   font-family: var(--pw-theme-font-body, Georgia, 'Times New Roman', serif);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-.content :is(h2, h3, h4) {
+.content ::ng-deep :is(h2, h3, h4) {
   margin: 0.8em 0 0.35em;
   line-height: 1.2;
   font-family: var(--pw-theme-font-ui, inherit);
 }
 
-.content h2 {
+.content ::ng-deep h2 {
   font-size: 1.3em;
 }
 
-.content h3 {
+.content ::ng-deep h3 {
   font-size: 1.15em;
 }
 
-.content h4 {
+.content ::ng-deep h4 {
   font-size: 1em;
 }
 
-.content :is(p, ul, ol) {
+.content ::ng-deep :is(p, ul, ol) {
   margin: 0 0 0.7em;
 }
 
-.content :is(ul, ol) {
+.content ::ng-deep :is(ul, ol) {
   padding-inline-start: 1.3em;
 }
 
-.content > :first-child {
+.content ::ng-deep > :first-child {
   margin-top: 0;
 }
 
-.content a {
+.content ::ng-deep a {
   color: var(--pw-theme-link, #93c5fd);
 }
 
-.content code {
+.content ::ng-deep code {
   padding: 0.05em 0.3em;
   border-radius: 0.25em;
   background: var(--pw-theme-surface-muted, #374151);
@@ -116,4 +118,47 @@
 .continued pw-print-qr.continued-qr {
   height: 4.2em;
   aspect-ratio: 1;
+}
+
+/* A thematic break (---): a short centred divider. */
+.content ::ng-deep hr {
+  width: 4em;
+  height: 0;
+  margin: 1.1em auto;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+
+/*
+ * Reading layout (schema 1.16): a page of text at the page's reading size
+ * (--pw-reading-font from the viewport), centred at the measure; the scroll
+ * text component sets max-width and the columns.
+ */
+.pw-scroll.reading {
+  font-size: var(--pw-reading-font, var(--pw-widget-font, 16px));
+  --pw-pad: calc(1.1em * var(--pw-theme-density, 1));
+}
+
+.pw-scroll.reading .content {
+  margin-inline: auto;
+  line-height: 1.55;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+.pw-scroll.reading .content.two-columns {
+  column-fill: balance;
+}
+
+.pw-scroll.reading .content.two-columns ::ng-deep :is(h2, h3, h4) {
+  break-after: avoid;
+}
+
+/* In two columns the first break starts the second column and is not drawn. */
+.pw-scroll.reading .content.two-columns ::ng-deep > hr:first-of-type {
+  break-after: column;
+  visibility: hidden;
+  width: 0;
+  margin: 0;
+  border: 0;
 }

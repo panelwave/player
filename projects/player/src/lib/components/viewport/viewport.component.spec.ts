@@ -373,6 +373,20 @@ describe('ViewportComponent', () => {
       expect([bubbles.visibleX, bubbles.visibleY, bubbles.visibleW, bubbles.visibleH]).toEqual([0.71875, 0.25, 0.28125, 0.5]);
     });
 
+    it('tags the page canvas and itself with the page\'s reading text size (schema 1.16)', () => {
+      fixture.componentRef.setInput('viewMode', 'page');
+      fixture.componentRef.setInput('panels', mockPanels);
+      fixture.componentRef.setInput('page', mockPage); // bigscreen-landscape 3840 × 2160
+      fixture.detectChanges();
+      const canvas = fixture.nativeElement.querySelector('.pt-frame .page-canvas') as HTMLElement;
+      expect(canvas.getAttribute('data-pw-reading-px')).toBe('40');
+      expect(canvas.getAttribute('data-pw-frame-w')).toBe('3840');
+      expect(canvas.getAttribute('data-pw-frame-h')).toBe('2160');
+      expect((fixture.nativeElement as HTMLElement).getAttribute('data-pw-reading-px')).toBe('40');
+      expect(component.readingFrameOf(onePanelPage)).toEqual({ px: 16, width: 375, height: 667 });
+      expect(component.readingFrameOf(null)).toBeNull();
+    });
+
     it('hit tests and culling use the frame, not the box', () => {
       // 1000 × 1000 canvas: the frame spans x 0 … 500, y 30 … 383.6
       expect(component.isPointInRotatedPanel({ x: 250, y: 200 }, framed, 1000, 1000)).toBeTrue();
