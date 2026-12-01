@@ -45,6 +45,16 @@ semver. The reader-facing product changelog lives on the docs site
   `formatFramePx`, … — synced from the CMS editor like the balloon engine).
   Demo work "Panel Borders" (format sample 19).
 
+### Changed
+- **Page view letters paper pages smaller.** On DIN A4 and US Letter pages
+  the balloons' readability floor is 7 px instead of 9
+  (`MIN_LETTERING_PX_PAPER`, `pageMinLetteringPx(format)` in
+  `utils/balloon-config`). A paper page is narrow, so the 9 px floor made its
+  balloons ~2.5× the page's own lettering: far larger, relative to the art,
+  than on a Desktop page. In print that is ≈ 5.3 pt (was 6.75). New
+  `pw-speech-bubbles` input `minLetteringPx` (default 9). Panel view and the
+  other formats are unchanged.
+
 ### Fixed
 - **Scroll text prints its whole text (PDF export).** In a print render a
   scroll text was laid out at its design size (the box in the panel's

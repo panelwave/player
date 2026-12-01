@@ -55,6 +55,22 @@ export function artworkLetteringScale(width: number, height: number): number {
 }
 
 /**
+ * Page view's lettering floor on paper pages (DIN A4, US Letter), in CSS px:
+ * lower than pw-speech-bubbles' MIN_LETTERING_PX (9). A paper page is narrow
+ * (794 px) and its natural page lettering small (≈ 0.30), so the 9 px floor
+ * made its balloons ~2.5× the page's own size — far larger, relative to the
+ * art, than on a Desktop page (owner decision 2026-12-01). 7 px ≈ 5.3 pt in
+ * print. Mirrored in the CMS editor's balloon-config.model.ts.
+ */
+export const MIN_LETTERING_PX_PAPER = 7;
+
+/** The lettering floor (CSS px) page view uses for a page of `format`. */
+export function pageMinLetteringPx(format: string | null | undefined): number {
+  // 9 = pw-speech-bubbles MIN_LETTERING_PX (the screen floor everywhere else).
+  return format && /^(a4|us)-/.test(format) ? MIN_LETTERING_PX_PAPER : 9;
+}
+
+/**
  * Page view letters a page at this share of panel view's scale (a page
  * reads a little smaller than the panel shown full-frame — the CMS editor's
  * rule); on small pages the MIN_LETTERING_PX floor decides instead.

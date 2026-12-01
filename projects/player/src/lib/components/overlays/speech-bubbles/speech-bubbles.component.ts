@@ -112,6 +112,13 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
   @Input() screenScale = 1;
 
   /**
+   * Smallest lettering in CSS px the balloons are raised to (default
+   * MIN_LETTERING_PX). Page view passes the page format's floor: paper pages
+   * (DIN A4, US Letter) letter smaller (utils/balloon-config pageMinLetteringPx).
+   */
+  @Input() minLetteringPx = MIN_LETTERING_PX;
+
+  /**
    * Place a tailed balloon by its AUTHORED tail tip (the speaker on the
    * artwork) instead of centring its body on the stored box, and keep the
    * tail at its authored length when the MIN_LETTERING_PX floor boosts the
@@ -417,7 +424,8 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
         // anchored and kept inside the panel below).
         const screenScale = this.screenScale > 0 ? this.screenScale : 1;
         if (config.fontSize > 0) {
-          scale = Math.max(scale, MIN_LETTERING_PX / (config.fontSize * screenScale));
+          const floor = this.minLetteringPx > 0 ? this.minLetteringPx : MIN_LETTERING_PX;
+          scale = Math.max(scale, floor / (config.fontSize * screenScale));
         }
         // Only the BODY (with its stroke) has to fit the panel: a long tail may
         // reach across the artwork to its speaker, so it never makes the

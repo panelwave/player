@@ -43,7 +43,7 @@ import { pageAspectRatio } from '../../utils/page-format-utils';
 import { resolvePageBackground } from '../../utils/page-background';
 import { panelArtworkAspect } from '../../utils/layer-reference';
 import { framesBounds, placementBoxStyle, placementCrop, placementFrame, type BoxStyle, type FrameRect } from '../../utils/placement-frame';
-import { artworkLetteringScale, pageLetteringScale } from '../../utils/balloon-config';
+import { artworkLetteringScale, pageLetteringScale, pageMinLetteringPx as minLetteringFor } from '../../utils/balloon-config';
 import { PanelBorderComponent } from '../panel-border/panel-border.component';
 import { readingTextFramePx } from '../../utils/reading-layout';
 import {
@@ -1028,6 +1028,11 @@ export class ViewportComponent implements OnChanges, OnDestroy {
     return value;
   }
   private readingFrameCache: { page: Page; value: { px: number; width: number; height: number } | null } | null = null;
+
+  /** Page view's balloon lettering floor (CSS px) for a page: lower on paper formats (DIN A4, US Letter). */
+  pageMinLetteringPx(page: Page | null | undefined): number {
+    return minLetteringFor(page?.layout?.format);
+  }
 
   /** Background of the whole viewport: the current panel's page color. */
   getViewportBackground(): string {

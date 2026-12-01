@@ -75,6 +75,18 @@ describe('SpeechBubblesComponent', () => {
       expect(wrapper.style.transformOrigin).toBe('center center');
     });
 
+    it('raises small lettering to the floor it is given: 9 px by default, 7 px on paper pages', () => {
+      const render = (floor?: number) => {
+        if (floor !== undefined) component.minLetteringPx = floor;
+        component.readingScale = 0.3; // font size 12 → 3.6 px, far below either floor
+        component.bubbles = [asBubble({ id: 'b1', text: { 'en-US': 'Hi.' }, shape: { x: 0.4, y: 0.4, w: 0.2, h: 0.1 }, balloonConfig: { fontSize: 12 } })];
+        component.renderAllBalloons();
+        return parseFloat(/scale\(([\d.]+)\)/.exec(renderedWrappers()[0].style.transform)![1]);
+      };
+      expect(render()).toBeCloseTo(9 / 12, 5);
+      expect(render(7)).toBeCloseTo(7 / 12, 5);
+    });
+
     it('re-wraps a balloon too wide for a narrow panel instead of shrinking its text below 9 px', () => {
       component.containerWidth = 135; // a tall, narrow panel
       component.containerHeight = 240;

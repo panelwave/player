@@ -387,6 +387,22 @@ describe('ViewportComponent', () => {
       expect(component.readingFrameOf(null)).toBeNull();
     });
 
+    it('page view letters paper pages (A4, US Letter) at a lower floor: 7 px instead of 9', () => {
+      expect(component.pageMinLetteringPx({ id: 'a', layout: { format: 'a4-portrait', placements: [] } } as unknown as Page)).toBe(7);
+      expect(component.pageMinLetteringPx({ id: 'b', layout: { format: 'us-landscape', placements: [] } } as unknown as Page)).toBe(7);
+      expect(component.pageMinLetteringPx(mockPage)).toBe(9); // bigscreen
+      expect(component.pageMinLetteringPx(onePanelPage)).toBe(9); // phone
+      fixture.componentRef.setInput('viewMode', 'page');
+      fixture.componentRef.setInput('speechEnabled', true);
+      fixture.componentRef.setInput('panels', {
+        p1: { title: { 'en-US': 'P' }, layers: [], speechBubbles: [{ id: 'b1', text: { 'en-US': 'Hi' }, shape: { x: 0.4, y: 0.3, w: 0.1, h: 0.1 } }] } as unknown as Panel,
+      });
+      fixture.componentRef.setInput('page', { id: 'a4', layout: { format: 'a4-portrait', placements: [{ panelId: 'p1', x: 0.1, y: 0.1, w: 0.8, h: 0.4 }] }, readingOrder: ['p1'] } as unknown as Page);
+      fixture.detectChanges();
+      const bubbles = fixture.debugElement.query(By.directive(SpeechBubblesComponent)).componentInstance as SpeechBubblesComponent;
+      expect(bubbles.minLetteringPx).toBe(7);
+    });
+
     it('hit tests and culling use the frame, not the box', () => {
       // 1000 × 1000 canvas: the frame spans x 0 … 500, y 30 … 383.6
       expect(component.isPointInRotatedPanel({ x: 250, y: 200 }, framed, 1000, 1000)).toBeTrue();
