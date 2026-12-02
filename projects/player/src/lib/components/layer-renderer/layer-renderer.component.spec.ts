@@ -138,6 +138,24 @@ describe('LayerRendererComponent', () => {
     });
   });
 
+  describe('getVideoInstanceId', () => {
+    it('gives the same layer id in two panels two runtime ids (video imports use layer-video in every panel)', () => {
+      component.layer = { kind: 'video', id: 'layer-video', assetId: 'a' } as VideoLayer;
+      component.panelId = 'ch1-p001';
+      const first = component.getVideoInstanceId();
+      component.panelId = 'ch1-p002';
+      const second = component.getVideoInstanceId();
+
+      expect(first).toBe('ch1-p001/layer-video');
+      expect(second).toBe('ch1-p002/layer-video');
+    });
+
+    it('keeps the bare layer id without a panel key', () => {
+      component.panelId = '';
+      expect(component.getVideoInstanceId()).toBe('video-1');
+    });
+  });
+
   describe('getTextStyles with styleRef presets (schema 1.3+)', () => {
     const manifestWithPresets = {
       settings: {

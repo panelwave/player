@@ -17,6 +17,7 @@ import {
   VisibilityService,
   type VisibilityChange,
 } from './visibility.service';
+import { videoInstanceId } from '../utils/video-instance-id';
 
 interface TestVideo extends SequencedVideo {
   activate: jasmine.Spy;
@@ -434,6 +435,28 @@ describe('VideoSequencerService', () => {
 
       service.notifyPassComplete('d');
       expect(queueCompletions).toBe(1);
+    });
+
+    it('plays the first video at once when every panel names its video layer the same (video imports)', () => {
+      // Glass Half: four video panels, each with the layer id `layer-video`. With the bare layer id as the
+      // runtime id the registrations overwrote each other: only D stayed, and the sequence held for the
+      // dwell times of A–C (≈ 100 s) before anything played.
+      service.start([
+        { panelId: 'A', holdMs: 63764 },
+        { panelId: 'B', holdMs: 20167 },
+        { panelId: 'C', holdMs: 17750 },
+        { panelId: 'D', holdMs: 6958 },
+      ]);
+      const videos = ['A', 'B', 'C', 'D'].map((panelId, i) =>
+        makeVideo(videoInstanceId(panelId, 'layer-video'), panelId, { readingOrderIndex: i })
+      );
+      videos.forEach((v) => service.register(v));
+
+      expect(videos[0].activate).toHaveBeenCalledTimes(1);
+      expect(service.getActivePanelId()).toBe('A');
+      service.notifyPassComplete(videos[0].id);
+      expect(videos[1].activate).toHaveBeenCalledTimes(1);
+      expect(service.getActivePanelId()).toBe('B');
     });
 
     it('holds for image panels before the first video and after the last one', () => {

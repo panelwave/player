@@ -41,6 +41,7 @@ import { layerBoxPercent, layerReferenceOf, type LayerReference } from '../../ut
 import { isWidgetLayer } from '../../types/panel.types';
 import type { VariableContext } from '../../types/variable.types';
 import { isLayerVisible, isPrintRender } from '../../utils/widget-utils';
+import { videoInstanceId } from '../../utils/video-instance-id';
 import { PrintContextService } from '../../services/print-context.service';
 import { PrintFitDirective, type PrintFitSize } from '../../directives/print-fit.directive';
 
@@ -468,6 +469,11 @@ export class LayerRendererComponent {
   getVideoAssetId(): string {
     const assetId = (this.layer as Record<string, unknown>)['assetId'];
     return typeof assetId === 'string' ? assetId : '';
+  }
+
+  /** Runtime id of the video layer: unique per panel, as layer ids only are within one panel. */
+  getVideoInstanceId(): string {
+    return videoInstanceId(this.panelId, this.layer.id);
   }
 
   /**

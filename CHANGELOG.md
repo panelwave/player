@@ -7,6 +7,17 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Fixed
+- **Page view: video panels whose layers share an id play again.** Layer ids
+  are only unique within their panel, and a video import names every
+  panel's video layer `layer-video`. The video sequencer and the video
+  controller keyed their registries by the bare layer id, so the panels of
+  a page overwrote each other: only the last panel's video stayed
+  registered, and the sequence waited for the dwell times of all panels
+  before it (about 100 s on *Glass Half*) before anything played. A video's
+  runtime id is now the panel key plus the layer id (`videoInstanceId`);
+  panel-view autoplay matches the same ids.
+
 ## [2.5.0] — 2026-12-01
 
 ### Added

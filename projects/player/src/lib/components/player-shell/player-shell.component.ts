@@ -60,6 +60,7 @@ import { TrackingService } from '../../services/tracking.service';
 import { VideoControllerService } from '../../services/video-controller.service';
 import { VideoSequencerService } from '../../services/video-sequencer.service';
 import { resolveStartMode } from '../../utils/video-config-utils';
+import { videoInstanceId } from '../../utils/video-instance-id';
 import { shouldReduceMotion } from '../../utils/animation-utils';
 import { panelAnimationPlayTime } from '../../utils/camera-move';
 import { BUBBLE_READ_MS, lastBubbleShowAtMs } from '../../utils/bubble-timing-utils';
@@ -3122,7 +3123,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     }
 
     if (this.viewMode === 'panel') {
-      const videoIds = this.onViewVideoLayerIds(this.effectivePanel ?? this.currentPanel);
+      const videoIds = this.onViewVideoLayerIds(this.effectivePanel ?? this.currentPanel, this.getCurrentPanelId());
       if (videoIds.length > 0) {
         // Media-event driven: wait for every on-view video's pass (the
         // longest pass wins). Progress display uses durationMs as estimate.
@@ -3383,12 +3384,14 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   }
 
   /**
-   * Ids of the given panel's video layers whose *effective* start mode is
-   * `on-view` (i.e. the ones that will actually autoplay and produce media
-   * events). Mirrors `VideoLayerComponent.effectiveStartMode()`: reduced
-   * motion degrades `on-view` to `on-click`.
+   * Runtime ids (see `videoInstanceId`) of the given panel's video layers whose
+   * *effective* start mode is `on-view` (i.e. the ones that will actually
+   * autoplay and produce media events). Mirrors
+   * `VideoLayerComponent.effectiveStartMode()`: reduced motion degrades
+   * `on-view` to `on-click`. `panelId` is the key the layer renderer gets for
+   * this panel, so the ids match the video components' `passComplete` ids.
    */
-  private onViewVideoLayerIds(panel: Panel | undefined): string[] {
+  private onViewVideoLayerIds(panel: Panel | undefined, panelId?: string | null): string[] {
     if (!panel?.layers) {
       return [];
     }
@@ -3401,7 +3404,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       }
       const startMode = resolveStartMode(layer as Partial<VideoLayer>, ui);
       if (startMode === 'on-view' && !reduced) {
-        ids.push(layer.id);
+        ids.push(videoInstanceId(panelId, layer.id));
       }
     }
     return ids;
