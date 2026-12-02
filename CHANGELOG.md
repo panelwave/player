@@ -7,6 +7,8 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.5.0] — 2026-12-01
+
 ### Added
 - **Scroll text reading layout (format 1.16).** `ScrollTextLayer.layout:
   "reading"` turns a scroll text into a page of text, e.g. a chapter's
@@ -29,21 +31,6 @@ semver. The reader-facing product changelog lives on the docs site
 - **Thematic break in the scroll-text Markdown.** A line of `---`, `***` or
   `___` renders as `<hr>`: a short centred divider, or the column break in
   the reading layout.
-- **Panel borders (format 1.14).** The player now draws the line around
-  every panel — in page, panel and canvas view, and therefore in every print
-  export (PDF, CBZ, webtoon, EPUB, KDP) rendered through the standalone
-  player. The work's `settings.typography.panel_border_style` sets it
-  (default `#000000`, thickness 2, `solid`); `Panel.border` overrides it field
-  by field; thickness 0 or style `none` = no border. Styles: `solid`,
-  `dashed`, `dotted`, `double`, `rough` (hand-inked, seeded by the panel id),
-  `wavy` (dream outline), plus a corner `radius`. Lengths are px of the
-  page's output-format frame and scale with the page (panel view: as the page
-  would show on the same screen). The line lies inside the frame, above the
-  artwork and balloons; a radius, `rough` and `wavy` clip the artwork to the
-  outline. New `pw-panel-border` component and `panel-border` utils
-  (`resolvePanelBorder`, `panelBorderShape`, `panelBorderClipPath`,
-  `formatFramePx`, … — synced from the CMS editor like the balloon engine).
-  Demo work "Panel Borders" (format sample 19).
 
 ### Changed
 - **Page view letters paper pages smaller.** On DIN A4 and US Letter pages
@@ -77,6 +64,88 @@ semver. The reader-facing product changelog lives on the docs site
   including the outgoing page of a page transition, passes the frame. Every
   balloon is now kept inside the frame: the size limit, the slide and the
   edge glue. Panel and canvas view show the whole box and are unchanged.
+
+## [2.4.0] — 2026-11-20
+
+### Added
+- **Embed protocol 4** (docs/EMBED_PROTOCOL.md), for hosts that list and
+  sell works; v1–v3 hosts keep working unchanged.
+  - **Port handshake:** with `?bridge=<nonce>`, the first `pw:connect` that
+    carries this nonce and a `MessagePort` moves the bridge onto the port
+    for good. A second connect is refused and window messages are ignored
+    from then on. App hosts on `capacitor://` and `ionic://` connect this
+    way (`normalizeOrigin()` accepts both).
+  - **`pw:hello`** reports protocol 4, the channel context (`channel`,
+    `listing`) and `capabilities`: `port`, `progress`, `restore`, `resize`,
+    `privacy`, `purchaseUi`, `fullscreenRequest`. The demo app announces
+    none.
+  - **Privacy mode:** `track=0` or a `setPrivacy` message turns
+    `TrackingService` off — nothing is queued or sent; `session_start` waits
+    in memory and goes out on opt-in.
+  - **New events:** `progress` (debounced 2 s and on `pagehide`, with the
+    share of the chapter's reachable panels seen), `resize`
+    `{ aspect, minHeight }` and `fullscreenRequest` (for WebViews without
+    the Fullscreen API, when the host sets `hostFullscreen`). New messages
+    `setPrivacy` and `restore` (continue at a panel, variables first; same
+    as `config.resume`).
+  - **Purchase UI policy** `purchaseUi` (`in_place` / `link_out` /
+    `hidden`, URL `pui`) in the paywall overlay. A host that runs its own
+    checkout answers `paywallAction` with `purchaseHandled`; for now the
+    player only hands it to the app.
+  - **Reader app:** the channel context (`ch` / `lid`) comes only from the
+    reader server after its check, never from the page URL, and is added to
+    `session_start`.
+- **Host SDK 2.0.** `panelwave-embed.js` (served as
+  read.panelwave.org/embed.js) becomes a host SDK; guide with plain JS,
+  Angular, React and app examples in docs/EMBEDDING.md.
+  - `PanelWave.mount(element, { src, chapter?, channel, locale, theme,
+    loading: eager | lazy | click, poster, privacy, purchaseUi, resume,
+    frame, … })` returns a handle with `on` / `off`, `navigate`,
+    `setLocale`, `setTheme`, `setPrivacy`, `restore`, `setOptions`,
+    `purchaseHandled`, `getState`, `destroy`, `frame` and `transport`.
+  - Whole-work embeds: `data-chapter` is optional. New attributes
+    `data-channel`, `data-track`, `data-purchase-ui`, `data-theme`,
+    `data-sandbox` and `data-allow`.
+  - Every frame gets a bridge nonce. The SDK offers a `MessagePort` on load
+    and on a v4 hello, adopts the first port that answers and re-sends its
+    start-up messages over it; v1–v3 pages keep the origin-checked window
+    path.
+  - The SDK applies `resize` (box aspect and minimum height) and
+    `fullscreenRequest` (the box fills the window in WebViews).
+  - `frame: { sandbox, allow }` (or `data-sandbox` / `data-allow`) sets the
+    iframe's sandbox tokens and permissions policy before the frame loads.
+    Malformed values are dropped; without the option the frame has no
+    sandbox and `allow="autoplay; fullscreen"`.
+  - Also built as an ES module with typings: `@panelwave/player/embed` (new
+    `exports` entry). `window.PanelWaveEmbed` stays. 5.7 KB gzipped.
+- **Format 1.15 types.** `Meta` gains the optional distribution metadata
+  (`subtitle`, `synopsis`, `format`, `publication_type`, `release_kind`,
+  `genres`, `keywords`, `rating`, `series_info`, `identifiers`,
+  `publisher_info`, `license_info`, `original_language`, `translation`,
+  `ai_disclosure`, `facts`), `Creator` gains `role_code`, and the manifest
+  an optional top-level `distribution` block (new `Distribution` type). The
+  player carries these fields; it doesn't render them.
+
+## [2.3.0] — 2026-11-12
+
+### Added
+- **Panel borders (format 1.14).** The player now draws the line around
+  every panel — in page, panel and canvas view, and therefore in every print
+  export (PDF, CBZ, webtoon, EPUB, KDP) rendered through the standalone
+  player. The work's `settings.typography.panel_border_style` sets it
+  (default `#000000`, thickness 2, `solid`); `Panel.border` overrides it field
+  by field; thickness 0 or style `none` = no border. Styles: `solid`,
+  `dashed`, `dotted`, `double`, `rough` (hand-inked, seeded by the panel id),
+  `wavy` (dream outline), plus a corner `radius`. Lengths are px of the
+  page's output-format frame and scale with the page (panel view: as the page
+  would show on the same screen). The line lies inside the frame, above the
+  artwork and balloons; a radius, `rough` and `wavy` clip the artwork to the
+  outline. New `pw-panel-border` component and `panel-border` utils
+  (`resolvePanelBorder`, `panelBorderShape`, `panelBorderClipPath`,
+  `formatFramePx`, … — synced from the CMS editor like the balloon engine).
+  Demo work "Panel Borders" (format sample 19).
+
+### Fixed
 - **Page view: no more half hairline around panels.** A page-view panel had
   a black background under a 90 % transparent 1 px border; the hairline this
   made sat outside the frame, so on phones (page fitted to its panels) its
@@ -971,7 +1040,10 @@ helpers.
   overlay and view; heap-stability and frame-rate guards; E2E for speech,
   audio/SFX toggles, thumbnails, table of contents and persisted settings.
 
-[Unreleased]: https://github.com/panelwave/player/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/panelwave/player/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/panelwave/player/compare/v2.4.0...v2.5.0
+[2.4.0]: https://github.com/panelwave/player/compare/v2.3.0...v2.4.0
+[2.3.0]: https://github.com/panelwave/player/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/panelwave/player/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/panelwave/player/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/panelwave/player/compare/v2.0.0...v2.0.1
