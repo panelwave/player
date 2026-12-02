@@ -95,8 +95,30 @@
                   [anchorTailTip]="true"
                   [scaleTailWithBoost]="true"
                   [workBalloonConfig]="workBalloonConfig"
-                  [characters]="characters">
+                  [characters]="characters"
+                  [footnoteMarks]="footnotesOf(entry.panelId, entry.panel)?.bubbles ?? null"
+                  [footnoteMarkSize]="footnoteMarkWorld()"
+                  [footnoteMarksInteractive]="interactive && isCurrent(entry.panelId)"
+                  [activeFootnoteId]="activeFootnoteId"
+                  [rtl]="rtl"
+                  (footnoteActivate)="onFootnoteActivate(entry.panelId, $event)">
                 </pw-speech-bubbles>
+              }
+
+              @if (footnotesOf(entry.panelId, entry.panel); as fn) {
+                @if (fn.others.length) {
+                  <pw-footnote-marks
+                    [notes]="fn.others"
+                    [containerWidth]="entry.placement.w"
+                    [containerHeight]="entry.placement.h"
+                    [markSize]="footnoteMarkWorld()"
+                    [inset]="footnoteInsetWorld(entry.panel)"
+                    [rtl]="rtl"
+                    [interactive]="interactive && isCurrent(entry.panelId)"
+                    [activeId]="activeFootnoteId"
+                    (footnoteActivate)="onFootnoteActivate(entry.panelId, $event)">
+                  </pw-footnote-marks>
+                }
               }
             }
           </div>

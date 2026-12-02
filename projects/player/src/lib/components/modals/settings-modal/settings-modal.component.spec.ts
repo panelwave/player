@@ -22,6 +22,7 @@ describe('SettingsModalComponent', () => {
     audio: true,
     sfx: true,
     voices: false,
+    footnotes: true,
     autoplay: false,
     secondsPerPanel: 5,
     mangaMode: false,
@@ -153,6 +154,19 @@ describe('SettingsModalComponent', () => {
       expect(prefsOut).toEqual([]);
       expect(localesOut).toEqual([]);
       expect(closed).toBe(1);
+    });
+
+    it('shows the footnote marks switch only for works that offer it (format 1.17)', async () => {
+      await render();
+      expect(fixture.nativeElement.textContent).not.toContain('settings.show_footnotes');
+      fixture.componentRef.setInput('showFootnotes', true);
+      await render();
+      const boxes = Array.from(fixture.nativeElement.querySelectorAll('.setting-checkbox')) as HTMLInputElement[];
+      const footnotes = boxes.find((b) => b.closest('label')?.textContent?.includes('settings.show_footnotes'));
+      expect(footnotes).toBeTruthy();
+      footnotes!.click();
+      await render();
+      expect(component.preferences.footnotes).toBeFalse();
     });
 
     it('reset defaults restores the default preferences', async () => {

@@ -433,6 +433,9 @@ The player renders **PanelWave manifest format 1.14** (the schema lives at `sche
 | 1.12 | Spoken lines (`audioAssetId` with per-locale `AudioVariant`s), Voices toggle (`settings.ui.voicesDefault`, `settings.ui.controls.showVoicesToggle`) | ✅ |
 | 1.13 | Framed page placements: the `vx`/`vy`/`vw`/`vh` frame crops on every screen size, and the image box may leave the page (`x`/`y` ≥ −9, `w`/`h` ≤ 10) | ✅ |
 | 1.14 | Panel borders: work `panel_border_style` + per-panel `Panel.border`, styles `double` / `rough` / `wavy`, corner `radius`; drawn in every view (default black, 2, solid) | ✅ |
+| 1.15 | Distribution metadata in `meta` and the top-level `distribution` block | ➖ read and ignored (not needed to render) |
+| 1.16 | Scroll text reading layout (`ScrollTextLayer.layout: "reading"`, `---` column break) | ✅ |
+| 1.17 | Panel footnotes (`Panel.footnotes`) and the work's source list (`sources`): numbered marks on a balloon, at a point or in the panel corner, numbered through the chapter for the page format shown; the footnote sheet, the "Notes & sources" overview, the Footnotes toggle (`settings.ui.footnotesDefault`, `ui.controls.showFootnotesToggle`), `footnoteOpen` tracking; print renders draw the marks with `printOptions.footnotes: "show"` | ✅ |
 
 ---
 

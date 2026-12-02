@@ -134,8 +134,30 @@
                     [anchorTailTip]="true"
                     [scaleTailWithBoost]="true"
                     [workBalloonConfig]="workBalloonConfig"
-                    [characters]="characters">
+                    [characters]="characters"
+                    [footnoteMarks]="footnotesOf(currentPanelId, panel)?.bubbles ?? null"
+                    [footnoteMarkSize]="footnoteMarkPx()"
+                    [footnoteMarksInteractive]="interactive"
+                    [activeFootnoteId]="activeFootnoteId"
+                    [rtl]="rtl"
+                    (footnoteActivate)="onFootnoteActivate(currentPanelId, $event)">
                   </pw-speech-bubbles>
+                }
+
+                @if (footnotesOf(currentPanelId, panel); as fn) {
+                  @if (fn.others.length) {
+                    <pw-footnote-marks
+                      [notes]="fn.others"
+                      [containerWidth]="getContainerWidth()"
+                      [containerHeight]="getContainerHeight()"
+                      [markSize]="footnoteMarkPx()"
+                      [inset]="panelFootnoteInset(panel)"
+                      [rtl]="rtl"
+                      [interactive]="interactive"
+                      [activeId]="activeFootnoteId"
+                      (footnoteActivate)="onFootnoteActivate(currentPanelId, $event)">
+                    </pw-footnote-marks>
+                  }
                 }
               }
             </div>
@@ -364,8 +386,34 @@
                           [visibleW]="cropOf(placement).vw"
                           [visibleH]="cropOf(placement).vh"
                           [workBalloonConfig]="workBalloonConfig"
-                          [characters]="characters">
+                          [characters]="characters"
+                          [footnoteMarks]="footnotesOf(placement.panelId, panelData)?.bubbles ?? null"
+                          [footnoteMarkSize]="footnoteMarkPx()"
+                          [footnoteMarksInteractive]="interactive"
+                          [activeFootnoteId]="activeFootnoteId"
+                          [rtl]="rtl"
+                          (footnoteActivate)="onFootnoteActivate(placement.panelId, $event)">
                         </pw-speech-bubbles>
+                      }
+
+                      @if (footnotesOf(placement.panelId, panelData); as fn) {
+                        @if (fn.others.length) {
+                          <pw-footnote-marks
+                            [notes]="fn.others"
+                            [containerWidth]="getPagePanelWidth(placement)"
+                            [containerHeight]="getPagePanelHeight(placement)"
+                            [visibleX]="cropOf(placement).vx"
+                            [visibleY]="cropOf(placement).vy"
+                            [visibleW]="cropOf(placement).vw"
+                            [visibleH]="cropOf(placement).vh"
+                            [markSize]="footnoteMarkPx()"
+                            [inset]="placementFootnoteInset(placement, panelData)"
+                            [rtl]="rtl"
+                            [interactive]="interactive"
+                            [activeId]="activeFootnoteId"
+                            (footnoteActivate)="onFootnoteActivate(placement.panelId, $event)">
+                          </pw-footnote-marks>
+                        }
                       }
                     }
                   </div>

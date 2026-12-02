@@ -136,6 +136,15 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
    */
   @Input() hasBranches = false;
 
+  /** The work has footnotes or a source list (format 1.17): offer "Notes & sources". */
+  @Input() hasFootnotes = false;
+
+  /** The footnote marks show on the panels (the Notes toggle's state). */
+  @Input() footnotesEnabled = true;
+
+  /** Offer the Notes toggle (work has footnotes, ui.controls.showFootnotesToggle not false). */
+  @Input() footnotesToggleOffered = false;
+
   /**
    * Reader has liked this work (renders the Like button pressed)
    */
@@ -248,6 +257,12 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
    * Open extras
    */
   @Output() openExtras = new EventEmitter<void>();
+
+  /** Footnote marks on / off (format 1.17). */
+  @Output() toggleFootnotes = new EventEmitter<void>();
+
+  /** Open the "Notes & sources" overview (format 1.17). */
+  @Output() openNotes = new EventEmitter<void>();
 
   /**
    * Like action
@@ -471,6 +486,16 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
    */
   onOpenToc(): void {
     this.openToc.emit();
+  }
+
+  /** Footnote marks toggle (format 1.17). */
+  onToggleFootnotes(): void {
+    this.toggleFootnotes.emit();
+  }
+
+  /** "Notes & sources" overview (format 1.17). */
+  onOpenNotes(): void {
+    this.openNotes.emit();
   }
 
   /**

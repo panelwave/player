@@ -7,6 +7,7 @@
 // Manifest types
 export type {
   PanelWaveManifest,
+  ManifestSource,
   PanelwaveHeader,
   Meta,
   Creator,
@@ -89,6 +90,7 @@ export type {
   HotspotPluginEventAction,
   PanelVariant,
   PanelBorderSettings,
+  PanelFootnote,
   PanelAnimations,
   AnimationKeyframe,
   AnimatableProperty,

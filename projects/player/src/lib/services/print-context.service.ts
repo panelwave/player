@@ -10,16 +10,22 @@
  * - `linkBase`: the work's reader URL; a card links `linkBase?panel=<id>`.
  * - `attachments`: catalog file id → first page number of that file appended
  *   to the PDF; its download card says "Printed on page N".
+ * - `footnotes` (format 1.17): `show` draws the footnote marks at print size —
+ *   for exports that append the "Notes & sources" pages; `hide` (default)
+ *   leaves them out, so no number appears without its note.
  */
 import { Injectable } from '@angular/core';
 import type { WidgetLayerBase } from '../types';
 
 export type PrintWidgetMode = 'qr' | 'card' | 'hide';
 
+export type PrintFootnoteMode = 'show' | 'hide';
+
 export interface PrintOptions {
   widgets?: PrintWidgetMode;
   linkBase?: string;
   attachments?: Record<string, number>;
+  footnotes?: PrintFootnoteMode;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -32,6 +38,11 @@ export class PrintContextService {
 
   get mode(): PrintWidgetMode {
     return this.options.widgets ?? 'qr';
+  }
+
+  /** Footnote marks in the print render (format 1.17): only with the notes appendix. */
+  get footnotes(): PrintFootnoteMode {
+    return this.options.footnotes === 'show' ? 'show' : 'hide';
   }
 
   /** The widget is left out of the print render. */

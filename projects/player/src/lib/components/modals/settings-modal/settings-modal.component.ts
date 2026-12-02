@@ -28,6 +28,8 @@ export interface Preferences {
   audio: boolean;
   sfx: boolean;
   voices: boolean;
+  /** Footnote marks on the panels (format 1.17); the switch shows only with `showFootnotes`. */
+  footnotes?: boolean;
   autoplay: boolean;
   secondsPerPanel: number;
   mangaMode: boolean;
@@ -69,6 +71,9 @@ export class SettingsModalComponent implements OnInit, OnChanges {
     reducedMotion: false,
     highContrast: false,
   };
+
+  /** The work has footnotes and lets readers switch their marks (format 1.17): show the switch. */
+  @Input() showFootnotes = false;
 
   /**
    * Available locales
@@ -276,6 +281,7 @@ export class SettingsModalComponent implements OnInit, OnChanges {
       audio: true,
       sfx: true,
       voices: false,
+      footnotes: true,
       autoplay: false,
       secondsPerPanel: 5,
       mangaMode: false,

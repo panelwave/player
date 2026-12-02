@@ -54,8 +54,25 @@ export interface PanelWaveManifest {
 
   /** Where the work lives and how channels may present it (schema 1.15.0, optional; not rendered yet) */
   distribution?: Distribution;
-  
+
+  /** The work's source list, cited from `Panel.footnotes` (schema 1.17.0, optional) */
+  sources?: ManifestSource[];
+
   /** Custom extension properties starting with x- */
+  [key: `x-${string}`]: unknown;
+}
+
+/**
+ * One entry of the work's source list (schema 1.17.0 `Source`).
+ */
+export interface ManifestSource {
+  id: string;
+  /** Short form, e.g. 'Author 2024' (not localized). */
+  name?: string;
+  /** Full citation per language (scroll-text Markdown subset). */
+  citation: LocalizedString;
+  /** http(s) link. */
+  url?: string;
   [key: `x-${string}`]: unknown;
 }
 
@@ -537,7 +554,13 @@ export interface UIDefaults {
    * the reader's Voices toggle — speech-bubble audio and voiceover tracks.
    */
   voicesDefault?: boolean;
-  
+
+  /**
+   * Footnote marks shown by default (optional, default: true; schema 1.17+):
+   * seeds the reader's Footnotes toggle.
+   */
+  footnotesDefault?: boolean;
+
   /** Enable scrolling mode by default (optional, default: true) */
   scrollingDefault?: boolean;
 
@@ -835,6 +858,9 @@ export interface UISettings {
 
     /** Show the Voices toggle (schema 1.12+) */
     showVoicesToggle?: boolean;
+
+    /** Show the Footnotes toggle (schema 1.17+; only for works with footnotes) */
+    showFootnotesToggle?: boolean;
   };
 }
 

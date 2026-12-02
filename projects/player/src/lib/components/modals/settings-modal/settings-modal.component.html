@@ -106,6 +106,19 @@
                   <span>{{ 'settings.show_speech_bubbles' | translate }}</span>
                 </label>
               </div>
+
+              @if (showFootnotes) {
+                <div class="setting-item">
+                  <label class="setting-label">
+                    <input
+                      type="checkbox"
+                      class="setting-checkbox"
+                      [ngModel]="preferences.footnotes !== false"
+                      (ngModelChange)="updatePreference('footnotes', $event)" />
+                    <span>{{ 'settings.show_footnotes' | translate }}</span>
+                  </label>
+                </div>
+              }
             </div>
 
             <div class="settings-section">

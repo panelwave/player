@@ -88,6 +88,12 @@ describe('standalone boot', () => {
       expect(normalizeConfig({ print: true, printOptions: { widgets: 'all', linkBase: 'javascript:x' } }).printOptions).toBeUndefined();
       expect(normalizeConfig({ printOptions: { widgets: 'hide' } }).printOptions).toBeUndefined();
     });
+
+    it('keeps the footnote print option (format 1.17), known values only', () => {
+      expect(normalizeConfig({ print: true, printOptions: { footnotes: 'show' } }).printOptions).toEqual({ footnotes: 'show' });
+      expect(normalizeConfig({ print: true, printOptions: { footnotes: 'hide', widgets: 'card' } }).printOptions).toEqual({ widgets: 'card', footnotes: 'hide' });
+      expect(normalizeConfig({ print: true, printOptions: { footnotes: 'yes' } }).printOptions).toBeUndefined();
+    });
   });
 
   it('pageIdFromSearch reads ?page= and rejects malformed ids', () => {

@@ -55,6 +55,11 @@
           [preloadTargets]="preloadTargets"
           [variableContext]="variableContext"
           [chosenPaths]="chosenPaths"
+          [footnotes]="chapterFootnotes"
+          [footnotesEnabled]="footnoteMarksShown"
+          [activeFootnoteId]="footnoteSheetOpen ? footnoteSheet?.footnoteId ?? null : null"
+          [rtl]="footnotesRtl"
+          (footnoteActivate)="onFootnoteActivate($event)"
           (viewportClick)="onViewportClick()"
           (swipe)="onSwipe($event)"
           (navigatePrevious)="onViewportPrevious()"
@@ -83,6 +88,11 @@
           [reducedMotion]="motionReduced"
           [interactive]="true"
           [preload]="manifestPreloadSettings"
+          [footnotes]="chapterFootnotes"
+          [footnotesEnabled]="footnoteMarksShown"
+          [activeFootnoteId]="footnoteSheetOpen ? footnoteSheet?.footnoteId ?? null : null"
+          [rtl]="footnotesRtl"
+          (footnoteActivate)="onFootnoteActivate($event)"
           (panelTap)="onCanvasPanelTap($event)"
           (navigateNext)="navigateNext()"
           (navigatePrevious)="navigatePrevious()"
@@ -110,6 +120,11 @@
         [thumbnailsVisible]="thumbnailsVisible"
         [hasAlternatives]="!!(currentPanel && currentPanel.variants && currentPanel.variants.length)"
         [hasBranches]="hasBranchesAhead"
+        [hasFootnotes]="hasFootnotes"
+        [footnotesEnabled]="footnotesEnabled"
+        [footnotesToggleOffered]="footnotesToggleOffered"
+        (toggleFootnotes)="onToggleFootnotes()"
+        (openNotes)="onOpenNotes()"
         [showSocial]="true"
         [liked]="liked"
         [bookmarked]="bookmarked"
@@ -234,6 +249,7 @@
           [availableLocales]="availableLocales"
           [locale]="locale"
           [preferences]="settingsPreferences"
+          [showFootnotes]="footnotesToggleOffered"
           (preferencesChange)="onPreferencesChange($event)"
           (variableChange)="onSettingsVariableChange($event)"
           (close)="settingsVisible = false">
@@ -277,6 +293,27 @@
           [content]="actionModalContent"
           (close)="actionModalVisible = false">
         </pw-action-modal>
+      }
+
+      @if (footnoteSheetOpen) {
+        <pw-footnote-sheet
+          [notes]="footnoteSheetNotes"
+          [activeId]="footnoteSheet?.footnoteId ?? null"
+          (close)="closeFootnoteSheet()">
+        </pw-footnote-sheet>
+      }
+
+      @if (notesVisible) {
+        <pw-notes-overlay
+          [visible]="notesVisible"
+          [overview]="notesOverview"
+          [currentChapterId]="currentChapter?.id ?? null"
+          [marksEnabled]="footnotesEnabled"
+          [showToggle]="footnotesToggleOffered"
+          (marksEnabledChange)="setFootnotesEnabled($event)"
+          (openNote)="onNotesOpenNote($event)"
+          (close)="notesVisible = false">
+        </pw-notes-overlay>
       }
 
       @if (videoModal) {

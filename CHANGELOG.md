@@ -7,6 +7,42 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Added
+- **Panel footnotes and sources (format 1.17).** `Panel.footnotes` holds
+  notes and source references; the top-level `sources` list holds sources
+  that footnotes cite with a place (`locator`, e.g. "p. 45").
+  - **Marks:** each footnote shows as a small numbered mark — on its
+    balloon or caption (`bubbleId`; the mark follows the balloon's place,
+    growth and `showAtMs` reveal), at a point of the artwork (`anchor`), or
+    in the panel's corner (one mark for several, "4+"). Marks use the work's
+    widget theme, keep a 24 px target and stay inside the visible part of
+    the panel. A balloon that is hidden (speech off, a variant without it)
+    moves its marks to the point or the corner.
+  - **Numbers** run through each chapter in the reading order of the page
+    format shown (`footnoteStartNumbers`), so the A4 and the phone pages may
+    number one footnote differently. A withheld panel's `x-footnote-count`
+    keeps the numbers after it.
+  - **Footnote sheet** (`pw-footnote-sheet`): a mark opens the panel's
+    footnotes in a sheet at the lower edge — kind, citation with its place,
+    text in the safe Markdown subset, a link that opens in a new tab. Esc,
+    the close button or a press outside close it; it closes when the panel
+    (panel view) or page (page view) is left; autoplay waits while it is
+    open. `footnoteOpen` is tracked.
+  - **Notes & sources** (`pw-notes-overlay`): a toolbar entry lists every
+    note by chapter and the source list; a note opens its panel and sheet.
+  - **Footnotes toggle:** toolbar and Settings switch the marks off
+    (`settings.ui.footnotesDefault`, the reader's saved choice wins;
+    `ui.controls.showFootnotesToggle: false` hides the switch).
+  - **Print:** a print render draws the marks only with
+    `printOptions.footnotes: "show"` (exports that append "Notes & sources").
+  - **Code:** `utils/footnote-marks` (numbering, resolution, mark
+    placement — synced from the CMS like the balloon engine),
+    `FootnoteService`, `FootnoteMarksComponent`, `FootnoteSheetComponent`,
+    `NotesOverlayComponent`; `pw-speech-bubbles` takes `footnoteMarks`;
+    `pw-viewport` and `pw-canvas-stage` take `footnotes` /
+    `footnotesEnabled` / `activeFootnoteId` / `rtl` and emit
+    `footnoteActivate`. Demo work "Footnotes" (format sample 21).
+
 ### Fixed
 - **Page view: video panels whose layers share an id play again.** Layer ids
   are only unique within their panel, and a video import names every

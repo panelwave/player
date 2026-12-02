@@ -182,6 +182,11 @@ export class AppComponent implements OnInit, OnDestroy {
       label: 'Reading Layout',
       url: 'assets/reading-layout-manifest.json',
     },
+    {
+      id: 'footnotes',
+      label: 'Footnotes',
+      url: 'assets/footnotes-manifest.json',
+    },
   ];
 
   activeDemo = 'sample';

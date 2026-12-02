@@ -52,6 +52,10 @@ import {
   resolvePanelBorder,
   type ResolvedPanelBorder,
 } from '../../utils/panel-border';
+import { TranslateService } from '@ngx-translate/core';
+import { FootnoteMarksComponent, footnoteText } from '../overlays/footnote-marks/footnote-marks.component';
+import { footnoteMarkSize, type ResolvedFootnote } from '../../utils/footnote-marks';
+import { FootnoteViewCache, type PanelFootnoteView } from '../../utils/footnote-view';
 
 /**
  * Performance metrics interface
@@ -88,7 +92,7 @@ export interface ViewportPreloadTarget {
  */
 @Component({
     selector: 'pw-viewport',
-    imports: [LayerRendererComponent, SpeechBubblesComponent, HotspotsOverlayComponent, PwIconComponent, PanelAnimationDirective, BubbleClockDirective, LockedPanelComponent, PanelBorderComponent],
+    imports: [LayerRendererComponent, SpeechBubblesComponent, HotspotsOverlayComponent, PwIconComponent, PanelAnimationDirective, BubbleClockDirective, LockedPanelComponent, PanelBorderComponent, FootnoteMarksComponent],
     templateUrl: './viewport.component.html',
     styleUrls: ['./viewport.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -323,6 +327,28 @@ export class ViewportComponent implements OnChanges, OnDestroy {
    * Enter, Space). Emits the panel id so the host can raise its gate.
    */
   @Output() lockedPanelActivate = new EventEmitter<string>();
+
+  /**
+   * Footnotes of the current chapter (format 1.17), resolved and numbered by
+   * the shell for the page format shown: panel id → its footnotes. Null or
+   * empty: no marks.
+   */
+  @Input() footnotes: ReadonlyMap<string, readonly ResolvedFootnote[]> | null = null;
+
+  /** The reader's footnote toggle: draw the marks. */
+  @Input() footnotesEnabled = false;
+
+  /** The footnote whose sheet is open (its mark shows as expanded). */
+  @Input() activeFootnoteId: string | null = null;
+
+  /** Right-to-left work (manga mode): corner and balloon marks sit on the left. */
+  @Input() rtl = false;
+
+  /** A footnote mark was activated (click / tap / Enter / Space). */
+  @Output() footnoteActivate = new EventEmitter<{ panelId: string; footnoteId: string }>();
+
+  private readonly translate = inject(TranslateService, { optional: true });
+  private readonly footnoteViews = new FootnoteViewCache();
 
   // Focus state for navigation
   focusedPanelId: string | null = null;
@@ -1634,6 +1660,60 @@ export class ViewportComponent implements OnChanges, OnDestroy {
    */
   panelBoxStyle(placement: PanelPlacement): BoxStyle {
     return placementBoxStyle(placement);
+  }
+
+  /**
+   * The footnote marks of a panel as drawn here (format 1.17): marks on a
+   * shown balloon (pw-speech-bubbles) and the rest (pw-footnote-marks). Null
+   * when the toggle is off or the panel has none. Memoized per panel.
+   */
+  footnotesOf(panelId: string | null | undefined, panel: Panel | null | undefined): PanelFootnoteView | null {
+    if (!this.footnotesEnabled || !panelId || !this.footnotes) return null;
+    const notes = this.footnotes.get(panelId);
+    if (!notes?.length) return null;
+    const lang = this.translate?.currentLang ?? '';
+    return this.footnoteViews.get(panelId, notes, panel, this.speechEnabled, lang, (note) =>
+      footnoteText(this.translate, note.kind === 'source' ? 'mark_source' : 'mark_note', { n: note.number }));
+  }
+
+  /**
+   * Mark height in CSS px: 2.2 % of the shorter side of the page as shown
+   * (page view: the page canvas; panel view: the screen the page would fill),
+   * clamped to 16–26 px.
+   */
+  footnoteMarkPx(): number {
+    if (this.viewMode === 'page') {
+      const canvas = this.elementRef.nativeElement.querySelector('.pt-frame .page-canvas') as HTMLElement | null;
+      if (canvas && canvas.clientWidth > 0) {
+        return footnoteMarkSize(Math.min(canvas.clientWidth, canvas.clientHeight || canvas.clientWidth));
+      }
+    }
+    const viewport = this.viewportSize;
+    return footnoteMarkSize(viewport ? Math.min(viewport.width, viewport.height) : 0);
+  }
+
+  /** Corner mark distance from the frame edge, CSS px: the panel's border line + 6 px. */
+  footnoteInset(panel: Panel | null | undefined, frameWidthPx: number, framePx: number): number {
+    const border = this.panelBorderOf(panel);
+    const line = border.style === 'none' ? 0 : border.thickness;
+    const scale = framePx > 0 && frameWidthPx > 0 ? frameWidthPx / framePx : 1;
+    return 6 + line * scale;
+  }
+
+  /** Panel view: the corner inset for the current panel box. */
+  panelFootnoteInset(panel: Panel | null | undefined): number {
+    return this.footnoteInset(panel, this.panelBox?.width ?? 0, this.panelBorderBox.width);
+  }
+
+  /** Page view: the corner inset for a placement's frame on the current page. */
+  placementFootnoteInset(placement: PanelPlacement, panel: Panel | null | undefined): number {
+    const frameOnScreen = this.getPagePanelWidth(placement) * this.cropOf(placement).vw;
+    return this.footnoteInset(panel, frameOnScreen, this.borderFrameOf(placement, this.page).width);
+  }
+
+  onFootnoteActivate(panelId: string | null | undefined, footnoteId: string): void {
+    if (!panelId || !this.interactive) return;
+    this.footnoteActivate.emit({ panelId, footnoteId });
   }
 
   /**

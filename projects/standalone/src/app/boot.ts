@@ -41,7 +41,8 @@ export interface StandaloneConfig {
   /**
    * Content widgets in a print render (only with `print`): `widgets` qr /
    * card / hide, `linkBase` the work's reader URL for the QR codes,
-   * `attachments` catalog file id → page number of the appended file.
+   * `attachments` catalog file id → page number of the appended file,
+   * `footnotes` show / hide (format 1.17 footnote marks; default hide).
    */
   printOptions?: PrintOptions;
   /**
@@ -122,6 +123,8 @@ function normalizePrintOptions(raw: unknown): PrintOptions | undefined {
   const out: PrintOptions = {};
   if (r['widgets'] === 'qr' || r['widgets'] === 'card' || r['widgets'] === 'hide') out.widgets = r['widgets'];
   if (typeof r['linkBase'] === 'string' && /^https?:\/\//i.test(r['linkBase'])) out.linkBase = r['linkBase'];
+  // Format 1.17: footnote marks only for exports that append "Notes & sources".
+  if (r['footnotes'] === 'show' || r['footnotes'] === 'hide') out.footnotes = r['footnotes'];
   if (r['attachments'] && typeof r['attachments'] === 'object' && !Array.isArray(r['attachments'])) {
     const pages: Record<string, number> = {};
     for (const [id, page] of Object.entries(r['attachments'] as Record<string, unknown>)) {

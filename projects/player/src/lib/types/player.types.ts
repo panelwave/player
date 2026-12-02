@@ -170,7 +170,10 @@ export interface PlayerPreferences {
 
   /** Spoken lines: speech-bubble audio and voiceover tracks (schema 1.12 Voices toggle; off unless the work's voicesDefault says so) */
   voices: boolean;
-  
+
+  /** Footnote marks on the panels (schema 1.17 Footnotes toggle; on unless the work's footnotesDefault says otherwise) */
+  footnotes?: boolean;
+
   /** Enable autoplay */
   autoplay: boolean;
   

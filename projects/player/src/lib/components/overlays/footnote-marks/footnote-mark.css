@@ -1,0 +1,8 @@
+:host ::ng-deep .pw-fn-mark{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-width:var(--pw-fn-size,20px);height:var(--pw-fn-size,20px);margin:0;padding:0 calc(var(--pw-fn-size,20px)*.22);border-radius:999px;border:max(1px,calc(var(--pw-fn-size,20px)*.07)) solid var(--pw-theme-border,rgba(255,255,255,.6));background:var(--pw-theme-surface,#1a1a1a);color:var(--pw-theme-on-surface,#fff);font-family:var(--pw-theme-font-ui,system-ui,sans-serif);font-size:calc(var(--pw-fn-size,20px)*.56);font-weight:700;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.45);transform:translate(-50%,-50%);cursor:pointer;pointer-events:auto;user-select:none;-webkit-tap-highlight-color:transparent;z-index:6}
+:host ::ng-deep .pw-fn-mark::before{content:'';position:absolute;inset:-4px}
+:host ::ng-deep .pw-fn-mark:hover{background:color-mix(in srgb,var(--pw-theme-accent,#3b82f6) 35%,var(--pw-theme-surface,#1a1a1a))}
+:host ::ng-deep .pw-fn-mark[aria-expanded='true']{background:var(--pw-theme-accent,#3b82f6);color:var(--pw-theme-on-accent,#fff);border-color:var(--pw-theme-on-accent,#fff)}
+:host ::ng-deep .pw-fn-mark:focus-visible{outline:2px solid var(--pw-theme-focus,#3b82f6);outline-offset:2px}
+:host ::ng-deep .pw-fn-mark--static{cursor:default;pointer-events:none}
+:host ::ng-deep .pw-fn-mark--pending{visibility:hidden;pointer-events:none}
+@media print{:host ::ng-deep .pw-fn-mark{box-shadow:none}}
