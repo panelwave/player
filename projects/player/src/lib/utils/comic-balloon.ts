@@ -608,13 +608,8 @@ export class ComicBalloon {
       });
     }
 
-    // Ink outside the outline: half the line (more for brush and rough), or the soft edge.
     const sigma = o.fillFade / 4;
-    const lineInk = style === 'none' ? 0
-      : style === 'rough' ? W / 2 + roughAmplitude(W, k, s)
-      : style === 'brush' ? (W * k.brushMax) / 2 + k.brushWobble * s + k.brushWobblePerW * W
-      : W / 2;
-    const paint: BalloonPaint = { fill, fillBlur: sigma, fillOpacity: o.fillOpacity, line, inkOutset: Math.max(lineInk, 2 * sigma) };
+    const paint: BalloonPaint = { fill, fillBlur: sigma, fillOpacity: o.fillOpacity, line, inkOutset: balloonInkOutset(o) };
 
     if (sigma > 0 || o.fillOpacity < 1) {
       const poly = bodyFillPoly ?? flattenPath(fillD)[0];
@@ -1214,6 +1209,26 @@ export class ComicBalloon {
     path += ' Z';
     return path;
   }
+}
+
+/**
+ * How far ink reaches outside a balloon's outline (px), not counting the
+ * tail, shout spikes and thought bumps: half the line (more for brush and
+ * hand-drawn lines), or the soft edge (2σ) when that reaches further.
+ * Pure: the editor uses it to keep a styled balloon inside its panel.
+ */
+export function balloonInkOutset(o: {
+  strokeWidth?: number; strokeStyle?: BalloonStrokeStyle; fillFade?: number; renderScale?: number;
+}): number {
+  const k = BALLOON_STYLE_CONSTANTS;
+  const s = o.renderScale || 1;
+  const W = typeof o.strokeWidth === 'number' && o.strokeWidth >= 0 ? o.strokeWidth : 2;
+  const style = W > 0 ? (o.strokeStyle ?? 'solid') : 'none';
+  const lineInk = style === 'none' ? 0
+    : style === 'rough' ? W / 2 + roughAmplitude(W, k, s)
+    : style === 'brush' ? (W * k.brushMax) / 2 + k.brushWobble * s + k.brushWobblePerW * W
+    : W / 2;
+  return Math.max(lineInk, 2 * ((o.fillFade ?? 0) / 4));
 }
 
 /** A circle as path data (two arcs), for Path2D and SVG alike. */
