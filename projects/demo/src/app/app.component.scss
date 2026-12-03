@@ -101,6 +101,21 @@
   margin-block: 0.6rem 0.25rem;
 }
 
+// Phones: one row that scrolls sideways, so every new demo work does not
+// take another line of the screen away from the player.
+@media (max-width: 600px) {
+  .demo-switcher {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-block-end: 0.25rem;
+    scrollbar-width: thin;
+
+    > * {
+      flex: 0 0 auto;
+    }
+  }
+}
+
 .manifest-url {
   display: flex;
   gap: 0.35rem;

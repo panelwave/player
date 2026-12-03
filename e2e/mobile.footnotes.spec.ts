@@ -16,8 +16,13 @@ test.describe('panel footnotes on a phone (format 1.17)', () => {
     const box = await mark(page, 'fn-gallery').boundingBox();
     expect(box).not.toBeNull();
     expect(box!.height).toBeGreaterThanOrEqual(15.5);
-    await mark(page, 'fn-gallery').tap();
-    await expect(sheet(page)).toBeVisible();
+    // Balloons (and the marks on them) render once more when the fonts arrive; a tap
+    // that lands while a mark is being replaced is lost — tap again until the sheet opens.
+    await page.evaluate(() => document.fonts.ready);
+    await expect(async () => {
+      await mark(page, 'fn-gallery').tap();
+      await expect(sheet(page)).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
     await page.locator('.pt-frame .panel-container[data-panel-id="p1-3"]').tap({ position: { x: 24, y: 24 } });
     await expect(sheet(page)).toHaveCount(0);
   });
