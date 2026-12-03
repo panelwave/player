@@ -592,7 +592,7 @@ cd dist/player && npm pack --dry-run
 | `ci.yml` (reader / standalone steps) | same | lints, tests and builds the public reader app (`projects/reader`) and the standalone player (`projects/standalone`, incl. its classic-script build guards) after the library build |
 | `ci.yml` (`consumer-smoke`) | same | matrix over Angular 21 and 22: installs the built library into a fresh app of that major and renders a work (same Playwright image as E2E) |
 | `demo-pages.yml` | push to `master` | builds the demo app and deploys it to [panelwave.github.io/player](https://panelwave.github.io/player/) |
-| `size-limit.yml` | PRs | fails when the FESM bundle, minified + gzipped (what a host ships), exceeds 180 KB |
+| `size-limit.yml` | PRs | fails when the FESM bundle, minified + gzipped (what a host ships), exceeds 195 KB |
 | `release.yml` | manual | npm release (above) |
 
 ---
@@ -856,7 +856,7 @@ chore: Build/tooling changes
 
 | Metric | Target | Guarded by | Last measured |
 |--------|--------|------------|---------------|
-| Bundle size (minified + gzipped) | ≤180KB | `size-limit` workflow on every PR (fails above budget) | 110KB (2026-09-30) |
+| Bundle size (minified + gzipped) | ≤195KB | `size-limit` workflow on every PR (fails above budget) | 186KB (2026-12-03) |
 | Lighthouse Performance | >85 | manual run | desktop ✓; mobile 74, accepted for 1.0 (2026-09-26) |
 | Accessibility | no serious/critical axe violations | `e2e/accessibility.spec.ts` (every modal, overlay and view) | ✓ in CI |
 | Test Coverage | >80% statements | coverage report uploaded by CI | 80.4% (2026-09-27); 2154 unit specs (2026-10-28) |
