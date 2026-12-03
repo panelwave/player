@@ -126,6 +126,8 @@ export type {
   AssetCatalogItemPluginPayload,
   AssetCatalogItemFile,
   FileVariant,
+  AssetCatalogItemFont,
+  FontVariant,
   AssetVariant,
   AssetReference,
 } from './asset.types';

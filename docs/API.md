@@ -47,6 +47,7 @@ rules (graph, variables, paywall, tracking) into behaviour.
 | `pauseAutoplayWhenHidden` | `boolean` | `true` | Suspend autoplay while less than half of the player (or half the viewport, for a taller player) is on screen, or the tab is hidden; resume from the start of the current panel's dwell time when it is back. A page-view video queue that finished meanwhile turns the page on return. |
 | `trackingContext` | `Record<string, string \| number \| boolean>` | — | Extra fields of the analytics `session_start` event — the reader app sends `{ embedHost }` (origin of the embedding page) for embeds. Read on (re)load. |
 | `imageCacheBudgetMb` | `number` | `100` | Decoded-image cache budget in MB. Each iframe has its own cache, so chapter embeds use a smaller one (32). |
+| `loadManifestFonts` | `boolean` | `true` | Register the manifest's `font` catalog items (format 1.17) as `FontFace`s before the first render; downloaded on first use, print renders wait for them (8 s). Off for hosts that serve every font themselves. |
 | `themeOverride` | `PwThemeOverride` (`UITheme`) \| `null` | — | Widget theme on top of the manifest's `ui.theme` (format 1.10): fields set here win, e.g. a live theme preview. Applied live. |
 
 Inputs may change after init: `manifest` / `manifestUrl` reload the work

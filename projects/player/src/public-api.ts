@@ -9,6 +9,7 @@ export * from './lib/types';
 export { PlayerStateService } from './lib/services/player-state.service';
 export { ManifestService } from './lib/services/manifest.service';
 export { AssetUrlService } from './lib/services/asset-url.service';
+export { FontLoaderService, PRINT_FONT_WAIT_MS } from './lib/services/font-loader.service';
 export { VariableStoreService } from './lib/services/variable-store.service';
 export { FlowEngineService } from './lib/services/flow-engine.service';
 export { ImageCacheService } from './lib/services/image-cache.service';

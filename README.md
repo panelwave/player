@@ -337,6 +337,46 @@ stack is `'Ames Italic', 'Comic Neue', sans-serif`). See
 The speech-bubbles overlay re-renders once `document.fonts.ready` resolves, so
 balloons are measured with the real fonts even when they load late.
 
+### Fonts the work declares (format 1.17)
+
+A manifest can carry its own web fonts as `font` catalog items — a team's
+uploaded fonts in the PanelWave CMS end up here:
+
+```json
+"assets": {
+  "base": { "fontsBase": "https://cdn.example.org/fonts/" },
+  "catalog": [
+    { "id": "font-kopfkino-hand", "category": "font", "family": "Kopfkino Hand",
+      "variants": [{ "src": "kopfkino-hand.woff2", "format": "woff2", "sizeBytes": 38211 }] }
+  ]
+}
+```
+
+Before anything renders, the player registers each item as a `FontFace`
+(normal weight, upright, `font-display: swap`) under its `family`. It does
+**not** download it: the browser fetches a face the first time a balloon,
+text layer or themed widget asks for that family, so a declared font nobody
+uses costs nothing. Until it arrives the text shows the next family of its
+CSS list; balloons are laid out again once it is there.
+
+- **Host override:** a family your page already declares (`@font-face` or
+  `document.fonts`) wins; the item is skipped.
+- **URLs:** `src` resolves like other assets — `assets.base.fontsBase`, then
+  `mediaBase`, then the URL the manifest was loaded from. Only `http(s)` and
+  `blob:` URLs (and relative ones) are used.
+- **CORS:** browsers fetch fonts with CORS. A font on another origin needs
+  `Access-Control-Allow-Origin` on its response (PanelWave's storage sends
+  `*`). With a Content-Security-Policy, allow that origin in `font-src`.
+- **Print renders** (`<html class="pw-print">`) download every declared font
+  up front and wait for it, at most 8 s.
+- **Turning it off:** `[loadManifestFonts]="false"` for hosts that serve all
+  fonts themselves.
+- Family names are global to a document: two players on one page that
+  declare the same family with different files share whichever registered
+  first.
+
+Demo work **Custom Fonts** (Kalam, SIL OFL) — the same as format sample 22.
+
 ---
 
 ## 📦 Standalone package (self-hosting)
@@ -411,7 +451,7 @@ component completion reports under `docs/archive/player/repo-history/`.
 
 ### 📐 Format Support
 
-The player renders **PanelWave manifest format 1.14** (the schema lives at `schema/1.0/` and is versioned via its `title`/`panelwave.version`):
+The player renders **PanelWave manifest format 1.17** (the schema lives at `schema/1.0/` and is versioned via its `title`/`panelwave.version`):
 
 | Format | Feature | Player support |
 |--------|---------|----------------|
@@ -433,6 +473,7 @@ The player renders **PanelWave manifest format 1.14** (the schema lives at `sche
 | 1.12 | Spoken lines (`audioAssetId` with per-locale `AudioVariant`s), Voices toggle (`settings.ui.voicesDefault`, `settings.ui.controls.showVoicesToggle`) | ✅ |
 | 1.13 | Framed page placements: the `vx`/`vy`/`vw`/`vh` frame crops on every screen size, and the image box may leave the page (`x`/`y` ≥ −9, `w`/`h` ≤ 10) | ✅ |
 | 1.14 | Panel borders: work `panel_border_style` + per-panel `Panel.border`, styles `double` / `rough` / `wavy`, corner `radius`; drawn in every view (default black, 2, solid) | ✅ |
+| 1.17 | Balloon styles (`strokeStyle`, `fillFade`, `fillOpacity`); fonts the work declares (`font` catalog items, `assets.base.fontsBase`) | ✅ |
 
 ---
 
@@ -812,6 +853,7 @@ constructor(private playerState: PlayerStateService) {
 | `chapterScope` | `string` | — | Play only this chapter (manifest `id` or CMS `chapterId`): no chapter jumps, ToC lists only it. For chapter embeds, see [docs/MULTI_CHAPTER_EMBED.md](docs/MULTI_CHAPTER_EMBED.md) |
 | `pauseAutoplayWhenHidden` | `boolean` | `true` | Suspend autoplay while the player is less than half on screen or its tab is hidden |
 | `imageCacheBudgetMb` | `number` | `100` | Decoded-image cache budget (lower it with several players on one page) |
+| `loadManifestFonts` | `boolean` | `true` | Register the web fonts the manifest declares (format 1.17 `font` catalog items) — see [Fonts the work declares](#fonts-the-work-declares-format-117) |
 | `trackingContext` | `Record<string, string \| number \| boolean>` | — | Extra fields for the analytics `session_start` event (e.g. `embedHost` for chapter embeds) |
 | `themeOverride` | `PwThemeOverride \| null` | — | Host-side widget theme on top of the manifest's `ui.theme` (format 1.10+); fields set here win, the manifest is not changed |
 

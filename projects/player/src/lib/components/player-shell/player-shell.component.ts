@@ -111,6 +111,8 @@ import { ShareModalComponent } from '../modals/share-modal/share-modal.component
 import { CommentsDrawerComponent } from '../modals/comments-drawer/comments-drawer.component';
 import { PwIconComponent } from '../icon/pw-icon.component';
 import { ThemeService, type PwThemeOverride } from '../../services/theme.service';
+import { FontLoaderService } from '../../services/font-loader.service';
+import { isPrintRender } from '../../utils/widget-utils';
 import { WidgetPlaybackService, type VideoModalRequest, type WidgetEvent } from '../../services/widget-playback.service';
 import { VideoModalComponent } from '../modals/video-modal/video-modal.component';
 
@@ -158,7 +160,7 @@ export interface EntitlementAdapter {
  */
 @Component({
     selector: 'pw-player-shell',
-    providers: [CanvasCameraService, ThemeService, WidgetPlaybackService],
+    providers: [CanvasCameraService, ThemeService, WidgetPlaybackService, FontLoaderService],
     imports: [
     TranslatePipe,
     ViewportComponent,
@@ -405,6 +407,14 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * several player instances (one per chapter embed) lower it.
    */
   @Input() imageCacheBudgetMb?: number;
+
+  /**
+   * Register the web fonts the manifest declares (format 1.17 `font` catalog
+   * items) before the first render. Default on; hosts that serve every font
+   * themselves turn it off. A family the host page already declares always
+   * wins.
+   */
+  @Input() loadManifestFonts = true;
 
   /**
    * Extra fields for the analytics `session_start` event, e.g. `embedHost`
@@ -909,6 +919,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   private readonly imageCache = inject(ImageCacheService);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly themeService = inject(ThemeService);
+  private readonly fontLoader = inject(FontLoaderService);
   readonly widgetPlayback = inject(WidgetPlaybackService);
   /** Autoplay reached its advance while a widget played: advance once it stops. */
   private autoplayHeldByWidget = false;
@@ -1247,6 +1258,15 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
       // Widget theme (schema 1.10+ ui.theme, branding as fallback).
       this.themeService.setUi(this.manifestService.getManifest()?.ui);
+
+      // Web fonts the work declares (format 1.17): registered before anything
+      // renders, downloaded on first use; print renders wait for all of them.
+      if (this.loadManifestFonts) {
+        this.fontLoader.register(this.manifestService.getManifest(), this.manifestService.getManifestUrl());
+        if (isPrintRender()) await this.fontLoader.loadAll();
+      } else {
+        this.fontLoader.clear();
+      }
 
       // Register the manifest's variable definitions: initializes defaults
       // and arms type validation + the read-only guard for every later

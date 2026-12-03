@@ -17,6 +17,17 @@ semver. The reader-facing product changelog lives on the docs site
   list that the SVG renderer translates (the CMS editor's canvas uses the
   same list). The overlay keeps a balloon's ink outset, not only its stroke,
   inside the panel. Demo work **Balloon Styles**, E2E desktop + phone.
+- **Fonts the work declares (format 1.17).** `font` catalog items
+  (`AssetCatalogItemFont`, `FontVariant`, `assets.base.fontsBase`) are
+  registered by the new `FontLoaderService` as `FontFace`s before the first
+  render — without downloading them: the browser fetches a face when text
+  first uses its family. A family the host page declares wins; only http(s),
+  relative and `blob:` URLs are used; faces are removed on the next manifest
+  and on destroy. Print renders load every declared font up front (at most
+  8 s). New input `loadManifestFonts` (default `true`). The balloon overlay
+  asks again for font specs it checked before the fonts were registered.
+  Demo work **Custom Fonts** (Kalam, SIL OFL), E2E for a declared font, an
+  unused one and a missing file.
 
 ### Changed
 - `strokeWidth: 0` draws no line (it used to fall back to 2 px).

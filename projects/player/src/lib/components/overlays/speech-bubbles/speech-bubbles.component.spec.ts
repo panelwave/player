@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -39,6 +40,23 @@ describe('SpeechBubblesComponent', () => {
       tick(1000); // let an (already resolved) fonts.ready promise flush
       expect(renderSpy.calls.count()).toBeGreaterThanOrEqual(initialCalls);
     }));
+
+    it('asks again for a font spec once the manifest font loader registered fonts (format 1.17)', () => {
+      const generation = signal(0);
+      (component as unknown as { fontLoader: { generation: () => number } }).fontLoader = { generation };
+      const ensure = (specs: Set<string>) =>
+        (component as unknown as { ensureFontsLoaded: (s: Set<string>) => void }).ensureFontsLoaded(specs);
+      const loadSpy = spyOn(document.fonts, 'load').and.returnValue(Promise.resolve([]));
+      spyOn(document.fonts, 'check').and.returnValue(false);
+
+      ensure(new Set(['16px "Kopfkino Hand"']));
+      ensure(new Set(['16px "Kopfkino Hand"']));
+      expect(loadSpy).toHaveBeenCalledTimes(1); // requested once per generation
+
+      generation.set(1); // the loader registered the work's fonts
+      ensure(new Set(['16px "Kopfkino Hand"']));
+      expect(loadSpy).toHaveBeenCalledTimes(2);
+    });
 
     it('does not re-render on fonts.ready after destroy', fakeAsync(() => {
       const renderSpy = spyOn(component, 'renderAllBalloons');

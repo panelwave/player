@@ -43,6 +43,9 @@ export interface AssetBase {
 
   /** Base URL for `file` assets (optional, schema 1.10+) */
   filesBase?: string;
+
+  /** Base URL for `font` assets (optional, schema 1.17+) */
+  fontsBase?: string;
 }
 
 /**
@@ -56,7 +59,8 @@ export type AssetCatalogItem =
   | AssetCatalogItemVector
   | AssetCatalogItemJson
   | AssetCatalogItemPluginPayload
-  | AssetCatalogItemFile;
+  | AssetCatalogItemFile
+  | AssetCatalogItemFont;
 
 /**
  * Common properties for all asset types
@@ -101,7 +105,38 @@ export type AssetCategory =
   | 'vector'
   | 'json'
   | 'pluginPayload'
-  | 'file';
+  | 'file'
+  | 'font';
+
+/**
+ * A web font the work uses (schema 1.17+): the player registers it under
+ * `family` (normal weight, upright) before it draws text, unless the host
+ * page already declares that family. The file is downloaded on first use.
+ */
+export interface AssetCatalogItemFont extends AssetCommon {
+  category: 'font';
+
+  /** CSS family name the work's styles use (unique per manifest, ignoring case). */
+  family: string;
+
+  /** Font files; the first one the browser can use wins. */
+  variants: FontVariant[];
+}
+
+/** A web-font file of a `font` catalog item (schema 1.17+). */
+export interface FontVariant {
+  /** URL of the file; relative values resolve against assets.base.fontsBase, then mediaBase, then the manifest URL. */
+  src: string;
+
+  /** File format (default woff2). */
+  format?: 'woff2' | 'woff';
+
+  /** File size in bytes (optional). */
+  sizeBytes?: number;
+
+  /** SHA-256 of the file (optional). */
+  sha256?: string;
+}
 
 /**
  * Image asset catalog item
@@ -384,7 +419,8 @@ export type AssetVariant =
   | SubtitleVariant
   | VectorVariant
   | JsonVariant
-  | FileVariant;
+  | FileVariant
+  | FontVariant;
 
 /**
  * Asset reference with optional variant selection

@@ -183,6 +183,11 @@ export class AppComponent implements OnInit, OnDestroy {
       url: 'assets/balloon-styles-manifest.json',
     },
     {
+      id: 'custom-fonts',
+      label: 'Custom Fonts',
+      url: 'assets/custom-fonts-manifest.json',
+    },
+    {
       id: 'reading',
       label: 'Reading Layout',
       url: 'assets/reading-layout-manifest.json',
