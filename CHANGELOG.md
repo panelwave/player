@@ -8,6 +8,33 @@ semver. The reader-facing product changelog lives on the docs site
 ## [Unreleased]
 
 ### Added
+- **Sound effects (format 1.18).** A new layer kind `sfx`: a word as display
+  lettering — BOOM, KRAK, ドドド — with an optional sound.
+  - **Lettering:** `pw-sfx-layer` draws it with the engine the CMS editor
+    uses (`utils/comic-sfx.ts`, synced from there): the lettering is fitted
+    to the layer box — there is no font size — and scales with the artwork.
+    Styles come from the work's SFX style sheet
+    (`settings.typography.sfx_style` → `sfxStyles[styleRef]` → the layer's
+    `style`): face, fill or gradient, two outlines, shadow or 3-D block,
+    bend, wave, growth, slant, seeded jitter, vertical writing. Scripts
+    whose letters join are drawn as one run.
+  - **Time:** `showAtMs` waits on the panel clock timed balloons use; the
+    lettering then appears with its style's entrance (`pop`, `slam`,
+    `shake`, `fade`, `wipe`). Print, static copies and reduced motion show
+    it at once. Autoplay waits for the last sound effect of a panel.
+  - **Sound:** `assetId` plays once on the SFX bus at
+    `showAtMs + soundOffsetMs` after the panel is entered
+    (`PanelAudioService`); a refused sound is not played late. The SFX
+    toggle silences it and leaves the lettering; the speech toggle does not
+    hide sound effects.
+  - `visibleIf` applies; clicks pass through the lettering; the accessible
+    name is the layer's `alt`, else the word.
+  - Exports: `SfxLayerComponent`, the engine (`resolveSfxStyle`,
+    `layoutSfx`, `sfxPaintToSvg`, …), `sfx-utils`, the types `SfxLayer`,
+    `SfxStyle`, `AssetAttribution`. Demo work **Sound Effects**.
+- **Asset attribution (format 1.18).** `AssetCommon.attribution` (title,
+  author, source, licence, `required`) is typed; a credits view follows.
+
 - **Panel footnotes and sources (format 1.17).** `Panel.footnotes` holds
   notes and source references; the top-level `sources` list holds sources
   that footnotes cite with a place (`locator`, e.g. "p. 45").
@@ -77,6 +104,11 @@ semver. The reader-facing product changelog lives on the docs site
   circles scale with it, as in the editor.
 
 ### Fixed
+- **Layer rotation.** A layer's static `rotation` (degrees, about the centre
+  of its box) is applied for every layer kind. Manifests have carried the
+  field since 1.0 and the CMS editor lets authors turn layers, but the
+  player drew them unturned. The background layer stays as it is; a
+  keyframed rotation adds to the static one.
 - **Page view: video panels whose layers share an id play again.** Layer ids
   are only unique within their panel, and a video import names every
   panel's video layer `layer-video`. The video sequencer and the video

@@ -188,6 +188,11 @@ export class AppComponent implements OnInit, OnDestroy {
       url: 'assets/custom-fonts-manifest.json',
     },
     {
+      id: 'sound-effects',
+      label: 'Sound Effects',
+      url: 'assets/sound-effects-manifest.json',
+    },
+    {
       id: 'reading',
       label: 'Reading Layout',
       url: 'assets/reading-layout-manifest.json',

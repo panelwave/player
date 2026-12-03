@@ -379,6 +379,26 @@ Demo work **Custom Fonts** (Kalam, SIL OFL) — the same as format sample 22.
 
 ---
 
+### Sound effects (format 1.18)
+
+A layer of `kind: "sfx"` is a sound effect: a word as display lettering with an optional sound.
+
+```json
+{ "kind": "sfx", "id": "sfx-door", "z": 3,
+  "text": { "en-US": "SLAM!", "de-DE": "RUMMS!" },
+  "styleRef": "impact", "style": { "fill": "#E8392B" },
+  "x": 930, "y": 60, "width": 760, "height": 290, "rotation": -12,
+  "showAtMs": 900, "assetId": "aud-door-slam", "soundOffsetMs": -40 }
+```
+
+- **The box is the size.** The lettering is fitted to the layer box and scales with the artwork; there is no font size. `fit: "stretch"` fills the box in both directions.
+- **Styles** resolve as format default → `settings.typography.sfx_style` → `settings.typography.sfxStyles[styleRef]` → the layer's `style`. The lettering engine (`utils/comic-sfx.ts`) is the CMS editor's, synced into this library — do not edit it here.
+- **Fonts** are named by family, like balloon fonts. Declare a face the host does not provide as a `font` catalog item; the player loads it when a sound effect uses it. Until the face is there the lettering stays hidden (at most 1.5 s), then it is drawn in the fallback.
+- **Time and sound:** `showAtMs` follows the panel clock of timed balloons; the sound (`assetId`, an audio catalog item) plays once on the SFX bus at `showAtMs + soundOffsetMs`. Readers silence it with the SFX toggle; the lettering stays.
+- **Rotation:** `rotation` turns the layer about the centre of its box — since this release for every layer kind.
+
+Players before the 1.18 release skip `sfx` layers.
+
 ## 📦 Standalone package (self-hosting)
 
 `npm run build:standalone` builds a ready-to-host player page into
