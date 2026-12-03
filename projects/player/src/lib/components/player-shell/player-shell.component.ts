@@ -64,6 +64,7 @@ import { videoInstanceId } from '../../utils/video-instance-id';
 import { shouldReduceMotion } from '../../utils/animation-utils';
 import { panelAnimationPlayTime } from '../../utils/camera-move';
 import { BUBBLE_READ_MS, lastBubbleShowAtMs } from '../../utils/bubble-timing-utils';
+import { sfxRuntimeSettled } from '../../utils/sfx-loader';
 import { SFX_READ_MS, lastSfxShowAtMs } from '../../utils/sfx-utils';
 import { evaluateJsonLogic } from '../../utils/json-logic-utils';
 import { resolvePanelVariant, resolvePanels } from '../../utils/variant-utils';
@@ -1423,6 +1424,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       } else {
         this.fontLoader.clear();
       }
+      // Sound effects are drawn by a chunk of their own (asked for when the
+      // manifest was loaded): a print render is ready only with it.
+      if (isPrintRender()) await sfxRuntimeSettled();
 
       // Register the manifest's variable definitions: initializes defaults
       // and arms type validation + the read-only guard for every later

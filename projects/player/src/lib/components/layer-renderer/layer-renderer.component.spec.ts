@@ -9,6 +9,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { LayerRendererComponent } from './layer-renderer.component';
 import { PrintContextService } from '../../services/print-context.service';
 import { ManifestService } from '../../services/manifest.service';
+import { loadSfxRuntime } from '../../utils/sfx-loader';
 import type { AssetCatalogItemVideo } from '../../types';
 import type { VideoLayer } from '../../types/panel.types';
 
@@ -434,6 +435,11 @@ describe('LayerRendererComponent static rotation and sound effects (schema 1.18)
   const background = { kind: 'image' as const, id: 'bg', assetId: 'img', z: 0 };
   const sfx = { kind: 'sfx' as const, id: 'sfx-1', z: 3, text: { 'en-US': 'Boom' }, x: 455, y: 256, width: 910, height: 256, rotation: -12 };
   const wrapper = (): HTMLElement => fixture.nativeElement.querySelector('.layer-wrapper');
+
+  // The sound-effect chunk, as it is there once a manifest with sound effects is loaded.
+  beforeAll(async () => {
+    await loadSfxRuntime();
+  });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({

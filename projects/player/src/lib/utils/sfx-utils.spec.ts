@@ -1,6 +1,6 @@
 import type { Layer, Panel } from '../types';
 import {
-  SFX_SOUND_OFFSET_MAX_MS, hasTimedSfx, isSfxLayer, lastSfxShowAtMs, sfxAccessibleName, sfxBoxOf, sfxLayersOf, sfxShowAtMs,
+  SFX_SOUND_OFFSET_MAX_MS, hasTimedSfx, isSfxLayer, lastSfxShowAtMs, sfxBoxOf, sfxLayersOf, sfxShowAtMs,
   sfxSoundStartMs, sfxText,
 } from './sfx-utils';
 
@@ -56,11 +56,6 @@ describe('sfx-utils', () => {
     expect(sfxText('BOOM', 'fr-FR', 'en-US')).toBe('BOOM');
     expect(sfxText(undefined, 'fr-FR', 'en-US')).toBe('');
     expect(sfxText({}, 'fr-FR', undefined)).toBe('');
-  });
-
-  it('names the sound effect for screen readers by its alt, else by its word', () => {
-    expect(sfxAccessibleName({ alt: { 'en-US': 'A door slams', 'de-DE': 'Eine Tür knallt zu' } }, 'SLAM!', 'de-DE', 'en-US')).toBe('Eine Tür knallt zu');
-    expect(sfxAccessibleName({}, 'KRA-\nKOOM', 'en-US', 'en-US')).toBe('KRA- KOOM');
   });
 
   it('reads the box of a layer', () => {

@@ -13,6 +13,10 @@
  *   3. The built app renders the demo's sample manifest in headless
  *      Chromium, `(ready)` fires, arrow-key navigation reaches the second
  *      panel, and the console stays free of errors. A screenshot is saved.
+ *   4. The sound-effect lettering stays a chunk of its own in the host's
+ *      build: it is in none of the files the page starts with, a work
+ *      without sound effects never requests it, and a work with one loads it
+ *      and draws the lettering.
  *
  * The app is set up exactly as the package README describes (providers via
  * provideTranslateService, which ngx-translate 17 and 18 both have, i18n
@@ -210,7 +214,14 @@ export class App {
 }
 `,
   );
-  copyFileSync(join(repoRoot, 'projects', 'demo', 'src', 'assets', 'sample-manifest.json'), join(appDir, 'public', 'sample-manifest.json'));
+  const sampleManifest = join(repoRoot, 'projects', 'demo', 'src', 'assets', 'sample-manifest.json');
+  copyFileSync(sampleManifest, join(appDir, 'public', 'sample-manifest.json'));
+  // The same work with one sound effect (format 1.18) on its first panel.
+  const withSfx = readJson(sampleManifest);
+  withSfx.settings = { ...withSfx.settings, typography: { ...withSfx.settings?.typography, sfx_style: { fontFamily: 'sans-serif' } } };
+  const entry = withSfx.chapters[0].panels[withSfx.chapters[0].graph.entry];
+  entry.layers.push({ kind: 'sfx', id: 'sfx-smoke', z: 9, text: { 'en-US': 'Boom' }, x: 120, y: 120, width: 640, height: 260 });
+  writeJson(join(appDir, 'public', 'sfx-manifest.json'), withSfx);
   if (extraManifest) copyFileSync(extraManifest, join(appDir, 'public', 'extra-manifest.json'));
 
   const angularJsonPath = join(appDir, 'angular.json');
@@ -234,9 +245,13 @@ export class App {
   const browserDir = join(appDir, 'dist', appName, 'browser');
   const jsBytes = readdirSync(browserDir).filter((f) => f.endsWith('.js')).reduce((n, f) => n + statSync(join(browserDir, f)).size, 0);
 
+  // 5b. The sound-effect lettering must be a lazy chunk of the host's build.
+  step('looking for the sound-effect chunk');
+  const sfxChunk = findSfxChunk(browserDir);
+
   // 6. Render it.
   step('rendering in headless Chromium');
-  const rendered = await renderCheck(browserDir);
+  const rendered = await renderCheck(browserDir, sfxChunk.file);
 
   const summary = {
     angular: versionOf('@angular/core'),
@@ -247,6 +262,7 @@ export class App {
     changeDetection: useZone ? 'zone.js' : 'zoneless',
     node: process.version,
     browserJsKB: Math.round(jsBytes / 1024),
+    sfxChunk: `${sfxChunk.file} (${sfxChunk.bytes} B, lazy)`,
     ...rendered,
     screenshot,
   };
@@ -256,11 +272,43 @@ export class App {
   }
 }
 
+/** A string only the sound-effect lettering engine (utils/comic-sfx.ts) has: the class of its SVG groups. */
+const SFX_ENGINE_MARKER = 'class="pw-sfx-';
+
+/**
+ * The file of the host's build that holds the sound-effect lettering engine.
+ * It must be exactly one, and none of the files the page starts with: the
+ * scripts and preloads of index.html and everything they import statically.
+ */
+function findSfxChunk(browserDir) {
+  const read = (file) => readFileSync(join(browserDir, file), 'utf8');
+  const scripts = readdirSync(browserDir).filter((f) => f.endsWith('.js'));
+  const initial = new Set();
+  const visit = (file) => {
+    if (initial.has(file) || !scripts.includes(file)) return;
+    initial.add(file);
+    // Static imports only: `from"./x.js"` and `import"./x.js"`, not `import("./x.js")`.
+    for (const match of read(file).matchAll(/(?:from|import)\s*["']\.\/([^"']+\.js)["']/g)) visit(match[1]);
+  };
+  for (const match of read('index.html').matchAll(/(?:src|href)="([^"]+\.js)"/g)) visit(match[1]);
+  if (!initial.size) throw new Error('index.html references no script');
+
+  const withEngine = scripts.filter((file) => read(file).includes(SFX_ENGINE_MARKER));
+  if (withEngine.length !== 1) {
+    throw new Error(`the sound-effect engine should be in exactly one file of the build, found it in: ${withEngine.join(', ') || 'none'}`);
+  }
+  const [file] = withEngine;
+  if (initial.has(file)) {
+    throw new Error(`the sound-effect engine is in ${file}, which the page loads at start: the chunk is not lazy in this build`);
+  }
+  return { file, bytes: statSync(join(browserDir, file)).size };
+}
+
 /** 1x1 dark-blue PNG: stands in for every manifest image. */
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQkbP5DwACJgFuhbKafgAAAABJRU5ErkJggg==', 'base64');
 
-/** Serve the built app, drive it with Playwright, and screenshot it. */
-async function renderCheck(root) {
+/** Serve the built app, drive it with Playwright, and screenshot it. `sfxChunkFile`: the lazy sound-effect chunk of the build. */
+async function renderCheck(root, sfxChunkFile) {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.png': 'image/png', '.svg': 'image/svg+xml' };
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -289,6 +337,10 @@ async function renderCheck(root) {
     const problems = [];
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+    let sfxChunkRequests = 0;
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith(`/${sfxChunkFile}`)) sfxChunkRequests++;
+    });
     // The sample manifest's art lives on picsum.photos; keep the test hermetic.
     await page.route((u) => u.hostname !== '127.0.0.1', (route) =>
       route.request().resourceType() === 'image' || /picsum\.photos|pravatar\.cc/.test(route.request().url())
@@ -332,6 +384,17 @@ async function renderCheck(root) {
     await page.screenshot({ path: screenshot });
     await failIfProblems();
     const result = { rendered: true, navigatedTo: 'p1-2', translatedToolbar: true, buttonCount: toolbarButtons };
+
+    // A work without sound effects never asked for their chunk; one with a sound effect loads it and letters.
+    if (sfxChunkRequests) problems.push(`a work without sound effects requested the sound-effect chunk ${sfxChunkFile}`);
+    await page.goto(`${url}?manifest=sfx-manifest.json`);
+    await ready();
+    await page.locator('.t-frame [data-layer-id="sfx-smoke"] pw-sfx-layer svg .pw-sfx-lettering').waitFor({ state: 'visible', timeout: 15_000 });
+    if (sfxChunkRequests !== 1) problems.push(`a work with a sound effect requested the sound-effect chunk ${sfxChunkRequests} times, expected once`);
+    result.sfxLettering = await page.locator('.t-frame pw-sfx-layer svg').getAttribute('aria-label');
+    await settle();
+    await page.screenshot({ path: screenshot.replace(/\.png$/, '-sfx.png') });
+    await failIfProblems();
 
     // Optional second manifest (e.g. one with speech bubbles): loads, renders balloons, no errors.
     if (extraManifest) {

@@ -39,7 +39,7 @@ import {
 } from '../../utils/video-config-utils';
 import { selectImageVariantForWidth } from '../../utils/image-variant-utils';
 import { backgroundLayerOf, layerBoxPercent, layerReferenceOf, type LayerReference } from '../../utils/layer-reference';
-import { isSfxLayer } from '../../utils/sfx-utils';
+import { isSfxLayer, sfxBoxOf } from '../../utils/sfx-utils';
 import { isWidgetLayer } from '../../types/panel.types';
 import type { VariableContext } from '../../types/variable.types';
 import { isLayerVisible, isPrintRender } from '../../utils/widget-utils';
@@ -342,9 +342,7 @@ export class LayerRendererComponent {
       if (cached && cached.width === width && cached.height === height) return cached;
       return (this.sfxBoxCache = { width, height });
     }
-    const layer = this.layer as Record<string, unknown>;
-    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
-    const width = num(layer['width']), height = num(layer['height']);
+    const { width, height } = sfxBoxOf(this.layer);
     const cached = this.sfxBoxCache;
     if (cached && cached.width === width && cached.height === height) return cached;
     return (this.sfxBoxCache = { width, height });

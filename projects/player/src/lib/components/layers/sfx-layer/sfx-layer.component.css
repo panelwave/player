@@ -1,13 +1,15 @@
 /**
  * Sound-effect layer (schema 1.18). The host fills the layer wrapper; the
- * engine's SVG fills the host and is never clipped to it.
+ * engine's SVG fills the host and is never clipped to it. Layout and style
+ * containment only: paint containment would clip the lettering to the box.
+ * The entrances are Web Animations of the sound-effect chunk (sfx-lettering.ts).
  */
 .pw-sfx-layer {
   display: block;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  --pw-sfx-enter-ms: 250ms;
+  contain: layout style;
 }
 
 .pw-sfx-layer > svg {
@@ -20,49 +22,4 @@
 /* Waiting for its time on the panel clock, or for its font. */
 .pw-sfx-layer.pw-sfx-hidden {
   visibility: hidden;
-}
-
-/* Entrances (SfxStyle.enter), played once when the sound effect appears. */
-.pw-sfx-layer.pw-sfx-enter-pop { animation: pw-sfx-pop var(--pw-sfx-enter-ms) cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-.pw-sfx-layer.pw-sfx-enter-slam { animation: pw-sfx-slam var(--pw-sfx-enter-ms) cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-.pw-sfx-layer.pw-sfx-enter-shake { animation: pw-sfx-shake var(--pw-sfx-enter-ms) linear both; }
-.pw-sfx-layer.pw-sfx-enter-fade { animation: pw-sfx-fade var(--pw-sfx-enter-ms) ease-out both; }
-.pw-sfx-layer.pw-sfx-enter-wipe { animation: pw-sfx-wipe var(--pw-sfx-enter-ms) ease-out both; }
-
-@keyframes pw-sfx-pop {
-  0% { transform: scale(0.55); opacity: 0; }
-  60% { transform: scale(1.1); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-@keyframes pw-sfx-slam {
-  0% { transform: scale(1.9); opacity: 0; }
-  55% { transform: scale(0.94); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-@keyframes pw-sfx-shake {
-  0% { transform: translate(0, 0); opacity: 0; }
-  10% { transform: translate(-5%, 2%); opacity: 1; }
-  25% { transform: translate(4%, -2%); }
-  40% { transform: translate(-3%, 1.5%); }
-  55% { transform: translate(2.5%, -1%); }
-  70% { transform: translate(-1.5%, 0.5%); }
-  85% { transform: translate(1%, 0); }
-  100% { transform: translate(0, 0); opacity: 1; }
-}
-
-@keyframes pw-sfx-fade {
-  0% { opacity: 0; }
-  100% { opacity: 1; }
-}
-
-/* The lettering may reach a little outside its box (a blur): the wipe starts and ends beyond it. */
-@keyframes pw-sfx-wipe {
-  0% { clip-path: inset(-20% 120% -20% -20%); }
-  100% { clip-path: inset(-20% -20% -20% -20%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pw-sfx-layer[class*="pw-sfx-enter-"] { animation: none; }
 }

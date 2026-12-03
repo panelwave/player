@@ -5,6 +5,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ManifestService } from './manifest.service';
+import { sfxRuntime, sfxRuntimeSettled } from '../utils/sfx-loader';
 import type { PanelWaveManifest } from '../types';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
@@ -299,6 +300,33 @@ describe('ManifestService', () => {
           done();
         },
       });
+    });
+  });
+
+  describe('Sound effects (format 1.18)', () => {
+    const withSfx = (): PanelWaveManifest => {
+      const manifest = JSON.parse(JSON.stringify(validManifest)) as PanelWaveManifest;
+      manifest.chapters[1].panels['p-3'].layers = [
+        { kind: 'image', id: 'bg', assetId: 'img-1' },
+        { kind: 'sfx', id: 'sfx-1', text: { 'en-US': 'Boom' } },
+      ] as never;
+      return manifest;
+    };
+
+    it('knows whether the loaded work has a sound effect', () => {
+      expect(service.usesSfx()).toBeFalse();
+      service.loadManifestFromObject(validManifest).subscribe();
+      expect(service.usesSfx()).toBeFalse();
+      service.loadManifestFromObject(withSfx()).subscribe();
+      expect(service.usesSfx()).toBeTrue();
+      service.clearManifest();
+      expect(service.usesSfx()).toBeFalse();
+    });
+
+    it('asks for the sound-effect chunk when a work with a sound effect is loaded', async () => {
+      service.loadManifestFromObject(withSfx()).subscribe();
+      await sfxRuntimeSettled();
+      expect(sfxRuntime()).not.toBeNull();
     });
   });
 

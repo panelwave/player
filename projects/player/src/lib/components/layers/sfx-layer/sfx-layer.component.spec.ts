@@ -1,7 +1,8 @@
 /**
- * SfxLayerComponent: the engine's SVG in the host, the style cascade from the
- * manifest, and the wait on the panel clock (hidden until due, entrance when
- * it appears, shown at once without a clock).
+ * SfxLayerComponent with the sound-effect chunk loaded: the engine's SVG in
+ * the host, the style cascade from the manifest, and the wait on the panel
+ * clock (hidden until due, entrance when it appears, shown at once without a
+ * clock). The lettering itself is covered in sfx-lettering.spec.ts.
  */
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
@@ -9,6 +10,8 @@ import { BubbleClockDirective } from '../../../directives/bubble-clock.directive
 import { ManifestService } from '../../../services/manifest.service';
 import type { SfxLayer } from '../../../types';
 import { BubbleClock } from '../../../utils/bubble-clock';
+import type { ResolvedSfxStyle } from '../../../utils/comic-sfx';
+import { loadSfxRuntime } from '../../../utils/sfx-loader';
 import { SFX_ENTER_CLASS, SFX_HIDDEN_CLASS, SfxLayerComponent } from './sfx-layer.component';
 
 const typography = {
@@ -39,6 +42,14 @@ class PlainHost {
 describe('SfxLayerComponent', () => {
   const providers = [{ provide: ManifestService, useValue: manifestMock }];
   const sfxEl = (fixture: ComponentFixture<unknown>): HTMLElement => fixture.nativeElement.querySelector('pw-sfx-layer');
+  /** The resolved style the layer is drawn in. */
+  const styleOf = (fixture: ComponentFixture<unknown>): ResolvedSfxStyle =>
+    (fixture.debugElement.children[0].componentInstance as unknown as { lettering: { resolvedStyle(): ResolvedSfxStyle } }).lettering.resolvedStyle();
+
+  // With the chunk there, a sound effect is drawn in the pass that renders it.
+  beforeAll(async () => {
+    await loadSfxRuntime();
+  });
 
   describe('drawing', () => {
     let fixture: ComponentFixture<PlainHost>;
@@ -62,8 +73,7 @@ describe('SfxLayerComponent', () => {
     it('resolves the style: work base, then the named style, then the layer\'s own', () => {
       fixture.componentInstance.layer = layer({ style: { fill: '#E8392B', fill2: '#E8392B' } });
       fixture.detectChanges();
-      const component = fixture.debugElement.children[0].componentInstance as SfxLayerComponent;
-      const style = component.resolveStyle();
+      const style = styleOf(fixture);
       expect(style.fontFamily).toBe('sans-serif');
       expect(style.strokeWidth).toBe(0.07);
       expect(style.enter).toBe('slam');
@@ -76,8 +86,7 @@ describe('SfxLayerComponent', () => {
     it('draws the base style for an unknown styleRef', () => {
       fixture.componentInstance.layer = layer({ styleRef: 'thunder' });
       fixture.detectChanges();
-      const component = fixture.debugElement.children[0].componentInstance as SfxLayerComponent;
-      expect(component.resolveStyle().enter).toBe('none');
+      expect(styleOf(fixture).enter).toBe('none');
       expect(sfxEl(fixture).querySelector('svg')).not.toBeNull();
     });
 
@@ -144,7 +153,7 @@ describe('SfxLayerComponent', () => {
       expect(hidden()).toBe(false);
       expect(sfxEl(fixture).hasAttribute('aria-hidden')).toBe(false);
       expect(sfxEl(fixture).classList.contains(`${SFX_ENTER_CLASS}slam`)).toBe(true);
-      expect(sfxEl(fixture).style.getPropertyValue('--pw-sfx-enter-ms')).toBe('300ms');
+      expect(sfxEl(fixture).getAnimations().map((animation) => animation.effect?.getTiming().duration)).toEqual([300]);
     }));
 
     it('holds its time while the clock is paused', fakeAsync(() => {

@@ -83,11 +83,6 @@ export function sfxText(text: unknown, locale: LocaleCode, defaultLocale: Locale
   return typeof first === 'string' ? first : '';
 }
 
-/** The accessible name: the layer's `alt` in the reader's language, else the word itself on one line. */
-export function sfxAccessibleName(layer: Pick<SfxLayer, 'alt'>, word: string, locale: LocaleCode, defaultLocale: LocaleCode | undefined): string {
-  return sfxText(layer.alt, locale, defaultLocale) || word.replace(/\s+/g, ' ').trim();
-}
-
 /** The layer's box in layout units, when the manifest gives one; 0 × 0 otherwise. */
 export function sfxBoxOf(layer: object): { width: number; height: number } {
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);

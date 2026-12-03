@@ -159,35 +159,29 @@ export {
   MAX_BUBBLE_SHOW_AT_MS,
 } from './lib/utils/bubble-timing-utils';
 export { observePanelShown, isPanelShown, START_VISIBLE_RATIO } from './lib/utils/panel-visibility';
-// Sound effects (schema 1.18 sfx layers): the lettering engine and the layer
+// Sound effects (schema 1.18 sfx layers). The layer's host element is here;
+// the lettering engine and what draws it are a chunk of their own that only
+// works with sound effects download. Hosts that draw sound effects themselves
+// get the engine with `loadSfxEngine()`.
 export { SfxLayerComponent, SFX_HIDDEN_CLASS, SFX_ENTER_CLASS } from './lib/components/layers/sfx-layer/sfx-layer.component';
-export {
-  DEFAULT_SFX_STYLE,
-  SFX_STYLE_NAMES,
-  SFX_STYLE_RANGES,
-  SFX_ENTERS,
-  SFX_NOMINAL_SIZE,
-  resolveSfxStyle,
-  sanitizeSfxStyle,
-  diffSfxStyle,
-  layoutSfx,
-  sfxNaturalSize,
-  sfxPaintToSvg,
-  sfxPaintToSvgElement,
-  canvasSfxMeasure,
-  clearSfxMeasureCache,
-  type ResolvedSfxStyle,
-  type SfxStyleName,
-  type SfxEnter,
-  type SfxFit,
-  type SfxMeasure,
-  type SfxTextMetrics,
-  type SfxLayoutInput,
-  type SfxPaint,
-  type SfxPaintGroup,
-  type SfxPaintOp,
-  type SfxGlyph,
+export { loadSfxEngine, type SfxEngine } from './lib/utils/sfx-loader';
+export type {
+  ResolvedSfxStyle,
+  SfxStyleName,
+  SfxEnter,
+  SfxFit,
+  SfxMeasure,
+  SfxTextMetrics,
+  SfxLayoutInput,
+  SfxPaint,
+  SfxPaintGroup,
+  SfxPaintOp,
+  SfxGlyph,
 } from './lib/utils/comic-sfx';
+// Seeded noise of the lettering engines (balloons, panel borders, sound
+// effects). Exported because the sound-effect chunk shares it with the main
+// bundle: a chunk can import only what the entry point exports.
+export { seedHash, seededRandom } from './lib/utils/seeded-noise';
 export {
   isSfxLayer,
   sfxLayersOf,
