@@ -4,7 +4,7 @@ import { openPlayer } from './player';
 /**
  * Balloon styles (format 1.17.0) on the demo's "Balloon Styles" work
  * (projects/demo/src/assets/balloon-styles-manifest.json, the format sample
- * 20): eight A4 pages with one full-page panel each, one per look —
+ * 21): eight A4 pages with one full-page panel each, one per look —
  * Standard, No line, Soft fade, Brush, Hand-drawn, Dashed, Dotted,
  * See-through — each with all ten balloon types. The desktop and the mobile
  * spec share these assertions.
