@@ -2,7 +2,9 @@
 // Edit the CMS copy, then run in panelwave-cms: npm run sync:balloon
 
 import {
+  balloonMarkOutline,
   bubbleMarkCenter,
+  bubbleMarkRow,
   clampFootnotePoint,
   collectChapterNotes,
   cornerMarkCenter,
@@ -274,32 +276,84 @@ describe('footnote-marks', () => {
       expect(cornerMarkCenter(400, 300, 20, 8, true)).toEqual({ x: 18, y: 282 });
     });
 
-    it('puts balloon marks on the outline and steps further marks along the top', () => {
-      const body = { x: 100, y: 50, width: 200, height: 100 };
-      expect(bubbleMarkCenter(body, 'rect', 0, 1, 20)).toEqual({ x: 300, y: 50 });
-      expect(bubbleMarkCenter(body, 'rect', 0, 2, 20).x).toBeCloseTo(278, 9);
-      expect(bubbleMarkCenter(body, 'rect', 1, 2, 20)).toEqual({ x: 300, y: 50 });
-      expect(bubbleMarkCenter(body, 'rect', 0, 1, 20, true)).toEqual({ x: 100, y: 50 });
-      const round = bubbleMarkCenter(body, 'round', 0, 1, 20);
-      expect(round.x).toBeCloseTo(200 + 100 * Math.SQRT1_2, 5);
-      expect(round.y).toBeCloseTo(100 - 50 * Math.SQRT1_2, 5);
+    it('knows the outline of each balloon type', () => {
+      expect(balloonMarkOutline('narrator')).toEqual({ kind: 'rect' });
+      expect(balloonMarkOutline('cutTop', 0.45)).toEqual({ kind: 'rect' });
+      expect(balloonMarkOutline('normal', 0)).toEqual({ kind: 'rect' });
+      expect(balloonMarkOutline('thought', 0.45)).toEqual({ kind: 'round', exponent: 2 });
+      expect(balloonMarkOutline('shout')).toEqual({ kind: 'round', exponent: 2 });
+      expect(balloonMarkOutline('normal', 1)).toEqual({ kind: 'round', exponent: 2 });
+      const squircle = balloonMarkOutline('normal') as { kind: 'round'; exponent: number };
+      expect(squircle.exponent).toBeCloseTo(3.65, 9);
     });
 
-    it('lets the numbers on one balloon read in the work direction', () => {
+    // |x/rx|^n + |y/ry|^n of a point: 1 on the outline, more outside.
+    const superellipse = (body: { x: number; y: number; width: number; height: number }, n: number, p: { x: number; y: number }) =>
+      Math.pow(Math.abs((p.x - body.x - body.width / 2) / (body.width / 2)), n)
+      + Math.pow(Math.abs((p.y - body.y - body.height / 2) / (body.height / 2)), n);
+    // Distance from a point to a rectangle (0 inside).
+    const toRect = (p: { x: number; y: number }, r: { x: number; y: number; width: number; height: number }) =>
+      Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.width), Math.max(r.y - p.y, 0, p.y - r.y - r.height));
+
+    it('sits the marks of a caption on its top edge, over the stroke, the last at the corner', () => {
       const body = { x: 100, y: 50, width: 200, height: 100 };
-      const xs = (rtl: boolean) => [0, 1, 2].map((slot) => bubbleMarkCenter(body, 'round', slot, 3, 20, rtl).x);
-      // Left to right: first footnote leftmost, the last one on the outline point.
-      const ltr = xs(false);
-      expect(ltr[0]).toBeLessThan(ltr[1]);
-      expect(ltr[1]).toBeLessThan(ltr[2]);
-      expect(ltr[2]).toBeCloseTo(200 + 100 * Math.SQRT1_2, 5);
+      // Radius 10, a quarter of it inside the box: the centre 7.5 px above the edge.
+      expect(bubbleMarkCenter(body, { kind: 'rect' }, 0, 1, 20)).toEqual({ x: 300, y: 42.5 });
+      const row = bubbleMarkRow(body, { kind: 'rect' }, 2, 20);
+      expect(row[0].x).toBeCloseTo(278, 9);
+      expect(row[1]).toEqual({ x: 300, y: 42.5 });
+      expect(bubbleMarkRow(body, { kind: 'rect' }, 1, 20, true)).toEqual([{ x: 100, y: 42.5 }]);
+      // Never past the edge by more than the stroke share: the lettering (padding 14 px) stays clear.
+      for (const p of bubbleMarkRow(body, { kind: 'rect' }, 3, 26)) expect(p.y + 13 - body.y).toBeLessThan(14);
+    });
+
+    it('puts the marks of a round balloon just outside its outline, clear of the lettering', () => {
+      // The NIEMAND case: a speech balloon (squircle, n 3.65), text block = body − padding 18/14.
+      const body = { x: 0, y: 0, width: 200, height: 110 };
+      const outline = balloonMarkOutline('normal');
+      const n = (outline as { exponent: number }).exponent;
+      const text = { x: 18, y: 14, width: 164, height: 82 };
+      for (const size of [16, 20, 26]) {
+        const row = bubbleMarkRow(body, outline, 3, size);
+        for (const p of row) {
+          expect(superellipse(body, n, p)).toBeGreaterThan(1);
+          expect(toRect(p, text)).toBeGreaterThan(size / 2);
+        }
+      }
+      // Touching: the mark's inner edge reaches just past the outline.
+      const [p] = bubbleMarkRow(body, outline, 1, 20);
+      const c = { x: 100, y: 55 };
+      const d = Math.hypot(p.x - c.x, p.y - c.y);
+      const inner = { x: p.x + ((c.x - p.x) / d) * 10, y: p.y + ((c.y - p.y) / d) * 10 };
+      expect(superellipse(body, n, inner)).toBeLessThan(1);
+    });
+
+    it('lets the numbers on one balloon read in the work direction, the row following the curve', () => {
+      const body = { x: 100, y: 50, width: 200, height: 100 };
+      const ellipse = { kind: 'round' as const, exponent: 2 };
+      const ltr = bubbleMarkRow(body, ellipse, 3, 20);
+      // Left to right: first footnote leftmost, the last one at the corner; higher towards the middle.
+      expect(ltr[0].x).toBeLessThan(ltr[1].x);
+      expect(ltr[1].x).toBeLessThan(ltr[2].x);
+      expect(ltr[0].y).toBeLessThan(ltr[2].y);
+      for (let i = 1; i < 3; i++) expect(Math.hypot(ltr[i].x - ltr[i - 1].x, ltr[i].y - ltr[i - 1].y)).toBeGreaterThanOrEqual(22 - 1e-9);
+      expect(bubbleMarkCenter(body, ellipse, 2, 3, 20)).toEqual(ltr[2]);
       // Right to left: mirrored, the first footnote rightmost.
-      const rtl = xs(true);
-      expect(rtl[0]).toBeGreaterThan(rtl[1]);
-      expect(rtl[1]).toBeGreaterThan(rtl[2]);
-      expect(rtl[2]).toBeCloseTo(200 - 100 * Math.SQRT1_2, 5);
-      // A slot beyond the count sits on the corner.
-      expect(bubbleMarkCenter(body, 'rect', 3, 2, 20)).toEqual({ x: 300, y: 50 });
+      const rtl = bubbleMarkRow(body, ellipse, 3, 20, true);
+      expect(rtl[0].x).toBeGreaterThan(rtl[1].x);
+      expect(rtl[1].x).toBeGreaterThan(rtl[2].x);
+      expect(rtl[2].x).toBeCloseTo(400 - ltr[2].x, 6);
+    });
+
+    it('moves the row under a balloon hung from the top edge, if it fits there', () => {
+      const body = { x: 100, y: 0, width: 200, height: 100 };
+      expect(bubbleMarkRow(body, { kind: 'rect' }, 1, 20, false, { top: 0, bottom: 300 })).toEqual([{ x: 300, y: 107.5 }]);
+      const round = bubbleMarkRow(body, { kind: 'round', exponent: 3.65 }, 2, 20, false, { top: 0, bottom: 300 });
+      for (const p of round) expect(p.y).toBeGreaterThan(50);
+      // No room below either: stays on top (the caller keeps it in view).
+      expect(bubbleMarkRow(body, { kind: 'rect' }, 1, 20, false, { top: 0, bottom: 100 })).toEqual([{ x: 300, y: -7.5 }]);
+      // Room above: on top.
+      expect(bubbleMarkRow({ ...body, y: 40 }, { kind: 'rect' }, 1, 20, false, { top: 0, bottom: 300 })).toEqual([{ x: 300, y: 32.5 }]);
     });
   });
 

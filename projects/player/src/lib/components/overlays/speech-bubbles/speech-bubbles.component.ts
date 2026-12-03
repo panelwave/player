@@ -40,14 +40,11 @@ import { bubbleAudioAssetId } from '../../../utils/bubble-voice-utils';
 import { BubbleVoiceService } from '../../../services/bubble-voice.service';
 import { shouldReduceMotion } from '../../../utils/animation-utils';
 import { isPrintRender } from '../../../utils/widget-utils';
-import { bubbleMarkCenter } from '../../../utils/footnote-marks';
+import { type BalloonMarkOutline, balloonMarkOutline, bubbleMarkRow } from '../../../utils/footnote-marks';
 import type { BubbleFootnoteMark } from '../../../utils/footnote-view';
 
 /** Class of a timed balloon that waits for its time (schema 1.10 `showAtMs`). */
 export const BUBBLE_PENDING_CLASS = 'pw-bubble-pending';
-
-/** Balloon types drawn as a rectangle (the mark sits on the corner, not at 45° of a rounded body). */
-const RECT_BALLOON_TYPES = new Set(['rectangle', 'narrator', 'cutTop', 'cutTopRight', 'cutTopLeft']);
 
 /** Where a rendered balloon's body sits, for its footnote marks (container px). */
 interface BalloonGeometry {
@@ -60,7 +57,8 @@ interface BalloonGeometry {
   scale: number;
   /** The body in the wrapper's own (unscaled) px. */
   body: { x: number; y: number; width: number; height: number };
-  shape: 'rect' | 'round';
+  /** The body's outline: the marks sit just outside it. */
+  outline: BalloonMarkOutline;
 }
 
 /** Duration of the fade-in of a timed balloon when its time comes. */
@@ -313,9 +311,10 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
   /**
    * Draw the footnote marks of the rendered balloons (format 1.17). Marks are
    * siblings of the balloon wrappers, not children: a wrapper is `role="img"`,
-   * whose children assistive technology does not reach. Each mark sits on
-   * its balloon body's outline (see bubbleMarkCenter) at a constant size,
-   * whatever the balloon's reading scale.
+   * whose children assistive technology does not reach. A balloon's marks
+   * sit in a row just outside its body's outline, clear of the lettering
+   * (see bubbleMarkRow), at a constant size whatever the balloon's reading
+   * scale; under the body when it hangs from the top of the visible area.
    */
   renderFootnoteMarks(): void {
     const container = this.elementRef.nativeElement.querySelector('.speech-bubbles-container') as HTMLElement | null;
@@ -333,9 +332,12 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
     for (const [bubbleId, geo] of this.balloonGeometry) {
       const marks = marksByBubble.get(bubbleId);
       if (!marks?.length) continue;
+      // The body in wrapper px; the wrapper scales about its centre. The
+      // visible area's top and bottom in the same px decide the row's side.
+      const toLocalY = (y: number) => geo.height / 2 + (y - geo.top - geo.height / 2) / geo.scale;
+      const row = bubbleMarkRow(geo.body, geo.outline, marks.length, size / geo.scale, this.rtl, { top: toLocalY(vis.top), bottom: toLocalY(vis.bottom) });
       marks.forEach((mark, slot) => {
-        // The body in wrapper px; the wrapper scales about its centre.
-        const local = bubbleMarkCenter(geo.body, geo.shape, slot, marks.length, size / geo.scale, this.rtl);
+        const local = row[slot];
         const x = inside(geo.left + geo.width / 2 + (local.x - geo.width / 2) * geo.scale, vis.left, vis.right);
         const y = inside(geo.top + geo.height / 2 + (local.y - geo.height / 2) * geo.scale, vis.top, vis.bottom);
 
@@ -793,7 +795,7 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
           body: bodyKnown && result.width > 0 && result.height > 0
             ? { x: -vbBody[0] * ratioX, y: -vbBody[1] * ratioY, width: result.width * ratioX, height: result.height * ratioY }
             : { x: 0, y: 0, width: svgWidth, height: svgHeight },
-          shape: RECT_BALLOON_TYPES.has(String(config.balloonType)) ? 'rect' : 'round',
+          outline: balloonMarkOutline(config.balloonType, cornerRadius),
         });
       } catch (e) {
         console.warn(`[pw-speech-bubbles] Failed to render balloon "${bubble.id}":`, e);
