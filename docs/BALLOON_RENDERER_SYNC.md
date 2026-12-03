@@ -9,8 +9,11 @@ reader and the CMS preview render balloons exactly like the editor.
 |---|---|---|
 | SVG renderer | `panelwave-cms/apps/cms-frontend/src/app/core/utils/comic-balloon.ts` | `projects/player/src/lib/utils/comic-balloon.ts` |
 | Tail / geometry helpers | `panelwave-cms/apps/cms-frontend/src/app/core/utils/balloon-geometry.ts` | `projects/player/src/lib/utils/balloon-geometry.ts` |
+| Balloon styles: outline sampling, rough / brush lines (+ spec) | `…/core/utils/balloon-outline.ts` | `projects/player/src/lib/utils/balloon-outline.ts` |
+| Seeded noise (balloon styles, rough panel borders) | `…/core/utils/seeded-noise.ts` | `projects/player/src/lib/utils/seeded-noise.ts` |
+| Panel borders (+ spec) | `…/core/utils/panel-border.ts` | `projects/player/src/lib/utils/panel-border.ts` |
 
-Both synced files start with a `SYNCED FROM … — DO NOT EDIT HERE` banner.
+Every synced file starts with a `SYNCED FROM … — DO NOT EDIT HERE` banner.
 
 **Player-owned (not synced):** `projects/player/src/lib/utils/balloon-config.ts`
 (`DEFAULT_BALLOON_CONFIG`, `mergeBalloonConfig`, the render/tail option

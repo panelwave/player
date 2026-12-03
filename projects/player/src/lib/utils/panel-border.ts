@@ -4,7 +4,7 @@
 /**
  * Panel borders (format 1.14.0 — docs/improvements/panel-borders.md): the
  * line around a panel. Resolution (format default ← work ← panel) and the
- * shapes the editor canvas and the player draw. Pure, no DOM, no imports.
+ * shapes the editor canvas and the player draw. Pure, no DOM; seeded noise from seeded-noise.ts.
  *
  * MASTER COPY: panelwave-cms/apps/cms-frontend/src/app/core/utils/panel-border.ts.
  * The player keeps a synced copy (run `npm run sync:balloon` in panelwave-cms),
@@ -20,6 +20,8 @@
  * an outline twice as thick and clip the frame to that outline, so the inner
  * half (the thickness) stays visible and the artwork never shows outside it.
  */
+
+import { periodicNoise, seedHash, seededRandom } from './seeded-noise';
 
 export type PanelBorderLineStyle = 'solid' | 'dashed' | 'dotted' | 'double' | 'rough' | 'wavy' | 'none';
 
@@ -240,23 +242,7 @@ function rectStroke(
 
 /** FNV-1a hash of a seed string (the panel id). */
 export function panelBorderSeed(seed: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
-}
-
-/** Deterministic PRNG (mulberry32) in [0, 1). */
-function random(seed: number): () => number {
-  let a = seed | 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  return seedHash(seed);
 }
 
 interface OutlineSample {
@@ -327,20 +313,6 @@ function sampleRoundedRect(
   return { samples, perimeter };
 }
 
-/** Periodic smooth value noise over [0, period): `knots` random values in [-1, 1], cosine-interpolated. */
-function periodicNoise(knots: number, rnd: () => number): (s: number, period: number) => number {
-  const values = Array.from({ length: knots }, () => rnd() * 2 - 1);
-  return (s, period) => {
-    const pos = ((s / period) * knots) % knots;
-    const i = Math.floor(pos);
-    const f = pos - i;
-    const a = values[i % knots];
-    const b = values[(i + 1) % knots];
-    const k = (1 - Math.cos(f * Math.PI)) / 2;
-    return a + (b - a) * k;
-  };
-}
-
 function outlineShape(points: [number, number][], thickness: number): PanelBorderShape {
   const d = 'M' + points.map(([x, y]) => `${fmt(x)} ${fmt(y)}`).join('L') + 'Z';
   return {
@@ -353,7 +325,7 @@ function outlineShape(points: [number, number][], thickness: number): PanelBorde
 function roughOutline(w: number, h: number, t: number, radius: number, seed: string): [number, number][] {
   const amplitude = 0.75 * t + 1;
   const inset = amplitude;
-  const rnd = random(panelBorderSeed(seed || 'panel'));
+  const rnd = seededRandom(panelBorderSeed(seed || 'panel'));
   const approxPerimeter = 2 * (w + h);
   const step = Math.max(3, approxPerimeter / MAX_OUTLINE_SAMPLES);
   const { samples, perimeter } = sampleRoundedRect(inset, inset, w - inset, h - inset, Math.max(0, radius - inset), step);

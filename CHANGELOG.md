@@ -47,6 +47,34 @@ semver. The reader-facing product changelog lives on the docs site
     `pw-viewport` and `pw-canvas-stage` take `footnotes` /
     `footnotesEnabled` / `activeFootnoteId` / `rtl` and emit
     `footnoteActivate`. Demo work "Footnotes" (format sample 21).
+- **Balloon styles (format 1.17).** A second axis next to the balloon type:
+  `BalloonConfig.strokeStyle` (`solid`, `dashed`, `dotted`, `brush`,
+  `rough`, `none`), `fillFade` (soft edge, px) and `fillOpacity`. Every style
+  works with every type; a whisper breaks the line of any style into dashes.
+  Brush and hand-drawn lines are seeded by the bubble id. The synced engine
+  gains `balloon-outline.ts` and `seeded-noise.ts`; it now builds one paint
+  list that the SVG renderer translates (the CMS editor's canvas uses the
+  same list). The overlay keeps a balloon's ink outset, not only its stroke,
+  inside the panel. Demo work **Balloon Styles**, E2E desktop + phone.
+- **Fonts the work declares (format 1.17).** `font` catalog items
+  (`AssetCatalogItemFont`, `FontVariant`, `assets.base.fontsBase`) are
+  registered by the new `FontLoaderService` as `FontFace`s before the first
+  render — without downloading them: the browser fetches a face when text
+  first uses its family. A family the host page declares wins; only http(s),
+  relative and `blob:` URLs are used; faces are removed on the next manifest
+  and on destroy. Print renders load every declared font up front (at most
+  8 s). New input `loadManifestFonts` (default `true`). The balloon overlay
+  asks again for font specs it checked before the fonts were registered.
+  Demo work **Custom Fonts** (Kalam, SIL OFL), E2E for a declared font, an
+  unused one and a missing file.
+
+### Changed
+- `strokeWidth: 0` draws no line (it used to fall back to 2 px).
+- The SVG of a balloon paints the fill and the line as separate elements
+  (`<g class="pw-balloon-fill">` when the fill fades or is see-through);
+  `hideBorder` clips with a `<path>` and ids `pw-balloon-clip-N`. At a
+  `renderScale` other than 1 the whisper dashes and the thought-trail
+  circles scale with it, as in the editor.
 
 ### Fixed
 - **Page view: video panels whose layers share an id play again.** Layer ids

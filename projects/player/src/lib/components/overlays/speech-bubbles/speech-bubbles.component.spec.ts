@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -39,6 +40,23 @@ describe('SpeechBubblesComponent', () => {
       tick(1000); // let an (already resolved) fonts.ready promise flush
       expect(renderSpy.calls.count()).toBeGreaterThanOrEqual(initialCalls);
     }));
+
+    it('asks again for a font spec once the manifest font loader registered fonts (format 1.17)', () => {
+      const generation = signal(0);
+      (component as unknown as { fontLoader: { generation: () => number } }).fontLoader = { generation };
+      const ensure = (specs: Set<string>) =>
+        (component as unknown as { ensureFontsLoaded: (s: Set<string>) => void }).ensureFontsLoaded(specs);
+      const loadSpy = spyOn(document.fonts, 'load').and.returnValue(Promise.resolve([]));
+      spyOn(document.fonts, 'check').and.returnValue(false);
+
+      ensure(new Set(['16px "Kopfkino Hand"']));
+      ensure(new Set(['16px "Kopfkino Hand"']));
+      expect(loadSpy).toHaveBeenCalledTimes(1); // requested once per generation
+
+      generation.set(1); // the loader registered the work's fonts
+      ensure(new Set(['16px "Kopfkino Hand"']));
+      expect(loadSpy).toHaveBeenCalledTimes(2);
+    });
 
     it('does not re-render on fonts.ready after destroy', fakeAsync(() => {
       const renderSpy = spyOn(component, 'renderAllBalloons');
@@ -230,6 +248,62 @@ describe('SpeechBubblesComponent', () => {
       expect(parseFloat(wrapper.style.top)).toBeGreaterThanOrEqual(-0.5);
       expect(parseFloat(wrapper.style.left) + w).toBeLessThanOrEqual(400.5);
       expect(parseFloat(wrapper.style.top) + h).toBeLessThanOrEqual(300.5);
+    });
+  });
+
+  describe('balloon styles (schema 1.17)', () => {
+    beforeEach(() => {
+      component.containerWidth = 400;
+      component.containerHeight = 300;
+      (component as unknown as { initialized: boolean }).initialized = true;
+    });
+
+    const inkPath = (wrapper: HTMLElement) => wrapper.querySelector('path[fill-rule="nonzero"]')?.getAttribute('d');
+
+    it('seeds brush and hand-drawn lines with the bubble id: the same line in every render', () => {
+      const bubble = (id: string) => asBubble({
+        id, text: { 'en-US': 'Not again.' }, shape: { x: 0.3, y: 0.3, w: 0.3, h: 0.2 },
+        balloonConfig: { strokeStyle: 'brush', strokeWidth: 3 },
+      });
+      component.bubbles = [bubble('b7')];
+      component.renderAllBalloons();
+      const first = inkPath(renderedWrappers()[0]);
+      expect(first).toBeTruthy();
+      component.renderAllBalloons();
+      expect(inkPath(renderedWrappers()[0])).toBe(first);
+      component.bubbles = [bubble('b8')];
+      component.renderAllBalloons();
+      expect(inkPath(renderedWrappers()[0])).not.toBe(first);
+    });
+
+    it('draws no line, a soft edge and a see-through fill from the balloon config', () => {
+      component.bubbles = [asBubble({
+        id: 'b1', text: { 'en-US': 'Shh.' }, shape: { x: 0.3, y: 0.3, w: 0.3, h: 0.2 },
+        balloonConfig: { strokeStyle: 'none', fillFade: 12, fillOpacity: 0.8 },
+      })];
+      component.renderAllBalloons();
+      const svg = renderedWrappers()[0].querySelector('svg')!;
+      const g = svg.querySelector('g.pw-balloon-fill')!;
+      expect(g.getAttribute('opacity')).toBe('0.8');
+      expect(svg.querySelector('feGaussianBlur')!.getAttribute('stdDeviation')).toBe('3');
+      expect(Array.from(svg.querySelectorAll('path')).filter((p) => p.getAttribute('stroke') && p.getAttribute('stroke') !== 'none').length).toBe(0);
+    });
+
+    it('keeps a soft edge inside the panel: the body stays its ink outset away from the border', () => {
+      component.bubbles = [asBubble({
+        id: 'b1', text: { 'en-US': 'St. Aurelian General Hospital, Harbor City. 18:52.' },
+        shape: { x: 0.0, y: 0.0, w: 0.2, h: 0.04 },
+        balloonConfig: { strokeStyle: 'none', fillFade: 24, tail: { enabled: false } },
+      })];
+      component.renderAllBalloons();
+      const wrapper = renderedWrappers()[0];
+      const svg = wrapper.querySelector('svg') as SVGSVGElement;
+      const vb = svg.getAttribute('viewBox')!.split(' ').map(Number);
+      // At scale 1 the body starts at viewBox 0,0.
+      const bodyLeft = parseFloat(wrapper.style.left) - vb[0];
+      const bodyTop = parseFloat(wrapper.style.top) - vb[1];
+      expect(bodyLeft).toBeGreaterThanOrEqual(12 - 0.5); // ink outset 2σ = fillFade / 2
+      expect(bodyTop).toBeGreaterThanOrEqual(12 - 0.5);
     });
   });
 

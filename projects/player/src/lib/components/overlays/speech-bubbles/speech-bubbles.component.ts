@@ -38,6 +38,7 @@ import { BubbleClockDirective } from '../../../directives/bubble-clock.directive
 import { bubbleShowAtMs } from '../../../utils/bubble-timing-utils';
 import { bubbleAudioAssetId } from '../../../utils/bubble-voice-utils';
 import { BubbleVoiceService } from '../../../services/bubble-voice.service';
+import { FontLoaderService } from '../../../services/font-loader.service';
 import { shouldReduceMotion } from '../../../utils/animation-utils';
 import { isPrintRender } from '../../../utils/widget-utils';
 import { type BalloonMarkOutline, balloonMarkOutline, bubbleMarkRow } from '../../../utils/footnote-marks';
@@ -222,6 +223,12 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
    * explicitly and the balloons re-render once it arrives.
    */
   private fontsRequested = new Set<string>();
+
+  /** The manifest font loader of the player shell (format 1.17), when there is one. */
+  private fontLoader = inject(FontLoaderService, { optional: true });
+
+  /** fontLoader.generation() the requested set belongs to. */
+  private fontGeneration = -1;
 
   /** ResizeObserver for container size tracking */
   private resizeObserver: ResizeObserver | null = null;
@@ -542,7 +549,9 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
       balloonContainer.classList.add('balloon-container');
 
       // Build ComicBalloon render options from config
-      const renderOpts = balloonConfigToRenderOptions(config);
+      // Seeded by the bubble id: brush and hand-drawn lines are the same in
+      // every render (editor, reader, print), and in all four passes below.
+      const renderOpts: Record<string, unknown> = { ...balloonConfigToRenderOptions(config), seed: bubble.id };
       const tailOpts = balloonConfigToTailOptions(config);
 
       try {
@@ -569,9 +578,12 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
         // Only the BODY (with its stroke) has to fit the panel: a long tail may
         // reach across the artwork to its speaker, so it never makes the
         // lettering shrink or the text re-wrap into a narrow column.
+        // Per side: the stroke width as before styles, or the style's ink
+        // outset when it reaches further (brush, hand-drawn line, soft edge).
         const strokeWidth = Number(renderOpts['strokeWidth']) || 2;
-        const bodyWidth = (): number => (result.width > 0 ? result.width + strokeWidth * 2 : svgWidth);
-        const bodyHeight = (): number => (result.height > 0 ? result.height + strokeWidth * 2 : svgHeight);
+        const inkPad = (): number => Math.max(strokeWidth, result.inkOutset ?? 0);
+        const bodyWidth = (): number => (result.width > 0 ? result.width + inkPad() * 2 : svgWidth);
+        const bodyHeight = (): number => (result.height > 0 ? result.height + inkPad() * 2 : svgHeight);
         // Too wide for its panel at that size: re-wrap the text to the panel
         // width (more lines, natural height) rather than shrink the lettering.
         // The body can run a little wider than maxWidth (stroke), so narrow
@@ -887,6 +899,14 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
    */
   private ensureFontsLoaded(specs: Set<string>): void {
     if (typeof document === 'undefined' || !document.fonts?.load) return;
+    // Fonts registered (or removed) by the manifest font loader: a spec
+    // checked before its family was declared counted as available
+    // (document.fonts.check is true for an unknown family) — ask again.
+    const generation = this.fontLoader?.generation() ?? 0;
+    if (generation !== this.fontGeneration) {
+      this.fontGeneration = generation;
+      this.fontsRequested.clear();
+    }
     const pending: Promise<unknown>[] = [];
     for (const spec of specs) {
       if (this.fontsRequested.has(spec)) continue;

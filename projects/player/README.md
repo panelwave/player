@@ -207,6 +207,7 @@ You can also pass a manifest object instead of a URL: `[manifest]="manifest"`
 | `entitlementSnapshot` | `EntitlementSnapshot` | anonymous | What the reader owns; turns the manifest's `paywall.rules` on |
 | `entitlementEndpoint` / `readerToken` | `string` | | Let the player fetch the snapshot itself (`{workId}` is substituted) |
 | `imageCacheBudgetMb` | `number` | `100` | Decoded-image cache budget; lower it when several players share a page |
+| `loadManifestFonts` | `boolean` | `true` | Register the web fonts the manifest declares (format 1.17 `font` catalog items); a family the host page declares wins |
 | `trackingContext` | `Record<string, string \| number \| boolean>` | | Extra fields for the analytics `session_start` event |
 
 Inputs may change after init: a new `manifest` / `manifestUrl` reloads the

@@ -331,6 +331,41 @@ describe('PlayerShellComponent chapter scope (real services)', () => {
     });
   });
 
+  describe('loadManifestFonts (format 1.17)', () => {
+    const withFont = (): PanelWaveManifest => {
+      const m = buildManifest() as unknown as { assets?: { catalog: unknown[] } };
+      m.assets = { catalog: [{ id: 'font-shell', category: 'font', family: 'Shell Font Test', variants: [{ src: 'https://x.example.org/s.woff2' }] }] };
+      return m as unknown as PanelWaveManifest;
+    };
+    const loader = () => (shell as unknown as { fontLoader: { families(): string[] } }).fontLoader;
+
+    it('registers the declared fonts before the first render', async () => {
+      shell.manifest = withFont();
+      await init();
+      expect(loader().families()).toEqual(['Shell Font Test']);
+    });
+
+    it('print renders download every declared font before rendering', async () => {
+      shell.manifest = withFont();
+      const fonts = (shell as unknown as { fontLoader: { loadAll(): Promise<void> } }).fontLoader;
+      const loadAll = spyOn(fonts, 'loadAll').and.returnValue(Promise.resolve());
+      document.documentElement.classList.add('pw-print');
+      try {
+        await init();
+      } finally {
+        document.documentElement.classList.remove('pw-print');
+      }
+      expect(loadAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('registers nothing when the host turns it off', async () => {
+      shell.manifest = withFont();
+      shell.loadManifestFonts = false;
+      await init();
+      expect(loader().families()).toEqual([]);
+    });
+  });
+
   describe('pauseAutoplayWhenHidden', () => {
     beforeEach(async () => {
       shell.chapterScope = 'c2';

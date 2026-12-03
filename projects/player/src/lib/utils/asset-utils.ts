@@ -79,6 +79,7 @@ export function pickAssetBase(assetBase?: AssetBase, category?: AssetCategory): 
     video: assetBase.videoBase,
     pluginPayload: assetBase.pluginsBase,
     file: assetBase.filesBase,
+    font: assetBase.fontsBase,
   };
   return (category && specific[category]) || assetBase.mediaBase || '';
 }

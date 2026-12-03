@@ -337,6 +337,46 @@ stack is `'Ames Italic', 'Comic Neue', sans-serif`). See
 The speech-bubbles overlay re-renders once `document.fonts.ready` resolves, so
 balloons are measured with the real fonts even when they load late.
 
+### Fonts the work declares (format 1.17)
+
+A manifest can carry its own web fonts as `font` catalog items — a team's
+uploaded fonts in the PanelWave CMS end up here:
+
+```json
+"assets": {
+  "base": { "fontsBase": "https://cdn.example.org/fonts/" },
+  "catalog": [
+    { "id": "font-kopfkino-hand", "category": "font", "family": "Kopfkino Hand",
+      "variants": [{ "src": "kopfkino-hand.woff2", "format": "woff2", "sizeBytes": 38211 }] }
+  ]
+}
+```
+
+Before anything renders, the player registers each item as a `FontFace`
+(normal weight, upright, `font-display: swap`) under its `family`. It does
+**not** download it: the browser fetches a face the first time a balloon,
+text layer or themed widget asks for that family, so a declared font nobody
+uses costs nothing. Until it arrives the text shows the next family of its
+CSS list; balloons are laid out again once it is there.
+
+- **Host override:** a family your page already declares (`@font-face` or
+  `document.fonts`) wins; the item is skipped.
+- **URLs:** `src` resolves like other assets — `assets.base.fontsBase`, then
+  `mediaBase`, then the URL the manifest was loaded from. Only `http(s)` and
+  `blob:` URLs (and relative ones) are used.
+- **CORS:** browsers fetch fonts with CORS. A font on another origin needs
+  `Access-Control-Allow-Origin` on its response (PanelWave's storage sends
+  `*`). With a Content-Security-Policy, allow that origin in `font-src`.
+- **Print renders** (`<html class="pw-print">`) download every declared font
+  up front and wait for it, at most 8 s.
+- **Turning it off:** `[loadManifestFonts]="false"` for hosts that serve all
+  fonts themselves.
+- Family names are global to a document: two players on one page that
+  declare the same family with different files share whichever registered
+  first.
+
+Demo work **Custom Fonts** (Kalam, SIL OFL) — the same as format sample 22.
+
 ---
 
 ## 📦 Standalone package (self-hosting)
@@ -411,7 +451,7 @@ component completion reports under `docs/archive/player/repo-history/`.
 
 ### 📐 Format Support
 
-The player renders **PanelWave manifest format 1.14** (the schema lives at `schema/1.0/` and is versioned via its `title`/`panelwave.version`):
+The player renders **PanelWave manifest format 1.17** (the schema lives at `schema/1.0/` and is versioned via its `title`/`panelwave.version`):
 
 | Format | Feature | Player support |
 |--------|---------|----------------|
@@ -435,7 +475,7 @@ The player renders **PanelWave manifest format 1.14** (the schema lives at `sche
 | 1.14 | Panel borders: work `panel_border_style` + per-panel `Panel.border`, styles `double` / `rough` / `wavy`, corner `radius`; drawn in every view (default black, 2, solid) | ✅ |
 | 1.15 | Distribution metadata in `meta` and the top-level `distribution` block | ➖ read and ignored (not needed to render) |
 | 1.16 | Scroll text reading layout (`ScrollTextLayer.layout: "reading"`, `---` column break) | ✅ |
-| 1.17 | Panel footnotes (`Panel.footnotes`) and the work's source list (`sources`): numbered marks on a balloon, at a point or in the panel corner, numbered through the chapter for the page format shown; the footnote sheet, the "Notes & sources" overview, the Footnotes toggle (`settings.ui.footnotesDefault`, `ui.controls.showFootnotesToggle`), `footnoteOpen` tracking; print renders draw the marks with `printOptions.footnotes: "show"` | ✅ |
+| 1.17 | Panel footnotes (`Panel.footnotes`) and the work's source list (`sources`): numbered marks on a balloon, at a point or in the panel corner, numbered through the chapter for the page format shown; the footnote sheet, the "Notes & sources" overview, the Footnotes toggle (`settings.ui.footnotesDefault`, `ui.controls.showFootnotesToggle`), `footnoteOpen` tracking; print renders draw the marks with `printOptions.footnotes: "show"`; balloon styles (`strokeStyle`, `fillFade`, `fillOpacity`); fonts the work declares (`font` catalog items, `assets.base.fontsBase`) | ✅ |
 
 ---
 
@@ -660,9 +700,13 @@ const workDefaults: BalloonConfig = {
   cornerRadius: 0.5,           // 0 = rectangle, 1 = ellipse
   fontFamily: "'Ames Italic', sans-serif",
   fontSize: 12,
-  strokeWidth: 2,
+  strokeWidth: 2,              // 0 = no line
   strokeColor: '#000000',
   fillColor: '#ffffff',
+  // Balloon styles (format 1.17), independent of the type; absent = solid / 0 / 1
+  strokeStyle: 'solid',        // solid | dashed | dotted | brush | rough | none
+  fillFade: 0,                 // soft edge in px (0-40): the fill fades into the artwork
+  fillOpacity: 1,              // 0-1; line and lettering stay opaque
   tail: {
     enabled: true,
     position: 180,             // compass degrees (0=top, 90=right, 180=bottom, 270=left)
@@ -683,6 +727,24 @@ const villainStyle: BalloonConfigOverride = {
 // Merge: work defaults → character override
 const effective = mergeBalloonConfig(workDefaults, villainStyle);
 ```
+
+#### Balloon styles (format 1.17)
+
+A balloon has a **type** (normal, rectangle, narrator, Panel Top, thought, shout, whisper, connector: what kind of utterance it is, and its shape) and a **style**: how that shape is inked. Every style works with every type.
+
+```json
+{ "id": "b7", "text": { "en-US": "Not again." }, "shape": { "x": 0.1, "y": 0.1, "w": 0.3, "h": 0.2 },
+  "balloonConfig": { "balloonType": "thought", "strokeStyle": "none", "fillFade": 12 } }
+```
+
+- `strokeStyle`: `solid` (default), `dashed`, `dotted` (dots of the line width), `brush` (a line of varying width, like a broad nib), `rough` (a hand-drawn, slightly uneven line; the fill follows it), `none`. A `whisper` breaks the line of any style into dashes (a brush whisper into short brush strokes).
+- `fillFade`: a soft edge in px. The fill fades into the artwork across this band, half inside and half outside the outline. The cut edges of Panel Top captions stay crisp.
+- `fillOpacity`: see-through fill; line and lettering stay opaque.
+- `strokeWidth: 0` draws no line in any style.
+- Brush and hand-drawn lines are seeded by the bubble id, so the editor, the reader and every export draw the same line.
+- The demo work **Balloon Styles** shows every type in every look.
+
+Players before 2.6 ignore the three fields and draw a solid line.
 
 #### Timed balloons (format 1.10)
 
@@ -793,6 +855,7 @@ constructor(private playerState: PlayerStateService) {
 | `chapterScope` | `string` | — | Play only this chapter (manifest `id` or CMS `chapterId`): no chapter jumps, ToC lists only it. For chapter embeds, see [docs/MULTI_CHAPTER_EMBED.md](docs/MULTI_CHAPTER_EMBED.md) |
 | `pauseAutoplayWhenHidden` | `boolean` | `true` | Suspend autoplay while the player is less than half on screen or its tab is hidden |
 | `imageCacheBudgetMb` | `number` | `100` | Decoded-image cache budget (lower it with several players on one page) |
+| `loadManifestFonts` | `boolean` | `true` | Register the web fonts the manifest declares (format 1.17 `font` catalog items) — see [Fonts the work declares](#fonts-the-work-declares-format-117) |
 | `trackingContext` | `Record<string, string \| number \| boolean>` | — | Extra fields for the analytics `session_start` event (e.g. `embedHost` for chapter embeds) |
 | `themeOverride` | `PwThemeOverride \| null` | — | Host-side widget theme on top of the manifest's `ui.theme` (format 1.10+); fields set here win, the manifest is not changed |
 

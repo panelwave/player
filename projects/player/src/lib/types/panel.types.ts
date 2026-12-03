@@ -725,7 +725,7 @@ export interface BalloonConfig {
   fontFamily: string;
   /** Pixels */
   fontSize: number;
-  /** 1-8 */
+  /** 0-8; 0 draws no line */
   strokeWidth: number;
   /** Hex color */
   strokeColor: string;
@@ -733,9 +733,18 @@ export interface BalloonConfig {
   fillColor: string;
   /** Hex color of the lettering (default #000000; schema 1.7.0) */
   textColor?: string;
+  /** How the outline is inked (default solid; schema 1.17.0). A whisper breaks any line into dashes. */
+  strokeStyle?: BalloonStrokeStyle;
+  /** Soft edge in px, 0-40: the fill fades into the artwork across this band (default 0; schema 1.17.0) */
+  fillFade?: number;
+  /** Fill opacity 0-1; line and lettering stay opaque (default 1; schema 1.17.0) */
+  fillOpacity?: number;
   tail: TailConfig;
   hideBorder: HideBorderConfig;
 }
+
+/** Line style of a balloon (schema 1.17.0 `strokeStyle`), independent of the balloon type. */
+export type BalloonStrokeStyle = 'solid' | 'dashed' | 'dotted' | 'brush' | 'rough' | 'none';
 
 /**
  * Partial balloon config for character-level and bubble-level overrides.
