@@ -276,12 +276,30 @@ describe('footnote-marks', () => {
 
     it('puts balloon marks on the outline and steps further marks along the top', () => {
       const body = { x: 100, y: 50, width: 200, height: 100 };
-      expect(bubbleMarkCenter(body, 'rect', 0, 20)).toEqual({ x: 300, y: 50 });
-      expect(bubbleMarkCenter(body, 'rect', 1, 20).x).toBeCloseTo(278, 9);
-      expect(bubbleMarkCenter(body, 'rect', 0, 20, true)).toEqual({ x: 100, y: 50 });
-      const round = bubbleMarkCenter(body, 'round', 0, 20);
+      expect(bubbleMarkCenter(body, 'rect', 0, 1, 20)).toEqual({ x: 300, y: 50 });
+      expect(bubbleMarkCenter(body, 'rect', 0, 2, 20).x).toBeCloseTo(278, 9);
+      expect(bubbleMarkCenter(body, 'rect', 1, 2, 20)).toEqual({ x: 300, y: 50 });
+      expect(bubbleMarkCenter(body, 'rect', 0, 1, 20, true)).toEqual({ x: 100, y: 50 });
+      const round = bubbleMarkCenter(body, 'round', 0, 1, 20);
       expect(round.x).toBeCloseTo(200 + 100 * Math.SQRT1_2, 5);
       expect(round.y).toBeCloseTo(100 - 50 * Math.SQRT1_2, 5);
+    });
+
+    it('lets the numbers on one balloon read in the work direction', () => {
+      const body = { x: 100, y: 50, width: 200, height: 100 };
+      const xs = (rtl: boolean) => [0, 1, 2].map((slot) => bubbleMarkCenter(body, 'round', slot, 3, 20, rtl).x);
+      // Left to right: first footnote leftmost, the last one on the outline point.
+      const ltr = xs(false);
+      expect(ltr[0]).toBeLessThan(ltr[1]);
+      expect(ltr[1]).toBeLessThan(ltr[2]);
+      expect(ltr[2]).toBeCloseTo(200 + 100 * Math.SQRT1_2, 5);
+      // Right to left: mirrored, the first footnote rightmost.
+      const rtl = xs(true);
+      expect(rtl[0]).toBeGreaterThan(rtl[1]);
+      expect(rtl[1]).toBeGreaterThan(rtl[2]);
+      expect(rtl[2]).toBeCloseTo(200 - 100 * Math.SQRT1_2, 5);
+      // A slot beyond the count sits on the corner.
+      expect(bubbleMarkCenter(body, 'rect', 3, 2, 20)).toEqual({ x: 300, y: 50 });
     });
   });
 

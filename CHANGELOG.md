@@ -14,7 +14,10 @@ semver. The reader-facing product changelog lives on the docs site
   - **Marks:** each footnote shows as a small numbered mark — on its
     balloon or caption (`bubbleId`; the mark follows the balloon's place,
     growth and `showAtMs` reveal), at a point of the artwork (`anchor`), or
-    in the panel's corner (one mark for several, "4+"). Marks use the work's
+    in the panel's corner (one mark for several, "4+"). Several marks on one
+    balloon form a row along its top whose numbers read in the work's
+    direction (left to right, the last on the corner; mirrored for
+    right-to-left works). Marks use the work's
     widget theme, keep a 24 px target and stay inside the visible part of
     the panel. A balloon that is hidden (speech off, a variant without it)
     moves its marks to the point or the corner.

@@ -468,20 +468,25 @@ export function cornerMarkCenter(width: number, height: number, size: number, in
 }
 
 /**
- * Centre of the `slot`-th mark (0-based) on a balloon body box (px): on the
- * outline towards the top-right (top-left when `rtl`) — the corner of a
- * rectangular caption, the point at 45° of a rounded body — further marks
- * step along the top edge towards the middle.
+ * Centre of the mark of the `slot`-th (0-based) of a balloon's `count`
+ * footnotes on its body box (px). The marks form a row on the outline towards
+ * the top-right (top-left when `rtl`) — the corner of a rectangular caption,
+ * the point at 45° of a rounded body — stepping along the top edge towards
+ * the middle. The numbers read in the work's direction: left to right, the
+ * first footnote is the leftmost and the last sits on the corner; right to
+ * left mirrors it.
  */
 export function bubbleMarkCenter(
   body: { x: number; y: number; width: number; height: number },
   shape: 'rect' | 'round',
   slot: number,
+  count: number,
   size: number,
   rtl = false,
 ): { x: number; y: number } {
   const dir = rtl ? 1 : -1;
-  const step = size * 1.1 * Math.max(0, slot);
+  const s = Math.max(0, slot);
+  const step = size * 1.1 * (Math.max(count, s + 1) - 1 - s);
   if (shape === 'rect') {
     const x0 = rtl ? body.x : body.x + body.width;
     return { x: x0 + dir * step, y: body.y };

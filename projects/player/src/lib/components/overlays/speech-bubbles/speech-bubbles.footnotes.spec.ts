@@ -69,7 +69,7 @@ describe('SpeechBubblesComponent — footnote marks', () => {
     flush();
   }));
 
-  it('puts the first mark on the caption\'s top-right corner and steps the next one along the top', fakeAsync(() => {
+  it('rows the caption\'s marks along its top so the numbers read left to right, the last on the top-right corner', fakeAsync(() => {
     setup();
     const wrapper = fixture.nativeElement.querySelector('.speech-bubble-wrapper[data-bubble-id="caption"]') as HTMLElement;
     const left = parseFloat(wrapper.style.left);
@@ -79,8 +79,30 @@ describe('SpeechBubblesComponent — footnote marks', () => {
     const x2 = parseFloat(mark('fn-2').style.left);
     expect(x1).toBeGreaterThan(left);
     expect(y1).toBeGreaterThanOrEqual(top - 1);
-    expect(x2).toBeLessThan(x1);
+    expect(x1).toBeLessThan(x2);
     expect(parseFloat(mark('fn-2').style.top)).toBeCloseTo(y1, 5);
+    // Tab order follows the numbers too.
+    expect(marks().slice(0, 2).map((m) => m.textContent)).toEqual(['1', '2']);
+    fixture.destroy();
+    flush();
+  }));
+
+  it('mirrors the row for right-to-left works: the numbers read right to left', fakeAsync(() => {
+    TestBed.configureTestingModule({
+      imports: [SpeechBubblesComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: BubbleClockDirective, useValue: { clock } }],
+    });
+    fixture = TestBed.createComponent(SpeechBubblesComponent);
+    component = fixture.componentInstance;
+    component.containerWidth = 400;
+    component.containerHeight = 300;
+    component.bubbles = bubbles;
+    component.footnoteMarks = MARKS;
+    component.footnoteMarkSize = 18;
+    component.rtl = true;
+    fixture.detectChanges();
+    tick(60);
+    expect(parseFloat(mark('fn-1').style.left)).toBeGreaterThan(parseFloat(mark('fn-2').style.left));
     fixture.destroy();
     flush();
   }));

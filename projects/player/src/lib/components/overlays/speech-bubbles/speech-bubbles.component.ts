@@ -335,7 +335,7 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
       if (!marks?.length) continue;
       marks.forEach((mark, slot) => {
         // The body in wrapper px; the wrapper scales about its centre.
-        const local = bubbleMarkCenter(geo.body, geo.shape, slot, size / geo.scale, this.rtl);
+        const local = bubbleMarkCenter(geo.body, geo.shape, slot, marks.length, size / geo.scale, this.rtl);
         const x = inside(geo.left + geo.width / 2 + (local.x - geo.width / 2) * geo.scale, vis.left, vis.right);
         const y = inside(geo.top + geo.height / 2 + (local.y - geo.height / 2) * geo.scale, vis.top, vis.bottom);
 
