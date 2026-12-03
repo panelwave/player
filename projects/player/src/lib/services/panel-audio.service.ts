@@ -11,6 +11,14 @@
  * layer: it plays once on the SFX bus at `showAtMs + soundOffsetMs` after the
  * panel is entered, and not at all while `visibleIf` hides the layer.
  *
+ * Starting on time: a track that starts later than its panel is fetched when
+ * the panel is entered (`AudioEngineService.prepare`), and the sounds of the
+ * sound effects on the panels ahead are fetched while the reader is still on
+ * the current one (`warmPanels`), so a sound begins with its lettering and
+ * not a download later. While the reader has the SFX bus or everything
+ * muted, the sound of a sound effect costs nothing: it is neither fetched
+ * nor started (it would be over before the switch is back on).
+ *
  * Browser autoplay policy: a track refused before the first user gesture is
  * remembered and retried (and the AudioContext resumed) on that gesture — a
  * sound-effect sound only while its moment is less than SFX_LATE_SOUND_MS past.
@@ -54,6 +62,9 @@ export interface ResolvedPanelAudio {
 
 /** Fade applied when a looping track is stopped because the panel changed. */
 export const PANEL_AUDIO_LEAVE_FADE_MS = 250;
+
+/** At most this many sound-effect sounds are fetched for the panels ahead (`warmPanels`). */
+export const PANEL_AUDIO_WARM_MAX = 4;
 
 /**
  * Map a manifest role onto an engine bus. `ui` sounds share the SFX bus so
@@ -171,11 +182,49 @@ export class PanelAudioService implements OnDestroy {
     return Array.from(this.desired.keys());
   }
 
+  /**
+   * Fetch the sounds of the sound effects on `panels` — the panels the reader
+   * sees next — so each starts with its lettering. At most
+   * PANEL_AUDIO_WARM_MAX files; nothing while they would not be heard.
+   */
+  warmPanels(panels: readonly (Panel | undefined)[], context: VariableContext | null | undefined): void {
+    if (this.engine.isMasterMuted() || this.engine.isRoleMuted('sfx')) {
+      return;
+    }
+    let left = PANEL_AUDIO_WARM_MAX;
+    for (const panel of panels) {
+      if (!panel?.layers?.some(isSfxLayer)) {
+        continue;
+      }
+      for (const track of this.resolve(panel, context).values()) {
+        if (track.lateLimitMs === undefined) {
+          continue;
+        }
+        if (left-- <= 0) {
+          return;
+        }
+        this.engine.prepare(track.url);
+      }
+    }
+  }
+
   // ---------------------------------------------------------------------------
+
+  /**
+   * The sound of a sound effect while the reader has its bus (or everything)
+   * muted: over before it could be heard, so not worth a request.
+   */
+  private unheard(track: ResolvedPanelAudio): boolean {
+    return track.lateLimitMs !== undefined && (this.engine.isMasterMuted() || this.engine.isRoleMuted(track.role));
+  }
 
   private schedule(track: ResolvedPanelAudio): void {
     this.release(track.id, 0);
     if (track.startAtMs > 0) {
+      // Its moment is known: fetch the file now, so it starts on time.
+      if (!this.unheard(track)) {
+        this.engine.prepare(track.url);
+      }
       const timer = setTimeout(() => {
         this.timers.delete(track.id);
         this.start(track);
@@ -188,6 +237,9 @@ export class PanelAudioService implements OnDestroy {
 
   private start(track: ResolvedPanelAudio): void {
     this.blocked.delete(track.id);
+    if (this.unheard(track)) {
+      return;
+    }
     this.engine
       .play({
         id: track.id,

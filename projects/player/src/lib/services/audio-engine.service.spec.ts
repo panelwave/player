@@ -3,7 +3,7 @@
  */
 
 import { TestBed } from '@angular/core/testing';
-import { AudioEngineService, AudioTrack, needsCorsMode } from './audio-engine.service';
+import { AUDIO_PREPARED_MAX, AudioEngineService, AudioTrack, needsCorsMode } from './audio-engine.service';
 
 describe('needsCorsMode', () => {
   it('is true for http(s) files on another origin than the page', () => {
@@ -149,6 +149,64 @@ describe('AudioEngineService', () => {
       await service.play(mockTrack);
 
       expect(firstAudio.pause).toHaveBeenCalled();
+    });
+  });
+
+  describe('prepare (a file fetched ahead of its start)', () => {
+    let elements: any[];
+
+    beforeEach(() => {
+      elements = [];
+      // (a function, not an arrow: it is called with `new`)
+      (window as any).Audio.and.callFake(function () {
+        const element = { ...mockAudio, play: jasmine.createSpy('play').and.returnValue(Promise.resolve()), load: jasmine.createSpy('load') };
+        elements.push(element);
+        return element;
+      });
+    });
+
+    it('makes an element that buffers the file, once per file, without an audio context', () => {
+      service.prepare('door.mp3');
+      service.prepare('door.mp3');
+      service.prepare('');
+      expect(elements.length).toBe(1);
+      expect(elements[0].src).toBe('door.mp3');
+      expect(elements[0].preload).toBe('auto');
+      expect(service.isPrepared('door.mp3')).toBeTrue();
+      expect((window as any).AudioContext).not.toHaveBeenCalled();
+    });
+
+    it('fetches a file from another origin in CORS mode', () => {
+      service.prepare('https://cdn.example.com/door.mp3');
+      expect(elements[0].crossOrigin).toBe('anonymous');
+    });
+
+    it('plays the prepared element instead of starting a download', async () => {
+      service.prepare('door.mp3');
+      await service.play({ id: 'sfx-door', url: 'door.mp3', role: 'sfx' });
+      expect(elements.length).toBe(1);
+      expect(elements[0].play).toHaveBeenCalledTimes(1);
+      expect(service.isPrepared('door.mp3')).toBeFalse();
+
+      // the next start of the same file has nothing waiting: a new element
+      await service.play({ id: 'sfx-door-2', url: 'door.mp3', role: 'sfx' });
+      expect(elements.length).toBe(2);
+    });
+
+    it('keeps a few files waiting and lets the oldest go', () => {
+      for (let i = 0; i <= AUDIO_PREPARED_MAX; i++) service.prepare(`s${i}.mp3`);
+      expect(service.isPrepared('s0.mp3')).toBeFalse();
+      expect(elements[0].src).toBe('');
+      expect(elements[0].load).toHaveBeenCalled();
+      expect(service.isPrepared('s1.mp3')).toBeTrue();
+      expect(service.isPrepared(`s${AUDIO_PREPARED_MAX}.mp3`)).toBeTrue();
+    });
+
+    it('drops what waits when the engine is destroyed', () => {
+      service.prepare('door.mp3');
+      service.destroy();
+      expect(service.isPrepared('door.mp3')).toBeFalse();
+      expect(elements[0].src).toBe('');
     });
   });
 

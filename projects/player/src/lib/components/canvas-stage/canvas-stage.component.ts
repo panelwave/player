@@ -46,6 +46,7 @@ import { ManifestService } from '../../services/manifest.service';
 import { AssetUrlService } from '../../services/asset-url.service';
 import { PreloadService } from '../../services/preload.service';
 import { quantizeTargetWidth, selectImageVariantForWidth } from '../../utils/image-variant-utils';
+import { warmSfxFonts } from '../../utils/sfx-loader';
 import { artworkLetteringScale } from '../../utils/balloon-config';
 import { LayerRendererComponent } from '../layer-renderer/layer-renderer.component';
 import { PanelAnimationDirective } from '../../directives/panel-animation.directive';
@@ -397,6 +398,13 @@ export class CanvasStageComponent implements OnInit, OnChanges, OnDestroy {
         }
       }
     }
+    // The faces their sound effects are lettered in (format 1.18); not for a
+    // panel the paywall locks.
+    warmSfxFonts(
+      queue.filter((candidate) => !this.paywall.isPanelLocked(candidate.panelId)).map((candidate) => this.panels[candidate.panelId]),
+      this.manifestService.getManifest(),
+      this.locale
+    );
   }
 
   private onHostResize(): void {

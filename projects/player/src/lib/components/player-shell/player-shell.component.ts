@@ -4151,6 +4151,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         }
       }
     }
+    this.warmSfxSounds(0);
   }
 
   /** Resolve the cover image from `meta.cover` / `extras.cover` through the asset catalog. */
@@ -4222,6 +4223,32 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       }
     }
     this.preloadTargets = targets;
+    this.warmSfxSounds(1);
+  }
+
+  /**
+   * Look-ahead for the sounds of sound effects (format 1.18): fetch those of
+   * the next two panels in reading order — `from` 0 includes the current one
+   * (behind the cover its sounds have not started) — so a sound begins with
+   * its lettering. Nothing for a work without sound effects, with
+   * `settings.preload.strategy: "none"`, or for a panel the paywall locks.
+   */
+  private warmSfxSounds(from: 0 | 1): void {
+    const chapter = this.currentChapter;
+    const currentId = this.getCurrentPanelId();
+    if (!chapter || !currentId || !this.manifestService.usesSfx() || this.manifestPreloadSettings?.strategy === 'none') {
+      return;
+    }
+    const order = chapterReadingOrder(chapter);
+    const index = order.indexOf(currentId);
+    if (index < 0) {
+      return;
+    }
+    const panels = order
+      .slice(index + from, index + from + 2)
+      .filter((id) => !this.paywallService.isPanelLocked(id))
+      .map((id) => this.resolvedPanels[id] ?? chapter.panels[id]);
+    this.panelAudio.warmPanels(panels, this.variableContext);
   }
 
   /**

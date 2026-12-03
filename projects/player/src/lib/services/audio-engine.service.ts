@@ -59,6 +59,9 @@ interface ActiveTrack {
 
 const ROLES: AudioRole[] = ['ambient', 'music', 'voiceover', 'sfx'];
 
+/** At most this many files wait fetched ahead of their start (see `prepare`). */
+export const AUDIO_PREPARED_MAX = 6;
+
 /**
  * Whether an audio URL must be loaded with `crossOrigin = 'anonymous'`: an
  * http(s) file on another origin than the page. Same-origin files, data:/
@@ -113,6 +116,9 @@ export class AudioEngineService {
    * Active tracks by id
    */
   private tracks = new Map<string, ActiveTrack>();
+
+  /** Elements fetching their file ahead of their start, by URL, oldest first (see `prepare`). */
+  private prepared = new Map<string, HTMLAudioElement>();
 
   /**
    * Master volume (0-1)
@@ -227,6 +233,52 @@ export class AudioEngineService {
    */
   async play(track: AudioTrack, offsetSeconds = 0): Promise<void> {
     await this.startTrack(track, offsetSeconds);
+  }
+
+  /**
+   * Fetch a file ahead of its start, for a sound that has to begin on time
+   * (the sound of a sound effect, timed to its lettering): the browser
+   * buffers it from now on, and the next track with this URL plays the
+   * buffered element instead of starting its download at that moment.
+   * At most AUDIO_PREPARED_MAX files wait this way; the oldest gives way.
+   * Needs neither the audio context nor a user gesture.
+   */
+  prepare(url: string): void {
+    if (!url || this.prepared.has(url) || typeof Audio === 'undefined') return;
+    const audio = this.createElement(url);
+    audio.preload = 'auto';
+    this.prepared.set(url, audio);
+    if (this.prepared.size > AUDIO_PREPARED_MAX) {
+      this.discardPrepared(this.prepared.keys().next().value as string);
+    }
+  }
+
+  /** Whether a file is waiting fetched ahead (`prepare`) and has not been played or given way yet. */
+  isPrepared(url: string): boolean {
+    return this.prepared.has(url);
+  }
+
+  private discardPrepared(url: string): void {
+    const audio = this.prepared.get(url);
+    if (!audio) return;
+    this.prepared.delete(url);
+    audio.src = '';
+    audio.load();
+  }
+
+  /**
+   * An audio element for a file. A file from another origin (object storage,
+   * a CDN) must be fetched in CORS mode: routed through Web Audio
+   * (createMediaElementSource), a no-CORS cross-origin element plays but
+   * outputs silence. crossOrigin has to be set before the src.
+   */
+  private createElement(url: string): HTMLAudioElement {
+    const audio = new Audio();
+    if (needsCorsMode(url)) {
+      audio.crossOrigin = 'anonymous';
+    }
+    audio.src = url;
+    return audio;
   }
 
   /**
@@ -576,15 +628,13 @@ export class AudioEngineService {
       throw new Error(`Invalid role: ${track.role}`);
     }
 
-    // Create audio element. A file from another origin (object storage, a
-    // CDN) must be fetched in CORS mode: routed through Web Audio
-    // (createMediaElementSource below), a no-CORS cross-origin element plays
-    // but outputs silence. crossOrigin has to be set before the src.
-    const audio = new Audio();
-    if (needsCorsMode(track.url)) {
-      audio.crossOrigin = 'anonymous';
+    // The element fetched ahead for this file (prepare), else a new one.
+    let audio = this.prepared.get(track.url);
+    if (audio) {
+      this.prepared.delete(track.url);
+    } else {
+      audio = this.createElement(track.url);
     }
-    audio.src = track.url;
     audio.loop = track.loop || false;
     const rate = typeof track.playbackRate === 'number' && isFinite(track.playbackRate) ? Math.max(0.25, Math.min(4, track.playbackRate)) : 1;
     if (rate !== 1) {
@@ -659,6 +709,9 @@ export class AudioEngineService {
     }
 
     // Clear references
+    for (const url of Array.from(this.prepared.keys())) {
+      this.discardPrepared(url);
+    }
     this.roleGains.clear();
     this.tracks.clear();
     this.audioContext = undefined;

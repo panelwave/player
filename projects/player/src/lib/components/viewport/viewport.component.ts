@@ -39,6 +39,7 @@ import { ManifestService } from '../../services/manifest.service';
 import { AssetUrlService } from '../../services/asset-url.service';
 import { PreloadService } from '../../services/preload.service';
 import { quantizeTargetWidth, selectImageVariantForWidth } from '../../utils/image-variant-utils';
+import { warmSfxFonts } from '../../utils/sfx-loader';
 import { pageAspectRatio } from '../../utils/page-format-utils';
 import { resolvePageBackground } from '../../utils/page-background';
 import { panelArtworkAspect } from '../../utils/layer-reference';
@@ -787,6 +788,14 @@ export class ViewportComponent implements OnChanges, OnDestroy {
         }
       }
     });
+    // The faces their sound effects are lettered in (format 1.18), so an
+    // entrance does not wait for a font. Like gated artwork, not for a panel
+    // the paywall locks.
+    warmSfxFonts(
+      targets.filter((target) => !this.paywall.isPanelLocked(target.panelId)).map((target) => target.panel),
+      this.manifestService.getManifest(),
+      this.locale
+    );
   }
 
   /**
