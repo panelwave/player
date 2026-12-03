@@ -7,6 +7,25 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Added
+- **Balloon styles (format 1.17).** A second axis next to the balloon type:
+  `BalloonConfig.strokeStyle` (`solid`, `dashed`, `dotted`, `brush`,
+  `rough`, `none`), `fillFade` (soft edge, px) and `fillOpacity`. Every style
+  works with every type; a whisper breaks the line of any style into dashes.
+  Brush and hand-drawn lines are seeded by the bubble id. The synced engine
+  gains `balloon-outline.ts` and `seeded-noise.ts`; it now builds one paint
+  list that the SVG renderer translates (the CMS editor's canvas uses the
+  same list). The overlay keeps a balloon's ink outset, not only its stroke,
+  inside the panel. Demo work **Balloon Styles**, E2E desktop + phone.
+
+### Changed
+- `strokeWidth: 0` draws no line (it used to fall back to 2 px).
+- The SVG of a balloon paints the fill and the line as separate elements
+  (`<g class="pw-balloon-fill">` when the fill fades or is see-through);
+  `hideBorder` clips with a `<path>` and ids `pw-balloon-clip-N`. At a
+  `renderScale` other than 1 the whisper dashes and the thought-trail
+  circles scale with it, as in the editor.
+
 ### Fixed
 - **Page view: video panels whose layers share an id play again.** Layer ids
   are only unique within their panel, and a video import names every

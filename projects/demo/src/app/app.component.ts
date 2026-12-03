@@ -178,6 +178,11 @@ export class AppComponent implements OnInit, OnDestroy {
       url: 'assets/panel-borders-manifest.json',
     },
     {
+      id: 'balloon-styles',
+      label: 'Balloon Styles',
+      url: 'assets/balloon-styles-manifest.json',
+    },
+    {
       id: 'reading',
       label: 'Reading Layout',
       url: 'assets/reading-layout-manifest.json',

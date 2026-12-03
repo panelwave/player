@@ -12,6 +12,16 @@
  */
 
 import { thoughtTrailCircles } from './balloon-geometry';
+import {
+  BALLOON_STYLE_CONSTANTS, OutlinePoint, Polyline, SampledOutline,
+  brushInk, circlePolyline, flattenPath, pointsToPath, polylineOrientation, roughAmplitude, roughen, sampleOutline, splitDashes,
+} from './balloon-outline';
+
+/**
+ * How a balloon's outline is inked (schema 1.17 `strokeStyle`): independent of
+ * the balloon type. A whisper breaks the line of any style into dashes.
+ */
+export type BalloonStrokeStyle = 'solid' | 'dashed' | 'dotted' | 'brush' | 'rough' | 'none';
 
 /**
  * How a balloon treats text that needs more room than its authored size
@@ -81,6 +91,14 @@ export interface BalloonOptions {
   cutLeft: boolean;
   openTail: boolean;
   hideBorder: { angle: number; arc: number } | null;
+  /** How the outline is inked (schema 1.17); default 'solid'. A strokeWidth of 0 draws no line in any style. */
+  strokeStyle: BalloonStrokeStyle;
+  /** Soft edge in px (schema 1.17): the fill fades into the artwork across this band around the outline. 0 = crisp. */
+  fillFade: number;
+  /** Opacity of the fill, 0–1 (schema 1.17); line and lettering stay opaque. */
+  fillOpacity: number;
+  /** Seed of the hand-made lines (`brush`, `rough`): the bubble id, so every render draws the same line. */
+  seed: string;
 }
 
 export interface TailOptions {
@@ -119,6 +137,8 @@ export interface BalloonRenderResult {
   /** Proportional growth factor applied to the authored size (1 when not grown); for a Panel Top caption, which only grows downwards, the height factor. */
   growth: number;
   svg: SVGSVGElement;
+  /** How far ink reaches outside the body box (px), not counting the tail, shout spikes and thought bumps. */
+  inkOutset: number;
   /** True when the text needs more height than the body gives it (textFit 'fixed' only). */
   textOverflows: boolean;
   balloon: ComicBalloon;
@@ -126,6 +146,57 @@ export interface BalloonRenderResult {
   updateTail: (newTailOptions: TailOptions | null) => BalloonRenderResult;
   updateText: (newText: string) => BalloonRenderResult;
 }
+
+/**
+ * One paint operation of a balloon, render-neutral: the SVG painter
+ * (`ComicBalloon.paintSvg`) and the editor's Canvas2D painter
+ * (`paintBalloonOnCanvas` in balloon-canvas.ts) only translate it.
+ */
+export interface BalloonPaintOp {
+  /** Body shape or thought-trail circle; the painters keep body and trail in this order. */
+  role: 'fill' | 'line' | 'trail-fill' | 'trail-line';
+  /** Path data in the coordinates the paint list was built in (Path2D-compatible). */
+  d: string;
+  /** Set for a thought-trail circle (the SVG painter emits a <circle>). */
+  circle?: { cx: number; cy: number; r: number };
+  fill?: string;
+  stroke?: string;
+  strokeWidth?: number;
+  dash?: number[] | null;
+  cap?: 'round' | 'butt';
+  join?: 'round' | 'miter';
+  /** Path the op is clipped to (hideBorder). */
+  clip?: string;
+}
+
+const STROKE_STYLES: BalloonStrokeStyle[] = ['solid', 'dashed', 'dotted', 'brush', 'rough', 'none'];
+
+function clampNumber(v: unknown, min: number, max: number, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+}
+
+/** Everything a balloon paints, without its text. */
+export interface BalloonPaint {
+  /** Fill ops: the body silhouette, then the thought-trail circles. */
+  fill: BalloonPaintOp[];
+  /** Gaussian blur of the whole fill (soft edge), σ in px; 0 = none. */
+  fillBlur: number;
+  /** Opacity of the whole fill; 1 = opaque. */
+  fillOpacity: number;
+  /**
+   * Line ops: the body outline, then the thought-trail circles. A `brush`
+   * line is ink to fill (`fill` set, nonzero rule), every other line a stroke.
+   */
+  line: BalloonPaintOp[];
+  /** The whole fill is clipped to this path (keeps the cut edges of a faded Panel Top caption crisp). */
+  fillClip?: string;
+  /** Box the fill paints in, blur included (set when the fill fades or is see-through). */
+  fillRegion?: { x: number; y: number; width: number; height: number };
+  /** How far ink reaches outside the body box (px), not counting the tail, shout spikes and thought bumps. */
+  inkOutset: number;
+}
+
+let paintIdSeq = 0;
 
 export class ComicBalloon {
   container: HTMLElement;
@@ -149,7 +220,9 @@ export class ComicBalloon {
       maxHeight: options.maxHeight || 0,
       textFit: options.textFit === 'fixed' ? 'fixed' : 'grow',
       padding: options.padding || { top: 14, right: 18, bottom: 14, left: 18 },
-      strokeWidth: options.strokeWidth || 2,
+      // 0 is a valid width (no line); only a missing or invalid value falls back to 2.
+      strokeWidth: typeof options.strokeWidth === 'number' && Number.isFinite(options.strokeWidth) && options.strokeWidth >= 0
+        ? options.strokeWidth : 2,
       strokeColor: options.strokeColor || '#000',
       fillColor: options.fillColor || '#fff',
       textColor: options.textColor || '#000',
@@ -169,6 +242,10 @@ export class ComicBalloon {
       cutLeft: options.cutLeft || false,
       openTail: options.openTail || false,
       hideBorder: options.hideBorder || null,
+      strokeStyle: STROKE_STYLES.includes(options.strokeStyle as BalloonStrokeStyle) ? options.strokeStyle! : 'solid',
+      fillFade: clampNumber(options.fillFade, 0, 40, 0),
+      fillOpacity: clampNumber(options.fillOpacity, 0, 1, 1),
+      seed: options.seed || '',
     };
   }
 
@@ -332,9 +409,13 @@ export class ComicBalloon {
     this.tailCurve = tailCurve;
     this.tailCurveAmount = tailCurveAmount;
 
+    // Paint list first: its ink outset (line style, soft edge) sizes the viewBox.
+    const paint = this.buildPaint(cx, cy, balloonWidth, balloonHeight, tailTip);
+
     // Calculate SVG viewBox
     const extraPadding = this.options.isThought ? 20 : (this.options.isShout ? 12 : 5);
-    const strokePadding = this.options.strokeWidth + extraPadding;
+    // Solid line: 2 × W/2 = the stroke width, as before styles; a soft edge needs 3σ.
+    const strokePadding = Math.max(2 * paint.inkOutset, 3 * paint.fillBlur) + extraPadding;
     let viewBoxX = -strokePadding;
     let viewBoxY = -strokePadding;
     let viewBoxWidth = balloonWidth + strokePadding * 2;
@@ -357,100 +438,9 @@ export class ComicBalloon {
     this.svg.style.height = viewBoxHeight + 'px';
     this.svg.style.overflow = 'visible';
 
-    // Create balloon path
-    let balloonPath: string | { fill: string; stroke: string };
-    if (this.options.isThought) {
-      balloonPath = this.createThoughtBalloonPath(cx, cy, balloonWidth, balloonHeight);
-    } else if (this.options.isShout) {
-      balloonPath = this.createShoutBalloonPath(cx, cy, balloonWidth, balloonHeight, tailTip);
-    } else {
-      const cutOpts: CutOptions = {
-        top: this.options.cutTop,
-        right: this.options.cutRight,
-        left: this.options.cutLeft,
-      };
-      balloonPath = this.createSquirclePath(cx, cy, balloonWidth, balloonHeight, this.options.cornerRadius, tailTip, cutOpts);
-    }
-
-    // Create the balloon path element(s)
-    const isObjectPath = typeof balloonPath === 'object' && (balloonPath as { fill: string }).fill;
-    const needSeparatePaths = isObjectPath || this.options.hideBorder;
-
-    if (needSeparatePaths) {
-      const objPath = balloonPath as { fill: string; stroke: string };
-      const fillD = isObjectPath ? objPath.fill : (balloonPath as string);
-      const strokeD = isObjectPath ? objPath.stroke : (balloonPath as string);
-
-      // Fill element (closed path, no stroke)
-      const fillEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      fillEl.setAttribute('d', fillD);
-      fillEl.setAttribute('fill', this.options.fillColor);
-      fillEl.setAttribute('stroke', 'none');
-      this.svg.appendChild(fillEl);
-
-      // Stroke element (no fill)
-      this.balloonPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      this.balloonPath.setAttribute('d', strokeD);
-      this.balloonPath.setAttribute('fill', 'none');
-      this.balloonPath.setAttribute('stroke', this.options.strokeColor);
-      this.balloonPath.setAttribute('stroke-width', String(this.options.strokeWidth));
-      this.balloonPath.setAttribute('stroke-linejoin', 'round');
-      this.balloonPath.setAttribute('stroke-linecap', 'round');
-
-      if (this.options.isWhisper) {
-        this.balloonPath.setAttribute('stroke-dasharray', '6 4');
-      }
-
-      // Apply clip-path to hide a border segment
-      if (this.options.hideBorder) {
-        const { angle: hideAngle, arc: hideArc } = this.options.hideBorder;
-        const startVisible = hideAngle + hideArc / 2;
-        const visibleArc = 360 - hideArc;
-        const R = Math.max(viewBoxWidth, viewBoxHeight) * 2;
-        const clipId = 'hide-clip-' + Math.random().toString(36).substr(2, 9);
-
-        const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-        const clipPathEl = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath');
-        clipPathEl.setAttribute('id', clipId);
-
-        let pts = `${cx.toFixed(2)},${cy.toFixed(2)}`;
-        const steps = 36;
-        for (let i = 0; i <= steps; i++) {
-          const deg = startVisible + (i / steps) * visibleArc;
-          const rad = (deg / 360) * Math.PI * 2 - Math.PI / 2;
-          pts += ` ${(cx + R * Math.cos(rad)).toFixed(2)},${(cy + R * Math.sin(rad)).toFixed(2)}`;
-        }
-
-        const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-        polygon.setAttribute('points', pts);
-        clipPathEl.appendChild(polygon);
-        defs.appendChild(clipPathEl);
-        this.svg.appendChild(defs);
-
-        this.balloonPath.setAttribute('clip-path', `url(#${clipId})`);
-      }
-
-      this.svg.appendChild(this.balloonPath);
-    } else {
-      this.balloonPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      this.balloonPath.setAttribute('d', balloonPath as string);
-      this.balloonPath.setAttribute('fill', this.options.fillColor);
-      this.balloonPath.setAttribute('stroke', this.options.strokeColor);
-      this.balloonPath.setAttribute('stroke-width', String(this.options.strokeWidth));
-      this.balloonPath.setAttribute('stroke-linejoin', 'round');
-      this.balloonPath.setAttribute('stroke-linecap', 'round');
-
-      if (this.options.isWhisper) {
-        this.balloonPath.setAttribute('stroke-dasharray', '6 4');
-      }
-
-      this.svg.appendChild(this.balloonPath);
-    }
-
-    // Add thought bubbles if thought balloon
-    if (this.options.isThought && tailTip) {
-      this.addThoughtBubbles(cx, cy, balloonWidth, balloonHeight, tailTip);
-    }
+    // Paint the balloon: one render-neutral paint list (shared with the
+    // editor's Canvas2D painter), translated to SVG.
+    this.paintSvg(paint);
 
     // Create text element using foreignObject
     const foreignObject = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
@@ -499,12 +489,328 @@ export class ComicBalloon {
       growth,
       textOverflows: this.options.maxHeight > 0 && naturalHeight > balloonHeight + 0.5,
       svg: this.svg,
+      inkOutset: paint.inkOutset,
       balloon: this,
       update: (newText?: string, newTailOptions?: TailOptions | null) =>
         this.render(newText || text, newTailOptions !== undefined ? newTailOptions : tailOptions),
       updateTail: (newTailOptions: TailOptions | null) => this.render(text, newTailOptions),
       updateText: (newText: string) => this.render(newText, tailOptions),
     };
+  }
+
+  /**
+   * The balloon's paint list for a body of `width` × `height` centred on
+   * (cx, cy), with the tail ending at `tailTip`. Pure geometry, no DOM; the
+   * coordinates of the result are those of cx / cy.
+   */
+  buildPaint(
+    cx: number, cy: number,
+    width: number, height: number,
+    tailTip: { x: number; y: number } | null,
+  ): BalloonPaint {
+    const o = this.options;
+    const s = o.renderScale || 1;
+    const k = BALLOON_STYLE_CONSTANTS;
+    let shape: string | { fill: string; stroke: string };
+    if (o.isThought) {
+      shape = this.createThoughtBalloonPath(cx, cy, width, height);
+    } else if (o.isShout) {
+      shape = this.createShoutBalloonPath(cx, cy, width, height, tailTip);
+    } else {
+      shape = this.createSquirclePath(cx, cy, width, height, o.cornerRadius, tailTip, {
+        top: o.cutTop,
+        right: o.cutRight,
+        left: o.cutLeft,
+      });
+    }
+    const fillD = typeof shape === 'string' ? shape : shape.fill;
+    const lineD = typeof shape === 'string' ? shape : shape.stroke;
+
+    const W = o.strokeWidth;
+    const style: BalloonStrokeStyle = W > 0 ? o.strokeStyle : 'none';
+    const seed = o.seed || 'balloon';
+    const left = cx - width / 2;
+    const right = cx + width / 2;
+    const top = cy - height / 2;
+    // The tail tip stays on the speaker; cut edges stay on the panel border.
+    const tipOnOutline = !!tailTip && !o.isThought && !o.openTail;
+    const isTip = (p: OutlinePoint) => tipOnOutline && Math.hypot(p.x - tailTip!.x, p.y - tailTip!.y) < 0.6;
+    const isLocked = (p: OutlinePoint) => isTip(p)
+      || (o.cutTop && p.y <= top + 0.01) || (o.cutRight && p.x >= right - 0.01) || (o.cutLeft && p.x <= left + 0.01);
+    const hideClip = o.hideBorder ? this.hideBorderClip(cx, cy, width, height, tailTip) : undefined;
+    // Whisper (T3): the line of the style in dashes; dotted stays dotted.
+    const dash = (): number[] | null => {
+      if (style === 'dotted') return [0, 2.2 * W];
+      if (o.isWhisper || style === 'dashed') return [6 * s, 4 * s];
+      return null;
+    };
+    const cap = 'round' as const;
+
+    const fill: BalloonPaintOp[] = [];
+    const line: BalloonPaintOp[] = [];
+    let bodyFillPoly: Polyline | null = null;
+
+    /** Fill and line ops of one shape (the body, or one trail circle). */
+    const addShape = (
+      trail: boolean,
+      shapeFillD: string,
+      shapeLineD: string,
+      circle: { cx: number; cy: number; r: number } | undefined,
+      shapeSeed: string,
+    ) => {
+      const fillRole = trail ? 'trail-fill' as const : 'fill' as const;
+      const lineRole = trail ? 'trail-line' as const : 'line' as const;
+      const clip = trail ? undefined : hideClip;
+      if (style !== 'rough' && style !== 'brush') {
+        fill.push({ role: fillRole, d: shapeFillD, circle, fill: o.fillColor });
+        if (style === 'none') return;
+        line.push({
+          role: lineRole, d: shapeLineD, circle, stroke: o.strokeColor, strokeWidth: W,
+          ...(trail ? {} : { cap, join: 'round' as const, dash: dash(), clip }),
+        });
+        return;
+      }
+      const fillPoly = circle ? circlePolyline(circle.cx, circle.cy, circle.r, 3 * s) : flattenPath(shapeFillD)[0];
+      const linePoly = circle ? fillPoly : (flattenPath(shapeLineD)[0] ?? fillPoly);
+      if (!trail) bodyFillPoly = fillPoly;
+      const outline: SampledOutline = sampleOutline(linePoly, {
+        step: k.sampleStep * s, isLocked, isTip, orientation: polylineOrientation(fillPoly.points),
+      });
+      if (style === 'rough') {
+        const pts = roughen(outline, { width: W, seed: shapeSeed, scale: s });
+        if (!trail) bodyFillPoly = { points: pts, closed: true };
+        fill.push({ role: fillRole, d: pointsToPath(pts, true), fill: o.fillColor });
+        line.push({
+          role: lineRole, d: pointsToPath(pts, linePoly.closed), stroke: o.strokeColor, strokeWidth: W,
+          cap, join: 'round', dash: o.isWhisper ? [6 * s, 4 * s] : null, clip,
+        });
+        return;
+      }
+      // brush: the line is ink to fill; a whisper cuts it into short strokes.
+      fill.push({ role: fillRole, d: shapeFillD, circle, fill: o.fillColor });
+      const pieces = o.isWhisper ? splitDashes(outline, k.dash * s, k.gap * s) : [outline];
+      for (const piece of pieces) {
+        line.push({
+          role: lineRole,
+          d: brushInk(piece, { width: W, seed: shapeSeed, scale: s, taperEnds: o.isWhisper || !linePoly.closed }),
+          fill: o.strokeColor,
+          clip,
+        });
+      }
+    };
+
+    addShape(false, fillD, lineD, undefined, seed);
+    if (o.isThought && tailTip) {
+      thoughtTrailCircles({ cx, cy, width, height }, tailTip, s).forEach((c, i) => {
+        const circle = { cx: c.x, cy: c.y, r: c.r };
+        const d = circlePathData(c.x, c.y, c.r);
+        addShape(true, d, d, circle, `${seed}:t${i}`);
+      });
+    }
+
+    // Ink outside the outline: half the line (more for brush and rough), or the soft edge.
+    const sigma = o.fillFade / 4;
+    const lineInk = style === 'none' ? 0
+      : style === 'rough' ? W / 2 + roughAmplitude(W, k, s)
+      : style === 'brush' ? (W * k.brushMax) / 2 + k.brushWobble * s + k.brushWobblePerW * W
+      : W / 2;
+    const paint: BalloonPaint = { fill, fillBlur: sigma, fillOpacity: o.fillOpacity, line, inkOutset: Math.max(lineInk, 2 * sigma) };
+
+    if (sigma > 0 || o.fillOpacity < 1) {
+      const poly = bodyFillPoly ?? flattenPath(fillD)[0];
+      if (sigma > 0 && (o.cutTop || o.cutRight || o.cutLeft) && poly) {
+        this.keepCutEdgesCrisp(paint, poly.points, { left, right, top, cy, height }, sigma);
+      }
+      paint.fillRegion = fillRegion(fill, 3 * sigma + 2);
+    }
+    return paint;
+  }
+
+  /**
+   * A faded Panel Top caption fades only on its free sides: the silhouette is
+   * extended 3σ beyond each cut edge and the blurred fill clipped on it.
+   */
+  private keepCutEdgesCrisp(
+    paint: BalloonPaint,
+    points: OutlinePoint[],
+    box: { left: number; right: number; top: number; cy: number; height: number },
+    sigma: number,
+  ): void {
+    const o = this.options;
+    const e = 3 * sigma + 1;
+    const rect = (x0: number, y0: number, x1: number, y1: number) =>
+      `M ${x0.toFixed(2)} ${y0.toFixed(2)} L ${x1.toFixed(2)} ${y0.toFixed(2)} L ${x1.toFixed(2)} ${y1.toFixed(2)} L ${x0.toFixed(2)} ${y1.toFixed(2)} Z`;
+    const span = (sel: (p: OutlinePoint) => boolean, axis: 'x' | 'y'): [number, number] | null => {
+      const v = points.filter(sel).map((p) => p[axis]);
+      return v.length ? [Math.min(...v), Math.max(...v)] : null;
+    };
+    if (o.cutTop) {
+      const xs = span((p) => p.y <= box.top + 0.01, 'x');
+      if (xs) paint.fill.push({ role: 'fill', d: rect(xs[0] - (o.cutLeft ? e : 0), box.top - e, xs[1] + (o.cutRight ? e : 0), box.top + 0.5), fill: o.fillColor });
+    }
+    if (o.cutRight) {
+      const ys = span((p) => p.x >= box.right - 0.01, 'y');
+      if (ys) paint.fill.push({ role: 'fill', d: rect(box.right - 0.5, ys[0] - (o.cutTop ? e : 0), box.right + e, ys[1]), fill: o.fillColor });
+    }
+    if (o.cutLeft) {
+      const ys = span((p) => p.x <= box.left + 0.01, 'y');
+      if (ys) paint.fill.push({ role: 'fill', d: rect(box.left - e, ys[0] - (o.cutTop ? e : 0), box.left + 0.5, ys[1]), fill: o.fillColor });
+    }
+    const far = 10 * (box.right - box.left + box.height) + 1000;
+    const x0 = o.cutLeft ? box.left : box.left - far;
+    const x1 = o.cutRight ? box.right : box.right + far;
+    const y0 = o.cutTop ? box.top : box.top - far;
+    paint.fillClip = rect(x0, y0, x1, box.cy + far);
+  }
+
+  /**
+   * hideBorder: the region where the line stays visible — everything but a
+   * wedge of `arc` degrees around `angle` (compass: 0 = top, 90 = right),
+   * from the body centre.
+   */
+  private hideBorderClip(
+    cx: number, cy: number, width: number, height: number, tailTip: { x: number; y: number } | null,
+  ): string {
+    const { angle, arc } = this.options.hideBorder!;
+    const startVisible = angle + arc / 2;
+    const visibleArc = 360 - arc;
+    const reach = tailTip ? Math.hypot(tailTip.x - cx, tailTip.y - cy) : 0;
+    const R = 2 * (width + height) + reach;
+    const steps = 36;
+    let d = `M ${cx.toFixed(2)} ${cy.toFixed(2)}`;
+    for (let i = 0; i <= steps; i++) {
+      const deg = startVisible + (i / steps) * visibleArc;
+      const rad = (deg / 360) * Math.PI * 2 - Math.PI / 2;
+      d += ` L ${(cx + R * Math.cos(rad)).toFixed(2)} ${(cy + R * Math.sin(rad)).toFixed(2)}`;
+    }
+    return d + ' Z';
+  }
+
+  /**
+   * Translates a paint list to SVG elements in `this.svg`. Body before
+   * trail, fill before line within each; with a soft edge or a see-through
+   * fill all fills form one group (blurred / faded together) below all lines.
+   */
+  private paintSvg(paint: BalloonPaint): void {
+    const svg = this.svg!;
+    const NS = 'http://www.w3.org/2000/svg';
+    let defs: SVGDefsElement | null = null;
+    const ensureDefs = () => {
+      if (!defs) {
+        defs = document.createElementNS(NS, 'defs') as SVGDefsElement;
+        svg.appendChild(defs);
+      }
+      return defs;
+    };
+    const shapeEl = (op: BalloonPaintOp): SVGElement => {
+      if (op.circle) {
+        const c = document.createElementNS(NS, 'circle');
+        c.setAttribute('cx', op.circle.cx.toFixed(2));
+        c.setAttribute('cy', op.circle.cy.toFixed(2));
+        c.setAttribute('r', String(op.circle.r));
+        return c;
+      }
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', op.d);
+      return p;
+    };
+    const fillEl = (op: BalloonPaintOp) => {
+      const e = shapeEl(op);
+      e.setAttribute('fill', op.fill ?? 'none');
+      e.setAttribute('stroke', 'none');
+      return e;
+    };
+    const lineEl = (op: BalloonPaintOp) => {
+      const e = shapeEl(op);
+      if (op.fill && !op.stroke) {
+        // Brush ink: a filled shape.
+        e.setAttribute('fill', op.fill);
+        e.setAttribute('fill-rule', 'nonzero');
+        e.setAttribute('stroke', 'none');
+      } else {
+        e.setAttribute('fill', 'none');
+        e.setAttribute('stroke', op.stroke ?? 'none');
+        e.setAttribute('stroke-width', String(op.strokeWidth ?? 0));
+        if (op.join) e.setAttribute('stroke-linejoin', op.join);
+        if (op.cap) e.setAttribute('stroke-linecap', op.cap);
+        if (op.dash?.length) e.setAttribute('stroke-dasharray', op.dash.join(' '));
+      }
+      if (op.clip) {
+        const id = `pw-balloon-clip-${++paintIdSeq}`;
+        const clipPath = document.createElementNS(NS, 'clipPath');
+        clipPath.setAttribute('id', id);
+        const clipShape = document.createElementNS(NS, 'path');
+        clipShape.setAttribute('d', op.clip);
+        clipPath.appendChild(clipShape);
+        ensureDefs().appendChild(clipPath);
+        e.setAttribute('clip-path', `url(#${id})`);
+      }
+      return e;
+    };
+
+    this.balloonPath = null;
+    const keepMain = (e: SVGElement, op: BalloonPaintOp) => {
+      if (op.role === 'line' && !this.balloonPath) this.balloonPath = e as SVGPathElement;
+    };
+    const grouped = paint.fillBlur > 0 || paint.fillOpacity < 1;
+    if (grouped) {
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'pw-balloon-fill');
+      if (paint.fillOpacity < 1) g.setAttribute('opacity', String(paint.fillOpacity));
+      if (paint.fillBlur > 0) {
+        const id = `pw-balloon-blur-${++paintIdSeq}`;
+        const filter = document.createElementNS(NS, 'filter');
+        filter.setAttribute('id', id);
+        const r = paint.fillRegion;
+        if (r) {
+          filter.setAttribute('filterUnits', 'userSpaceOnUse');
+          filter.setAttribute('x', r.x.toFixed(2));
+          filter.setAttribute('y', r.y.toFixed(2));
+          filter.setAttribute('width', r.width.toFixed(2));
+          filter.setAttribute('height', r.height.toFixed(2));
+        } else {
+          filter.setAttribute('x', '-50%');
+          filter.setAttribute('y', '-50%');
+          filter.setAttribute('width', '200%');
+          filter.setAttribute('height', '200%');
+        }
+        filter.setAttribute('color-interpolation-filters', 'sRGB');
+        const blur = document.createElementNS(NS, 'feGaussianBlur');
+        blur.setAttribute('stdDeviation', String(paint.fillBlur));
+        filter.appendChild(blur);
+        ensureDefs().appendChild(filter);
+        g.setAttribute('filter', `url(#${id})`);
+      }
+      if (paint.fillClip) {
+        // Applied after the filter: the blurred fill is cut on the panel border.
+        const id = `pw-balloon-clip-${++paintIdSeq}`;
+        const clipPath = document.createElementNS(NS, 'clipPath');
+        clipPath.setAttribute('id', id);
+        const clipShape = document.createElementNS(NS, 'path');
+        clipShape.setAttribute('d', paint.fillClip);
+        clipPath.appendChild(clipShape);
+        ensureDefs().appendChild(clipPath);
+        g.setAttribute('clip-path', `url(#${id})`);
+      }
+      for (const op of paint.fill) g.appendChild(fillEl(op));
+      svg.appendChild(g);
+      for (const op of paint.line) {
+        const e = lineEl(op);
+        keepMain(e, op);
+        svg.appendChild(e);
+      }
+    } else {
+      for (const layer of [['fill', 'line'], ['trail-fill', 'trail-line']]) {
+        for (const op of paint.fill) if (op.role === layer[0]) svg.appendChild(fillEl(op));
+        for (const op of paint.line) {
+          if (op.role !== layer[1]) continue;
+          const e = lineEl(op);
+          keepMain(e, op);
+          svg.appendChild(e);
+        }
+      }
+    }
+    if (!this.balloonPath) this.balloonPath = svg.querySelector('path');
   }
 
   /**
@@ -843,24 +1149,6 @@ export class ComicBalloon {
     return path;
   }
 
-  /** Add thought bubble tail (small ellipses leading to tail tip) */
-  addThoughtBubbles(cx: number, cy: number, width: number, height: number, tailTip: { x: number; y: number }): void {
-    // Geometry shared with the CMS canvas renderer (balloon-geometry.ts).
-    const circles = thoughtTrailCircles({ cx, cy, width, height }, tailTip);
-
-    for (const circle of circles) {
-      const bubble = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      bubble.setAttribute('cx', circle.x.toFixed(2));
-      bubble.setAttribute('cy', circle.y.toFixed(2));
-      bubble.setAttribute('r', String(circle.r));
-      bubble.setAttribute('fill', this.options.fillColor);
-      bubble.setAttribute('stroke', this.options.strokeColor);
-      bubble.setAttribute('stroke-width', String(this.options.strokeWidth));
-
-      this.svg!.appendChild(bubble);
-    }
-  }
-
   /** Create shout balloon (jagged/burst edges) */
   createShoutBalloonPath(
     cx: number, cy: number,
@@ -926,6 +1214,31 @@ export class ComicBalloon {
     path += ' Z';
     return path;
   }
+}
+
+/** A circle as path data (two arcs), for Path2D and SVG alike. */
+export function circlePathData(cx: number, cy: number, r: number): string {
+  return `M ${(cx - r).toFixed(2)} ${cy.toFixed(2)} A ${r} ${r} 0 1 0 ${(cx + r).toFixed(2)} ${cy.toFixed(2)} A ${r} ${r} 0 1 0 ${(cx - r).toFixed(2)} ${cy.toFixed(2)} Z`;
+}
+
+/** Bounding box of fill ops (paths flattened, circles exact), grown by `pad`. */
+function fillRegion(ops: BalloonPaintOp[], pad: number): { x: number; y: number; width: number; height: number } {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const op of ops) {
+    if (op.circle) {
+      x0 = Math.min(x0, op.circle.cx - op.circle.r); x1 = Math.max(x1, op.circle.cx + op.circle.r);
+      y0 = Math.min(y0, op.circle.cy - op.circle.r); y1 = Math.max(y1, op.circle.cy + op.circle.r);
+      continue;
+    }
+    for (const l of flattenPath(op.d, 6)) {
+      for (const p of l.points) {
+        x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
+        y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+      }
+    }
+  }
+  if (!Number.isFinite(x0)) return { x: 0, y: 0, width: 0, height: 0 };
+  return { x: x0 - pad, y: y0 - pad, width: x1 - x0 + 2 * pad, height: y1 - y0 + 2 * pad };
 }
 
 /** Helper function to create a balloon quickly */

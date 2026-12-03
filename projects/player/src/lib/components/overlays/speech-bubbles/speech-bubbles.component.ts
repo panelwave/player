@@ -403,7 +403,9 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
       balloonContainer.classList.add('balloon-container');
 
       // Build ComicBalloon render options from config
-      const renderOpts = balloonConfigToRenderOptions(config);
+      // Seeded by the bubble id: brush and hand-drawn lines are the same in
+      // every render (editor, reader, print), and in all four passes below.
+      const renderOpts: Record<string, unknown> = { ...balloonConfigToRenderOptions(config), seed: bubble.id };
       const tailOpts = balloonConfigToTailOptions(config);
 
       try {
@@ -430,9 +432,12 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
         // Only the BODY (with its stroke) has to fit the panel: a long tail may
         // reach across the artwork to its speaker, so it never makes the
         // lettering shrink or the text re-wrap into a narrow column.
+        // Per side: the stroke width as before styles, or the style's ink
+        // outset when it reaches further (brush, hand-drawn line, soft edge).
         const strokeWidth = Number(renderOpts['strokeWidth']) || 2;
-        const bodyWidth = (): number => (result.width > 0 ? result.width + strokeWidth * 2 : svgWidth);
-        const bodyHeight = (): number => (result.height > 0 ? result.height + strokeWidth * 2 : svgHeight);
+        const inkPad = (): number => Math.max(strokeWidth, result.inkOutset ?? 0);
+        const bodyWidth = (): number => (result.width > 0 ? result.width + inkPad() * 2 : svgWidth);
+        const bodyHeight = (): number => (result.height > 0 ? result.height + inkPad() * 2 : svgHeight);
         // Too wide for its panel at that size: re-wrap the text to the panel
         // width (more lines, natural height) rather than shrink the lettering.
         // The body can run a little wider than maxWidth (stroke), so narrow

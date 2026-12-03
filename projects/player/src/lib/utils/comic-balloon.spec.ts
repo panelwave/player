@@ -34,7 +34,8 @@ describe('ComicBalloon', () => {
   const make = (opts: Partial<BalloonOptions> = {}): ComicBalloon =>
     new ComicBalloon(container, { maxWidth: W, maxHeight: H, ...opts });
 
-  const paths = (): SVGPathElement[] => Array.from(container.querySelectorAll('path'));
+  // Painted paths only (not the clip shapes in <defs>).
+  const paths = (): SVGPathElement[] => Array.from(container.querySelectorAll('path')).filter((p) => !p.closest('defs'));
 
   beforeEach(() => {
     container = document.createElement('div');
@@ -69,6 +70,10 @@ describe('ComicBalloon', () => {
         cutLeft: false,
         openTail: false,
         hideBorder: null,
+        strokeStyle: 'solid',
+        fillFade: 0,
+        fillOpacity: 1,
+        seed: '',
       });
     });
 
@@ -92,16 +97,19 @@ describe('ComicBalloon', () => {
   });
 
   describe('render (speech / default squircle)', () => {
-    it('produces one filled+stroked closed path spanning the balloon box', () => {
+    it('paints the closed outline as a fill and a line spanning the balloon box', () => {
       const res = make({ strokeColor: '#123', fillColor: '#abc', strokeWidth: 3 }).render('Hello');
       expect(res.width).toBe(W);
       expect(res.height).toBe(H);
       expect(res.svg.getAttribute('class')).toBe('comic-balloon-svg');
       expect(container.children.length).toBe(1);
 
-      const [p] = paths();
-      expect(paths().length).toBe(1);
-      expect(p.getAttribute('fill')).toBe('#abc');
+      const [fill, p] = paths();
+      expect(paths().length).toBe(2);
+      expect(fill.getAttribute('fill')).toBe('#abc');
+      expect(fill.getAttribute('stroke')).toBe('none');
+      expect(fill.getAttribute('d')).toBe(p.getAttribute('d'));
+      expect(p.getAttribute('fill')).toBe('none');
       expect(p.getAttribute('stroke')).toBe('#123');
       expect(p.getAttribute('stroke-width')).toBe('3');
       expect(p.getAttribute('stroke-linejoin')).toBe('round');
@@ -593,14 +601,19 @@ describe('ComicBalloon', () => {
         x: 70,
         y: 150,
       });
-      const circles = Array.from(container.querySelectorAll('circle'));
+      // Each trail circle is painted as a fill and a line (body first, then the trail).
+      const all = Array.from(container.querySelectorAll('circle'));
+      expect(all.length).toBe(6);
+      const circles = all.filter((c) => c.getAttribute('fill') !== 'none');
+      const lines = all.filter((c) => c.getAttribute('stroke') !== 'none');
       expect(circles.map((c) => c.getAttribute('r'))).toEqual(['8', '5', '3']);
+      expect(lines.map((c) => c.getAttribute('r'))).toEqual(['8', '5', '3']);
       expect(circles.map((c) => c.getAttribute('cx'))).toEqual(['70.00', '70.00', '70.00']);
       // edge = cy + ry + 5 = 85; tip y = 150; t = 0.2 + 0.8 * (i + 1) / 3
       expect(circles.map((c) => +c.getAttribute('cy')!)).toEqual([115.33, 132.67, 150]);
       expect(circles[0].getAttribute('fill')).toBe('#fafafa');
-      expect(circles[0].getAttribute('stroke')).toBe('#222');
-      expect(circles[0].getAttribute('stroke-width')).toBe('1.5');
+      expect(lines[0].getAttribute('stroke')).toBe('#222');
+      expect(lines[0].getAttribute('stroke-width')).toBe('1.5');
       // the cloud outline itself does not include the tip
       expect(paths()[0].getAttribute('d')).not.toContain('150.00');
     });
@@ -669,39 +682,38 @@ describe('ComicBalloon', () => {
   describe('whisper balloons', () => {
     it('dash the outline', () => {
       make({ isWhisper: true }).render('psst');
-      expect(paths()[0].getAttribute('stroke-dasharray')).toBe('6 4');
+      expect(paths()[1].getAttribute('stroke-dasharray')).toBe('6 4');
     });
   });
 
   describe('hideBorder', () => {
-    it('splits fill and stroke and clips the stroke with a wedge polygon', () => {
+    it('clips the line (not the fill) to everything but a wedge around the angle', () => {
       const res = make({ hideBorder: { angle: 180, arc: 60 } }).render('Hi');
       const [fill, stroke] = paths();
       expect(paths().length).toBe(2);
       expect(fill.getAttribute('stroke')).toBe('none');
+      expect(fill.hasAttribute('clip-path')).toBeFalse();
       expect(fill.getAttribute('d')).toBe(stroke.getAttribute('d'));
 
       const clip = res.svg.querySelector('defs clipPath')!;
       const id = clip.getAttribute('id')!;
-      expect(id).toMatch(/^hide-clip-[a-z0-9]+$/);
+      expect(id).toMatch(/^pw-balloon-clip-\d+$/);
       expect(stroke.getAttribute('clip-path')).toBe(`url(#${id})`);
 
-      const pts = clip
-        .querySelector('polygon')!
-        .getAttribute('points')!
-        .split(' ')
-        .map((s) => s.split(',').map(Number));
+      const nums = clip.querySelector('path')!.getAttribute('d')!.match(/-?\d+(\.\d+)?/g)!.map(Number);
+      const pts: number[][] = [];
+      for (let i = 0; i < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]);
       expect(pts.length).toBe(38);
       expect(pts[0]).toEqual([70, 40]);
-      // visible wedge starts at 210deg (bottom-left) and sweeps 300deg; the hidden part is centred at 180 (bottom)
-      const R = Math.max(154, 94) * 2;
+      // visible region starts at 210deg (bottom-left) and sweeps 300deg; the hidden part is centred at 180 (bottom)
+      const R = 2 * (W + H);
       const start = ((210 / 360) * Math.PI * 2) - Math.PI / 2;
       expect(pts[1][0]).toBeCloseTo(70 + R * Math.cos(start), 1);
       expect(pts[1][1]).toBeCloseTo(40 + R * Math.sin(start), 1);
       const end = ((510 / 360) * Math.PI * 2) - Math.PI / 2;
       expect(pts[37][0]).toBeCloseTo(70 + R * Math.cos(end), 1);
       expect(pts[37][1]).toBeCloseTo(40 + R * Math.sin(end), 1);
-      // no polygon vertex (other than the centre) points straight down
+      // no vertex (other than the centre) points straight down
       for (const [x, y] of pts.slice(1)) {
         expect(y > 40 && Math.abs(x - 70) < 1).toBeFalse();
       }
@@ -709,7 +721,9 @@ describe('ComicBalloon', () => {
 
     it('combines with whisper dashing', () => {
       make({ hideBorder: { angle: 0, arc: 30 }, isWhisper: true }).render('Hi');
-      expect(paths()[1].getAttribute('stroke-dasharray')).toBe('6 4');
+      const line = paths()[1];
+      expect(line.getAttribute('stroke-dasharray')).toBe('6 4');
+      expect(line.hasAttribute('clip-path')).toBeTrue();
     });
   });
 
@@ -736,8 +750,8 @@ describe('ComicBalloon', () => {
       const res = createBalloon(container, 'Hey', { x: 70, y: 150 }, { maxWidth: W, maxHeight: H, isWhisper: true });
       expect(res.balloon).toEqual(jasmine.any(ComicBalloon));
       expect(res.width).toBe(W);
-      expect(container.querySelector('path')!.getAttribute('d')).toContain('L 70.00 150.00');
-      expect(container.querySelector('path')!.getAttribute('stroke-dasharray')).toBe('6 4');
+      expect(paths()[0].getAttribute('d')).toContain('L 70.00 150.00');
+      expect(paths()[1].getAttribute('stroke-dasharray')).toBe('6 4');
     });
 
     it('uses empty options by default', () => {

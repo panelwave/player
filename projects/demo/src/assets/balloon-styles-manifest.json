@@ -1,0 +1,2230 @@
+{
+  "panelwave": {
+    "version": "1.17.0",
+    "schema": "https://panelwave.org/schema/1.0/panelwave.schema.json",
+    "generator": "panelwave-sample-gen/1.0"
+  },
+  "meta": {
+    "id": "work-balloon-styles",
+    "title": {
+      "en-US": "Balloon Styles"
+    },
+    "description": {
+      "en-US": "Every balloon type in every balloon style (format 1.17.0): eight A4 pages, one full-page panel per look — Standard: a solid line (strokeStyle solid, the default).; No line (strokeStyle none).; Soft fade: no line, a 12 px soft edge (fillFade).; Brush: a line of varying width, like a broad nib.; Hand-drawn: a slightly uneven line (strokeStyle rough).; Dashed line.; Dotted line: dots of the line width.; See-through fill (fillOpacity 0.6) with a light soft edge; the line stays opaque. A whisper breaks the line of any style into dashes."
+    },
+    "creators": [
+      {
+        "role": "writer",
+        "name": "Test Author"
+      }
+    ],
+    "publisher": "Test Publisher",
+    "release_date": "2025-01-01",
+    "age_rating": "13+",
+    "tags": [
+      "test",
+      "balloons",
+      "format-1.17"
+    ],
+    "locales": [
+      "en-US"
+    ],
+    "default_locale": "en-US",
+    "cover": "img-cover"
+  },
+  "assets": {
+    "catalog": [
+      {
+        "id": "img-cover",
+        "category": "image",
+        "alt": {
+          "en-US": "Cover"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/100/1200/1600",
+            "w": 1200,
+            "h": 1600,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-p1",
+        "category": "image",
+        "alt": {
+          "en-US": "Standard"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1015/900/1272",
+            "w": 900,
+            "h": 1272,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-p2",
+        "category": "image",
+        "alt": {
+          "en-US": "No line"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1018/900/1272",
+            "w": 900,
+            "h": 1272,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-p3",
+        "category": "image",
+        "alt": {
+          "en-US": "Soft fade"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1021/900/1272",
+            "w": 900,
+            "h": 1272,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-p4",
+        "category": "image",
+        "alt": {
+          "en-US": "Brush"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1024/900/1272",
+            "w": 900,
+            "h": 1272,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-p5",
+        "category": "image",
+        "alt": {
+          "en-US": "Hand-drawn"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1027/900/1272",
+            "w": 900,
+            "h": 1272,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-p6",
+        "category": "image",
+        "alt": {
+          "en-US": "Dashed"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1030/900/1272",
+            "w": 900,
+            "h": 1272,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-p7",
+        "category": "image",
+        "alt": {
+          "en-US": "Dotted"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1033/900/1272",
+            "w": 900,
+            "h": 1272,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-p8",
+        "category": "image",
+        "alt": {
+          "en-US": "See-through"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1036/900/1272",
+            "w": 900,
+            "h": 1272,
+            "mime": "image/jpeg"
+          }
+        ]
+      }
+    ]
+  },
+  "settings": {
+    "typography": {
+      "default_page_bg_color": "#FFFFFF"
+    },
+    "ui": {
+      "autoplayDefault": false,
+      "audioDefault": false
+    }
+  },
+  "chapters": [
+    {
+      "id": "ch-1",
+      "title": {
+        "en-US": "Balloon Styles"
+      },
+      "pages": [
+        {
+          "id": "pg-1",
+          "title": {
+            "en-US": "Standard"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p1",
+                "x": 0.04,
+                "y": 0.04,
+                "w": 0.92,
+                "h": 0.92
+              }
+            ]
+          },
+          "readingOrder": [
+            "p1"
+          ]
+        },
+        {
+          "id": "pg-2",
+          "title": {
+            "en-US": "No line"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p2",
+                "x": 0.04,
+                "y": 0.04,
+                "w": 0.92,
+                "h": 0.92
+              }
+            ]
+          },
+          "readingOrder": [
+            "p2"
+          ]
+        },
+        {
+          "id": "pg-3",
+          "title": {
+            "en-US": "Soft fade"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p3",
+                "x": 0.04,
+                "y": 0.04,
+                "w": 0.92,
+                "h": 0.92
+              }
+            ]
+          },
+          "readingOrder": [
+            "p3"
+          ]
+        },
+        {
+          "id": "pg-4",
+          "title": {
+            "en-US": "Brush"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p4",
+                "x": 0.04,
+                "y": 0.04,
+                "w": 0.92,
+                "h": 0.92
+              }
+            ]
+          },
+          "readingOrder": [
+            "p4"
+          ]
+        },
+        {
+          "id": "pg-5",
+          "title": {
+            "en-US": "Hand-drawn"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p5",
+                "x": 0.04,
+                "y": 0.04,
+                "w": 0.92,
+                "h": 0.92
+              }
+            ]
+          },
+          "readingOrder": [
+            "p5"
+          ]
+        },
+        {
+          "id": "pg-6",
+          "title": {
+            "en-US": "Dashed"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p6",
+                "x": 0.04,
+                "y": 0.04,
+                "w": 0.92,
+                "h": 0.92
+              }
+            ]
+          },
+          "readingOrder": [
+            "p6"
+          ]
+        },
+        {
+          "id": "pg-7",
+          "title": {
+            "en-US": "Dotted"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p7",
+                "x": 0.04,
+                "y": 0.04,
+                "w": 0.92,
+                "h": 0.92
+              }
+            ]
+          },
+          "readingOrder": [
+            "p7"
+          ]
+        },
+        {
+          "id": "pg-8",
+          "title": {
+            "en-US": "See-through"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p8",
+                "x": 0.04,
+                "y": 0.04,
+                "w": 0.92,
+                "h": 0.92
+              }
+            ]
+          },
+          "readingOrder": [
+            "p8"
+          ]
+        }
+      ],
+      "panels": {
+        "p1": {
+          "title": {
+            "en-US": "Standard"
+          },
+          "durationMs": 2500,
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-p1-bg",
+              "assetId": "img-p1",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-p1-cutTopLeft",
+              "text": {
+                "en-US": "Dawn"
+              },
+              "shape": {
+                "x": 0.0,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopLeft",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p1-cutTop",
+              "text": {
+                "en-US": "Later"
+              },
+              "shape": {
+                "x": 0.35,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTop",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p1-cutTopRight",
+              "text": {
+                "en-US": "Night"
+              },
+              "shape": {
+                "x": 0.7,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopRight",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p1-narrator",
+              "text": {
+                "en-US": "Meanwhile…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "narrator",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p1-normal",
+              "text": {
+                "en-US": "Look!"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "normal",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p1-rectangle",
+              "text": {
+                "en-US": "Fine."
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "rectangle",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p1-thought",
+              "text": {
+                "en-US": "Hmm…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "thought",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p1-shout",
+              "text": {
+                "en-US": "Run!"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "shout",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p1-whisper",
+              "text": {
+                "en-US": "Shh…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "whisper",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p1-connector",
+              "text": {
+                "en-US": "And then…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.8,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "connector",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            }
+          ]
+        },
+        "p2": {
+          "title": {
+            "en-US": "No line"
+          },
+          "durationMs": 2500,
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-p2-bg",
+              "assetId": "img-p2",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-p2-cutTopLeft",
+              "text": {
+                "en-US": "Dawn"
+              },
+              "shape": {
+                "x": 0.0,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopLeft",
+                "strokeStyle": "none",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p2-cutTop",
+              "text": {
+                "en-US": "Later"
+              },
+              "shape": {
+                "x": 0.35,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTop",
+                "strokeStyle": "none",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p2-cutTopRight",
+              "text": {
+                "en-US": "Night"
+              },
+              "shape": {
+                "x": 0.7,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopRight",
+                "strokeStyle": "none",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p2-narrator",
+              "text": {
+                "en-US": "Meanwhile…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "narrator",
+                "strokeStyle": "none",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p2-normal",
+              "text": {
+                "en-US": "Look!"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "normal",
+                "strokeStyle": "none",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p2-rectangle",
+              "text": {
+                "en-US": "Fine."
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "rectangle",
+                "strokeStyle": "none",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p2-thought",
+              "text": {
+                "en-US": "Hmm…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "thought",
+                "strokeStyle": "none",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p2-shout",
+              "text": {
+                "en-US": "Run!"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "shout",
+                "strokeStyle": "none",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p2-whisper",
+              "text": {
+                "en-US": "Shh…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "whisper",
+                "strokeStyle": "none",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p2-connector",
+              "text": {
+                "en-US": "And then…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.8,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "connector",
+                "strokeStyle": "none",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            }
+          ]
+        },
+        "p3": {
+          "title": {
+            "en-US": "Soft fade"
+          },
+          "durationMs": 2500,
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-p3-bg",
+              "assetId": "img-p3",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-p3-cutTopLeft",
+              "text": {
+                "en-US": "Dawn"
+              },
+              "shape": {
+                "x": 0.0,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopLeft",
+                "strokeStyle": "none",
+                "fillFade": 12,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p3-cutTop",
+              "text": {
+                "en-US": "Later"
+              },
+              "shape": {
+                "x": 0.35,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTop",
+                "strokeStyle": "none",
+                "fillFade": 12,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p3-cutTopRight",
+              "text": {
+                "en-US": "Night"
+              },
+              "shape": {
+                "x": 0.7,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopRight",
+                "strokeStyle": "none",
+                "fillFade": 12,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p3-narrator",
+              "text": {
+                "en-US": "Meanwhile…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "narrator",
+                "strokeStyle": "none",
+                "fillFade": 12,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p3-normal",
+              "text": {
+                "en-US": "Look!"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "normal",
+                "strokeStyle": "none",
+                "fillFade": 12,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p3-rectangle",
+              "text": {
+                "en-US": "Fine."
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "rectangle",
+                "strokeStyle": "none",
+                "fillFade": 12,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p3-thought",
+              "text": {
+                "en-US": "Hmm…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "thought",
+                "strokeStyle": "none",
+                "fillFade": 12,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p3-shout",
+              "text": {
+                "en-US": "Run!"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "shout",
+                "strokeStyle": "none",
+                "fillFade": 12,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p3-whisper",
+              "text": {
+                "en-US": "Shh…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "whisper",
+                "strokeStyle": "none",
+                "fillFade": 12,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p3-connector",
+              "text": {
+                "en-US": "And then…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.8,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "connector",
+                "strokeStyle": "none",
+                "fillFade": 12,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            }
+          ]
+        },
+        "p4": {
+          "title": {
+            "en-US": "Brush"
+          },
+          "durationMs": 2500,
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-p4-bg",
+              "assetId": "img-p4",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-p4-cutTopLeft",
+              "text": {
+                "en-US": "Dawn"
+              },
+              "shape": {
+                "x": 0.0,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopLeft",
+                "strokeStyle": "brush",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p4-cutTop",
+              "text": {
+                "en-US": "Later"
+              },
+              "shape": {
+                "x": 0.35,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTop",
+                "strokeStyle": "brush",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p4-cutTopRight",
+              "text": {
+                "en-US": "Night"
+              },
+              "shape": {
+                "x": 0.7,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopRight",
+                "strokeStyle": "brush",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p4-narrator",
+              "text": {
+                "en-US": "Meanwhile…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "narrator",
+                "strokeStyle": "brush",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p4-normal",
+              "text": {
+                "en-US": "Look!"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "normal",
+                "strokeStyle": "brush",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p4-rectangle",
+              "text": {
+                "en-US": "Fine."
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "rectangle",
+                "strokeStyle": "brush",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p4-thought",
+              "text": {
+                "en-US": "Hmm…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "thought",
+                "strokeStyle": "brush",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p4-shout",
+              "text": {
+                "en-US": "Run!"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "shout",
+                "strokeStyle": "brush",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p4-whisper",
+              "text": {
+                "en-US": "Shh…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "whisper",
+                "strokeStyle": "brush",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p4-connector",
+              "text": {
+                "en-US": "And then…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.8,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "connector",
+                "strokeStyle": "brush",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            }
+          ]
+        },
+        "p5": {
+          "title": {
+            "en-US": "Hand-drawn"
+          },
+          "durationMs": 2500,
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-p5-bg",
+              "assetId": "img-p5",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-p5-cutTopLeft",
+              "text": {
+                "en-US": "Dawn"
+              },
+              "shape": {
+                "x": 0.0,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopLeft",
+                "strokeStyle": "rough",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p5-cutTop",
+              "text": {
+                "en-US": "Later"
+              },
+              "shape": {
+                "x": 0.35,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTop",
+                "strokeStyle": "rough",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p5-cutTopRight",
+              "text": {
+                "en-US": "Night"
+              },
+              "shape": {
+                "x": 0.7,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopRight",
+                "strokeStyle": "rough",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p5-narrator",
+              "text": {
+                "en-US": "Meanwhile…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "narrator",
+                "strokeStyle": "rough",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p5-normal",
+              "text": {
+                "en-US": "Look!"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "normal",
+                "strokeStyle": "rough",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p5-rectangle",
+              "text": {
+                "en-US": "Fine."
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "rectangle",
+                "strokeStyle": "rough",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p5-thought",
+              "text": {
+                "en-US": "Hmm…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "thought",
+                "strokeStyle": "rough",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p5-shout",
+              "text": {
+                "en-US": "Run!"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "shout",
+                "strokeStyle": "rough",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p5-whisper",
+              "text": {
+                "en-US": "Shh…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "whisper",
+                "strokeStyle": "rough",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p5-connector",
+              "text": {
+                "en-US": "And then…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.8,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "connector",
+                "strokeStyle": "rough",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            }
+          ]
+        },
+        "p6": {
+          "title": {
+            "en-US": "Dashed"
+          },
+          "durationMs": 2500,
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-p6-bg",
+              "assetId": "img-p6",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-p6-cutTopLeft",
+              "text": {
+                "en-US": "Dawn"
+              },
+              "shape": {
+                "x": 0.0,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopLeft",
+                "strokeStyle": "dashed",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p6-cutTop",
+              "text": {
+                "en-US": "Later"
+              },
+              "shape": {
+                "x": 0.35,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTop",
+                "strokeStyle": "dashed",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p6-cutTopRight",
+              "text": {
+                "en-US": "Night"
+              },
+              "shape": {
+                "x": 0.7,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopRight",
+                "strokeStyle": "dashed",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p6-narrator",
+              "text": {
+                "en-US": "Meanwhile…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "narrator",
+                "strokeStyle": "dashed",
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p6-normal",
+              "text": {
+                "en-US": "Look!"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "normal",
+                "strokeStyle": "dashed",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p6-rectangle",
+              "text": {
+                "en-US": "Fine."
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "rectangle",
+                "strokeStyle": "dashed",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p6-thought",
+              "text": {
+                "en-US": "Hmm…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "thought",
+                "strokeStyle": "dashed",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p6-shout",
+              "text": {
+                "en-US": "Run!"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "shout",
+                "strokeStyle": "dashed",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p6-whisper",
+              "text": {
+                "en-US": "Shh…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "whisper",
+                "strokeStyle": "dashed",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p6-connector",
+              "text": {
+                "en-US": "And then…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.8,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "connector",
+                "strokeStyle": "dashed",
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            }
+          ]
+        },
+        "p7": {
+          "title": {
+            "en-US": "Dotted"
+          },
+          "durationMs": 2500,
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-p7-bg",
+              "assetId": "img-p7",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-p7-cutTopLeft",
+              "text": {
+                "en-US": "Dawn"
+              },
+              "shape": {
+                "x": 0.0,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopLeft",
+                "strokeStyle": "dotted",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p7-cutTop",
+              "text": {
+                "en-US": "Later"
+              },
+              "shape": {
+                "x": 0.35,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTop",
+                "strokeStyle": "dotted",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p7-cutTopRight",
+              "text": {
+                "en-US": "Night"
+              },
+              "shape": {
+                "x": 0.7,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopRight",
+                "strokeStyle": "dotted",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p7-narrator",
+              "text": {
+                "en-US": "Meanwhile…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "narrator",
+                "strokeStyle": "dotted",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p7-normal",
+              "text": {
+                "en-US": "Look!"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "normal",
+                "strokeStyle": "dotted",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p7-rectangle",
+              "text": {
+                "en-US": "Fine."
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "rectangle",
+                "strokeStyle": "dotted",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p7-thought",
+              "text": {
+                "en-US": "Hmm…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "thought",
+                "strokeStyle": "dotted",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p7-shout",
+              "text": {
+                "en-US": "Run!"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "shout",
+                "strokeStyle": "dotted",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p7-whisper",
+              "text": {
+                "en-US": "Shh…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "whisper",
+                "strokeStyle": "dotted",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p7-connector",
+              "text": {
+                "en-US": "And then…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.8,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "connector",
+                "strokeStyle": "dotted",
+                "strokeWidth": 2.5,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            }
+          ]
+        },
+        "p8": {
+          "title": {
+            "en-US": "See-through"
+          },
+          "durationMs": 2500,
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-p8-bg",
+              "assetId": "img-p8",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-p8-cutTopLeft",
+              "text": {
+                "en-US": "Dawn"
+              },
+              "shape": {
+                "x": 0.0,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopLeft",
+                "fillOpacity": 0.6,
+                "fillFade": 6,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p8-cutTop",
+              "text": {
+                "en-US": "Later"
+              },
+              "shape": {
+                "x": 0.35,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTop",
+                "fillOpacity": 0.6,
+                "fillFade": 6,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p8-cutTopRight",
+              "text": {
+                "en-US": "Night"
+              },
+              "shape": {
+                "x": 0.7,
+                "y": 0.0,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "cutTopRight",
+                "fillOpacity": 0.6,
+                "fillFade": 6,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p8-narrator",
+              "text": {
+                "en-US": "Meanwhile…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "narrator",
+                "fillOpacity": 0.6,
+                "fillFade": 6,
+                "tail": {
+                  "enabled": false
+                }
+              }
+            },
+            {
+              "id": "sb-p8-normal",
+              "text": {
+                "en-US": "Look!"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "normal",
+                "fillOpacity": 0.6,
+                "fillFade": 6,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p8-rectangle",
+              "text": {
+                "en-US": "Fine."
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "rectangle",
+                "fillOpacity": 0.6,
+                "fillFade": 6,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p8-thought",
+              "text": {
+                "en-US": "Hmm…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.4,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "thought",
+                "fillOpacity": 0.6,
+                "fillFade": 6,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p8-shout",
+              "text": {
+                "en-US": "Run!"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "shout",
+                "fillOpacity": 0.6,
+                "fillFade": 6,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p8-whisper",
+              "text": {
+                "en-US": "Shh…"
+              },
+              "shape": {
+                "x": 0.58,
+                "y": 0.6,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "whisper",
+                "fillOpacity": 0.6,
+                "fillFade": 6,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            },
+            {
+              "id": "sb-p8-connector",
+              "text": {
+                "en-US": "And then…"
+              },
+              "shape": {
+                "x": 0.1,
+                "y": 0.8,
+                "w": 0.3,
+                "h": 0.12
+              },
+              "balloonConfig": {
+                "balloonType": "connector",
+                "fillOpacity": 0.6,
+                "fillFade": 6,
+                "tail": {
+                  "enabled": true,
+                  "position": 200,
+                  "length": 22
+                }
+              }
+            }
+          ]
+        }
+      },
+      "graph": {
+        "entry": "p1",
+        "edges": [
+          {
+            "from": "p1",
+            "to": "p2",
+            "transition": {
+              "type": "fade",
+              "durationMs": 300
+            }
+          },
+          {
+            "from": "p2",
+            "to": "p3",
+            "transition": {
+              "type": "fade",
+              "durationMs": 300
+            }
+          },
+          {
+            "from": "p3",
+            "to": "p4",
+            "transition": {
+              "type": "fade",
+              "durationMs": 300
+            }
+          },
+          {
+            "from": "p4",
+            "to": "p5",
+            "transition": {
+              "type": "fade",
+              "durationMs": 300
+            }
+          },
+          {
+            "from": "p5",
+            "to": "p6",
+            "transition": {
+              "type": "fade",
+              "durationMs": 300
+            }
+          },
+          {
+            "from": "p6",
+            "to": "p7",
+            "transition": {
+              "type": "fade",
+              "durationMs": 300
+            }
+          },
+          {
+            "from": "p7",
+            "to": "p8",
+            "transition": {
+              "type": "fade",
+              "durationMs": 300
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

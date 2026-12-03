@@ -233,6 +233,62 @@ describe('SpeechBubblesComponent', () => {
     });
   });
 
+  describe('balloon styles (schema 1.17)', () => {
+    beforeEach(() => {
+      component.containerWidth = 400;
+      component.containerHeight = 300;
+      (component as unknown as { initialized: boolean }).initialized = true;
+    });
+
+    const inkPath = (wrapper: HTMLElement) => wrapper.querySelector('path[fill-rule="nonzero"]')?.getAttribute('d');
+
+    it('seeds brush and hand-drawn lines with the bubble id: the same line in every render', () => {
+      const bubble = (id: string) => asBubble({
+        id, text: { 'en-US': 'Not again.' }, shape: { x: 0.3, y: 0.3, w: 0.3, h: 0.2 },
+        balloonConfig: { strokeStyle: 'brush', strokeWidth: 3 },
+      });
+      component.bubbles = [bubble('b7')];
+      component.renderAllBalloons();
+      const first = inkPath(renderedWrappers()[0]);
+      expect(first).toBeTruthy();
+      component.renderAllBalloons();
+      expect(inkPath(renderedWrappers()[0])).toBe(first);
+      component.bubbles = [bubble('b8')];
+      component.renderAllBalloons();
+      expect(inkPath(renderedWrappers()[0])).not.toBe(first);
+    });
+
+    it('draws no line, a soft edge and a see-through fill from the balloon config', () => {
+      component.bubbles = [asBubble({
+        id: 'b1', text: { 'en-US': 'Shh.' }, shape: { x: 0.3, y: 0.3, w: 0.3, h: 0.2 },
+        balloonConfig: { strokeStyle: 'none', fillFade: 12, fillOpacity: 0.8 },
+      })];
+      component.renderAllBalloons();
+      const svg = renderedWrappers()[0].querySelector('svg')!;
+      const g = svg.querySelector('g.pw-balloon-fill')!;
+      expect(g.getAttribute('opacity')).toBe('0.8');
+      expect(svg.querySelector('feGaussianBlur')!.getAttribute('stdDeviation')).toBe('3');
+      expect(Array.from(svg.querySelectorAll('path')).filter((p) => p.getAttribute('stroke') && p.getAttribute('stroke') !== 'none').length).toBe(0);
+    });
+
+    it('keeps a soft edge inside the panel: the body stays its ink outset away from the border', () => {
+      component.bubbles = [asBubble({
+        id: 'b1', text: { 'en-US': 'St. Aurelian General Hospital, Harbor City. 18:52.' },
+        shape: { x: 0.0, y: 0.0, w: 0.2, h: 0.04 },
+        balloonConfig: { strokeStyle: 'none', fillFade: 24, tail: { enabled: false } },
+      })];
+      component.renderAllBalloons();
+      const wrapper = renderedWrappers()[0];
+      const svg = wrapper.querySelector('svg') as SVGSVGElement;
+      const vb = svg.getAttribute('viewBox')!.split(' ').map(Number);
+      // At scale 1 the body starts at viewBox 0,0.
+      const bodyLeft = parseFloat(wrapper.style.left) - vb[0];
+      const bodyTop = parseFloat(wrapper.style.top) - vb[1];
+      expect(bodyLeft).toBeGreaterThanOrEqual(12 - 0.5); // ink outset 2σ = fillFade / 2
+      expect(bodyTop).toBeGreaterThanOrEqual(12 - 0.5);
+    });
+  });
+
   describe('clampCenter', () => {
     it('keeps the span inside the extent and centres what cannot fit', () => {
       expect(clampCenter(10, 40, 100)).toBe(20);

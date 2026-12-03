@@ -657,9 +657,13 @@ const workDefaults: BalloonConfig = {
   cornerRadius: 0.5,           // 0 = rectangle, 1 = ellipse
   fontFamily: "'Ames Italic', sans-serif",
   fontSize: 12,
-  strokeWidth: 2,
+  strokeWidth: 2,              // 0 = no line
   strokeColor: '#000000',
   fillColor: '#ffffff',
+  // Balloon styles (format 1.17), independent of the type; absent = solid / 0 / 1
+  strokeStyle: 'solid',        // solid | dashed | dotted | brush | rough | none
+  fillFade: 0,                 // soft edge in px (0-40): the fill fades into the artwork
+  fillOpacity: 1,              // 0-1; line and lettering stay opaque
   tail: {
     enabled: true,
     position: 180,             // compass degrees (0=top, 90=right, 180=bottom, 270=left)
@@ -680,6 +684,24 @@ const villainStyle: BalloonConfigOverride = {
 // Merge: work defaults → character override
 const effective = mergeBalloonConfig(workDefaults, villainStyle);
 ```
+
+#### Balloon styles (format 1.17)
+
+A balloon has a **type** (normal, rectangle, narrator, Panel Top, thought, shout, whisper, connector: what kind of utterance it is, and its shape) and a **style**: how that shape is inked. Every style works with every type.
+
+```json
+{ "id": "b7", "text": { "en-US": "Not again." }, "shape": { "x": 0.1, "y": 0.1, "w": 0.3, "h": 0.2 },
+  "balloonConfig": { "balloonType": "thought", "strokeStyle": "none", "fillFade": 12 } }
+```
+
+- `strokeStyle`: `solid` (default), `dashed`, `dotted` (dots of the line width), `brush` (a line of varying width, like a broad nib), `rough` (a hand-drawn, slightly uneven line; the fill follows it), `none`. A `whisper` breaks the line of any style into dashes (a brush whisper into short brush strokes).
+- `fillFade`: a soft edge in px. The fill fades into the artwork across this band, half inside and half outside the outline. The cut edges of Panel Top captions stay crisp.
+- `fillOpacity`: see-through fill; line and lettering stay opaque.
+- `strokeWidth: 0` draws no line in any style.
+- Brush and hand-drawn lines are seeded by the bubble id, so the editor, the reader and every export draw the same line.
+- The demo work **Balloon Styles** shows every type in every look.
+
+Players before 2.6 ignore the three fields and draw a solid line.
 
 #### Timed balloons (format 1.10)
 

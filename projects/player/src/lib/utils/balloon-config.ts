@@ -150,6 +150,9 @@ export function balloonConfigToRenderOptions(config: BalloonConfig): Record<stri
     strokeColor: config.strokeColor,
     fillColor: config.fillColor,
     textColor: config.textColor,
+    strokeStyle: config.strokeStyle ?? 'solid',
+    fillFade: config.fillFade ?? 0,
+    fillOpacity: config.fillOpacity ?? 1,
     hideBorder: config.hideBorder.enabled
       ? { angle: config.hideBorder.angle, arc: config.hideBorder.arc }
       : null,
