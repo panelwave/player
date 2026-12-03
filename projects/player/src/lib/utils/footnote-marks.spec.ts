@@ -121,6 +121,12 @@ describe('footnote-marks', () => {
       expect(footnoteSlots({ 'x-footnote-count': 'three' })).toBe(0);
     });
 
+    it('does not number a draft without text or source (the manifest leaves it out)', () => {
+      const panel = { footnotes: [{ id: 'draft', text: { 'en-US': ' ' } }, { id: 'empty' }, { id: 'a', text: { 'de-DE': 'nur deutsch' } }, { id: 'b', sourceId: 's' }] };
+      expect(panelFootnotes(panel).map((f) => f.id)).toEqual(['a', 'b']);
+      expect(footnoteSlots(panel)).toBe(2);
+    });
+
     it('does not depend on the language', () => {
       const en = collectChapterNotes(sampleChapter(), 'a4-portrait', SOURCES, 'en-US');
       const de = collectChapterNotes(sampleChapter(), 'a4-portrait', SOURCES, 'de-DE');
@@ -164,7 +170,7 @@ describe('footnote-marks', () => {
       expect(f.place).toEqual({ type: 'point', x: 0.2, y: 0.3 });
     });
 
-    it('drops a footnote with nothing to show but keeps its number taken', () => {
+    it('drops a footnote citing an unknown source without text but keeps its number taken', () => {
       const list = resolveFootnotes({ footnotes: [{ id: 'a', sourceId: 'unknown' }, { id: 'b', text: 'kept' }] }, 7, SOURCES, 'en-US');
       expect(list.map((n) => [n.id, n.number])).toEqual([['b', 8]]);
     });

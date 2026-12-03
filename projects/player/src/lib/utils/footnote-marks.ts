@@ -154,11 +154,24 @@ export function localizedFootnoteText(value: FootnoteText, locale: string, fallb
   );
 }
 
-/** A panel's footnotes: objects with a string id, in stored order, at most 20. */
+/** Has the footnote anything to show: text in some language, or a source reference? */
+export function footnoteHasContent(f: FootnoteSource): boolean {
+  if (typeof f.sourceId === 'string' && f.sourceId.trim() !== '') return true;
+  const text = f.text;
+  if (typeof text === 'string') return text.trim() !== '';
+  return isObject(text) && Object.values(text).some((v) => typeof v === 'string' && v.trim() !== '');
+}
+
+/**
+ * A panel's footnotes that take a number: objects with a string id and some
+ * content (a draft without text is not numbered — the manifest builder
+ * leaves it out, so editor and reader count alike), in stored order, at
+ * most 20.
+ */
 export function panelFootnotes(panel: FootnotePanel | null | undefined): FootnoteSource[] {
   const list = panel && Array.isArray(panel.footnotes) ? panel.footnotes : [];
   return (list as unknown[])
-    .filter((f): f is FootnoteSource => isObject(f) && typeof f['id'] === 'string' && f['id'] !== '')
+    .filter((f): f is FootnoteSource => isObject(f) && typeof f['id'] === 'string' && f['id'] !== '' && footnoteHasContent(f as FootnoteSource))
     .slice(0, MAX_FOOTNOTES_PER_PANEL);
 }
 
