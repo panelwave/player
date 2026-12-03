@@ -54,7 +54,11 @@
     "panelwave_link": "PanelWave-Website",
     "help": "Hilfe",
     "help_open": "Hilfe zum Player öffnen",
-    "show": "Werkzeugleiste anzeigen"
+    "show": "Werkzeugleiste anzeigen",
+    "footnotes": "Fußnoten",
+    "footnotes_toggle": "Fußnoten-Markierungen ein-/ausblenden",
+    "notes": "Anmerkungen",
+    "notes_open": "Anmerkungen & Quellen öffnen"
   },
   "character_roster": {
     "title": "Charaktere",
@@ -113,7 +117,8 @@
     "reset_all_variables": "Alle Variablen zurücksetzen",
     "no_variables": "Keine öffentlichen Variablen verfügbar",
     "cancel": "Abbrechen",
-    "save_changes": "Änderungen speichern"
+    "save_changes": "Änderungen speichern",
+    "show_footnotes": "Fußnoten-Markierungen anzeigen"
   },
   "extras": {
     "title": "Extras",
@@ -272,5 +277,24 @@
     "print_scan_watch": "Zum Ansehen scannen",
     "print_scan_download": "Zum Herunterladen scannen",
     "print_attached_page": "Abgedruckt auf Seite {{page}}"
+  },
+  "footnotes": {
+    "mark_note": "Fußnote {{n}}",
+    "mark_source": "Quelle {{n}}",
+    "mark_several": "Fußnoten {{list}}",
+    "note": "Anmerkung",
+    "source": "Quelle",
+    "title": "Anmerkungen & Quellen",
+    "close": "Schließen",
+    "open_link": "Link öffnen",
+    "notes": "Anmerkungen",
+    "sources": "Quellen",
+    "chapter_n": "Kapitel {{n}}",
+    "overview_empty": "Dieses Werk hat keine Anmerkungen oder Quellen.",
+    "toggle": "Fußnoten",
+    "toggle_label": "Fußnoten-Markierungen ein-/ausblenden",
+    "overview_open": "Anmerkungen & Quellen öffnen",
+    "show_marks": "Fußnoten-Markierungen anzeigen",
+    "go_to_panel": "Zum Panel"
   }
 }

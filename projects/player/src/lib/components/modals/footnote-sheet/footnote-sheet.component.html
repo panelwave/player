@@ -1,0 +1,4 @@
+<section class="pw-fn-sheet" role="dialog" aria-modal="false" aria-labelledby="pw-fn-sheet-title" tabindex="-1">
+<header><h2 id="pw-fn-sheet-title">{{ heading || t('title') }}</h2><button class="pw-fn-sheet-close" type="button" [attr.aria-label]="t('close')" [attr.title]="t('close')" (click)="close.emit()"><pw-icon name="lucideX" /></button></header>
+<ol>@for (item of items; track item.id) {<li pwFootnoteItem tabindex="-1" [item]="item" [active]="isActive(item)" [kindLabel]="item.kind === 'source' ? t('source') : t('note')"></li>}</ol>
+</section>

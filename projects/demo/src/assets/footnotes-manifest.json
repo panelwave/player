@@ -1,0 +1,675 @@
+{
+  "panelwave": {
+    "version": "1.17.0",
+    "schema": "https://panelwave.org/schema/1.0/panelwave.schema.json",
+    "generator": "panelwave-sample-gen/1.0"
+  },
+  "meta": {
+    "id": "work-panel-footnotes",
+    "title": {
+      "en-US": "Footnotes & Sources",
+      "de-DE": "Fußnoten & Quellen"
+    },
+    "description": {
+      "en-US": "Panel footnotes and the work-wide source list (format 1.17.0): notes, free-text sources and citations of listed sources with a place in the source; marks on a balloon, at a point of the artwork and in the panel corner; numbers that run through each chapter in the reading order of the page format shown. All people, books and links are fictional."
+    },
+    "creators": [
+      {
+        "role": "writer",
+        "name": "Test Author"
+      }
+    ],
+    "tags": [
+      "test",
+      "footnotes",
+      "format-1.17"
+    ],
+    "locales": [
+      "en-US",
+      "de-DE"
+    ],
+    "default_locale": "en-US",
+    "characters": [
+      {
+        "id": "char-keeper",
+        "name": {
+          "en-US": "The keeper",
+          "de-DE": "Der Wärter"
+        }
+      }
+    ]
+  },
+  "assets": {
+    "catalog": [
+      {
+        "id": "img-lighthouse",
+        "category": "image",
+        "alt": {
+          "en-US": "A lighthouse on a rocky point at dusk",
+          "de-DE": "Ein Leuchtturm auf einer Felsspitze in der Dämmerung"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1043/1200/800",
+            "w": 1200,
+            "h": 800,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-lamp",
+        "category": "image",
+        "alt": {
+          "en-US": "A keeper polishing the brass of a large lamp",
+          "de-DE": "Ein Wärter poliert das Messing einer großen Lampe"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1060/1200/800",
+            "w": 1200,
+            "h": 800,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-logbook",
+        "category": "image",
+        "alt": {
+          "en-US": "An open logbook with handwritten entries",
+          "de-DE": "Ein aufgeschlagenes Logbuch mit handschriftlichen Einträgen"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1073/800/800",
+            "w": 800,
+            "h": 800,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-inset",
+        "category": "image",
+        "alt": {
+          "en-US": "A close-up of a pocket watch",
+          "de-DE": "Eine Taschenuhr in Nahaufnahme"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1080/800/800",
+            "w": 800,
+            "h": 800,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-storm",
+        "category": "image",
+        "alt": {
+          "en-US": "Waves breaking over a harbour wall",
+          "de-DE": "Wellen brechen über eine Hafenmauer"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1036/1200/800",
+            "w": 1200,
+            "h": 800,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-boat",
+        "category": "image",
+        "alt": {
+          "en-US": "A rowing boat leaving the harbour in heavy rain",
+          "de-DE": "Ein Ruderboot verlässt den Hafen im Starkregen"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1050/1200/800",
+            "w": 1200,
+            "h": 800,
+            "mime": "image/jpeg"
+          }
+        ]
+      }
+    ]
+  },
+  "settings": {
+    "typography": {
+      "default_page_bg_color": "#FFFFFF"
+    },
+    "ui": {
+      "footnotesDefault": true
+    }
+  },
+  "ui": {
+    "controls": {
+      "showFootnotesToggle": true
+    }
+  },
+  "tracking": {
+    "enabled": true,
+    "eventWhitelist": [
+      "panel_view",
+      "footnoteOpen"
+    ]
+  },
+  "sources": [
+    {
+      "id": "src-harbour-2019",
+      "name": "Harbour 2019",
+      "citation": {
+        "en-US": "M. Harbour: *Lights of the Northern Coast*. Example Press, 2019.",
+        "de-DE": "M. Harbour: *Lights of the Northern Coast*. Example Press, 2019."
+      },
+      "url": "https://example.org/lights-of-the-northern-coast"
+    },
+    {
+      "id": "src-gazette-1903",
+      "citation": {
+        "en-US": "*The Harbour Gazette*, 14 November 1903, \"Lifeboat out in the gale\".",
+        "de-DE": "*The Harbour Gazette*, 14. November 1903, „Lifeboat out in the gale“."
+      }
+    }
+  ],
+  "chapters": [
+    {
+      "id": "ch1",
+      "title": {
+        "en-US": "The Keeper",
+        "de-DE": "Der Wärter"
+      },
+      "panels": {
+        "p1-1": {
+          "title": {
+            "en-US": "The light",
+            "de-DE": "Das Licht"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-img-lighthouse",
+              "assetId": "img-lighthouse",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-range",
+              "text": {
+                "en-US": "In 1890 the light could be seen forty kilometres out at sea.",
+                "de-DE": "1890 sah man das Licht vierzig Kilometer weit draußen auf See."
+              },
+              "shape": {
+                "x": 0.05,
+                "y": 0.06,
+                "w": 0.42,
+                "h": 0.2
+              },
+              "balloonConfig": {
+                "balloonType": "narrator"
+              }
+            }
+          ],
+          "footnotes": [
+            {
+              "id": "fn-range",
+              "sourceId": "src-harbour-2019",
+              "locator": {
+                "en-US": "p. 45",
+                "de-DE": "S. 45"
+              },
+              "bubbleId": "sb-range"
+            },
+            {
+              "id": "fn-gallery",
+              "anchor": [
+                0.71,
+                0.24
+              ],
+              "text": {
+                "en-US": "The keeper walked the **gallery** — the balcony around the lamp — every hour to clean the glass.",
+                "de-DE": "Der Wärter ging jede Stunde über die **Galerie** – den Umgang um die Lampe –, um das Glas zu reinigen."
+              }
+            }
+          ]
+        },
+        "p1-2": {
+          "title": {
+            "en-US": "The watch",
+            "de-DE": "Die Uhr"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-img-inset",
+              "assetId": "img-inset",
+              "z": 0
+            }
+          ],
+          "footnotes": [
+            {
+              "id": "fn-watch",
+              "text": {
+                "en-US": "The keepers set their watches by the noon gun of the harbour, not by the railway time.",
+                "de-DE": "Die Wärter stellten ihre Uhren nach dem Mittagsschuss des Hafens, nicht nach der Bahnzeit."
+              }
+            }
+          ]
+        },
+        "p1-3": {
+          "title": {
+            "en-US": "The lamp",
+            "de-DE": "Die Lampe"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-img-lamp",
+              "assetId": "img-lamp",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-oil",
+              "text": {
+                "en-US": "Every night: six litres of paraffin.",
+                "de-DE": "Jede Nacht: sechs Liter Petroleum."
+              },
+              "shape": {
+                "x": 0.52,
+                "y": 0.7,
+                "w": 0.42,
+                "h": 0.18
+              },
+              "balloonConfig": {
+                "balloonType": "narrator"
+              }
+            }
+          ],
+          "footnotes": [
+            {
+              "id": "fn-interview",
+              "kind": "source",
+              "text": {
+                "en-US": "Interview with a former keeper, March 2025 (fictional).",
+                "de-DE": "Interview mit einem ehemaligen Wärter, März 2025 (fiktiv)."
+              }
+            },
+            {
+              "id": "fn-oil",
+              "sourceId": "src-harbour-2019",
+              "locator": {
+                "en-US": "pp. 61–63",
+                "de-DE": "S. 61–63"
+              },
+              "text": {
+                "en-US": "The figure is the winter average; summer nights needed about half.",
+                "de-DE": "Der Wert ist der Winterdurchschnitt; Sommernächte brauchten etwa die Hälfte."
+              },
+              "url": "https://example.org/lights-of-the-northern-coast/chapter-4"
+            }
+          ]
+        },
+        "p1-4": {
+          "title": {
+            "en-US": "The logbook",
+            "de-DE": "Das Logbuch"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-img-logbook",
+              "assetId": "img-logbook",
+              "z": 0
+            }
+          ]
+        }
+      },
+      "pages": [
+        {
+          "id": "ch1-a4",
+          "title": {
+            "en-US": "The Keeper",
+            "de-DE": "Der Wärter"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p1-1",
+                "x": 0.05,
+                "y": 0.04,
+                "w": 0.9,
+                "h": 0.4,
+                "z": 0
+              },
+              {
+                "panelId": "p1-2",
+                "x": 0.05,
+                "y": 0.46,
+                "w": 0.42,
+                "h": 0.24,
+                "z": 0
+              },
+              {
+                "panelId": "p1-3",
+                "x": 0.49,
+                "y": 0.46,
+                "w": 0.46,
+                "h": 0.24,
+                "z": 0
+              },
+              {
+                "panelId": "p1-4",
+                "x": 0.05,
+                "y": 0.72,
+                "w": 0.9,
+                "h": 0.24,
+                "z": 0
+              }
+            ]
+          },
+          "readingOrder": [
+            "p1-1",
+            "p1-2",
+            "p1-3",
+            "p1-4"
+          ]
+        },
+        {
+          "id": "ch1-m1",
+          "title": {
+            "en-US": "The Keeper 1",
+            "de-DE": "Der Wärter 1"
+          },
+          "layout": {
+            "format": "mobile-portrait",
+            "canvasSize": {
+              "width": 375,
+              "height": 667
+            },
+            "placements": [
+              {
+                "panelId": "p1-1",
+                "x": 0.03,
+                "y": 0.03,
+                "w": 0.94,
+                "h": 0.45,
+                "z": 0
+              },
+              {
+                "panelId": "p1-3",
+                "x": 0.03,
+                "y": 0.51,
+                "w": 0.94,
+                "h": 0.45,
+                "z": 0
+              }
+            ]
+          },
+          "readingOrder": [
+            "p1-1",
+            "p1-3"
+          ]
+        },
+        {
+          "id": "ch1-m2",
+          "title": {
+            "en-US": "The Keeper 2",
+            "de-DE": "Der Wärter 2"
+          },
+          "layout": {
+            "format": "mobile-portrait",
+            "canvasSize": {
+              "width": 375,
+              "height": 667
+            },
+            "placements": [
+              {
+                "panelId": "p1-4",
+                "x": 0.03,
+                "y": 0.03,
+                "w": 0.94,
+                "h": 0.6,
+                "z": 0
+              }
+            ]
+          },
+          "readingOrder": [
+            "p1-4"
+          ]
+        }
+      ],
+      "graph": {
+        "entry": "p1-1",
+        "edges": [
+          {
+            "from": "p1-1",
+            "to": "p1-2"
+          },
+          {
+            "from": "p1-2",
+            "to": "p1-3"
+          },
+          {
+            "from": "p1-3",
+            "to": "p1-4"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch2",
+      "title": {
+        "en-US": "The Storm",
+        "de-DE": "Der Sturm"
+      },
+      "panels": {
+        "p2-1": {
+          "title": {
+            "en-US": "The gale",
+            "de-DE": "Der Sturm"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-img-storm",
+              "assetId": "img-storm",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-gale",
+              "text": {
+                "en-US": "14 November 1903. The lifeboat went out at four in the morning.",
+                "de-DE": "14. November 1903. Um vier Uhr morgens lief das Rettungsboot aus."
+              },
+              "shape": {
+                "x": 0.06,
+                "y": 0.07,
+                "w": 0.5,
+                "h": 0.2
+              },
+              "balloonConfig": {
+                "balloonType": "narrator"
+              }
+            }
+          ],
+          "footnotes": [
+            {
+              "id": "fn-gazette",
+              "sourceId": "src-gazette-1903",
+              "bubbleId": "sb-gale"
+            }
+          ]
+        },
+        "p2-2": {
+          "title": {
+            "en-US": "The boat",
+            "de-DE": "Das Boot"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-img-boat",
+              "assetId": "img-boat",
+              "z": 0
+            }
+          ],
+          "speechBubbles": [
+            {
+              "id": "sb-crew",
+              "characterId": "char-keeper",
+              "text": {
+                "en-US": "Eight of us. Oars only.",
+                "de-DE": "Wir waren acht. Nur Ruder."
+              },
+              "shape": {
+                "x": 0.55,
+                "y": 0.1,
+                "w": 0.35,
+                "h": 0.18
+              }
+            }
+          ],
+          "footnotes": [
+            {
+              "id": "fn-oars",
+              "anchor": [
+                0.3,
+                0.62
+              ],
+              "text": {
+                "en-US": "Motor lifeboats arrived on this coast only in the 1920s. See *Harbour 2019*, chapter 7, or the [museum page](https://example.org/museum/lifeboats).",
+                "de-DE": "Motor-Rettungsboote kamen erst in den 1920er-Jahren an diese Küste. Siehe *Harbour 2019*, Kapitel 7, oder die [Museumsseite](https://example.org/museum/lifeboats)."
+              }
+            }
+          ]
+        }
+      },
+      "pages": [
+        {
+          "id": "ch2-a4",
+          "title": {
+            "en-US": "The Storm",
+            "de-DE": "Der Sturm"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": {
+              "width": 794,
+              "height": 1123
+            },
+            "placements": [
+              {
+                "panelId": "p2-1",
+                "x": 0.05,
+                "y": 0.04,
+                "w": 0.9,
+                "h": 0.45,
+                "z": 0
+              },
+              {
+                "panelId": "p2-2",
+                "x": 0.05,
+                "y": 0.51,
+                "w": 0.9,
+                "h": 0.45,
+                "z": 0
+              }
+            ]
+          },
+          "readingOrder": [
+            "p2-1",
+            "p2-2"
+          ]
+        },
+        {
+          "id": "ch2-m1",
+          "title": {
+            "en-US": "The Storm",
+            "de-DE": "Der Sturm"
+          },
+          "layout": {
+            "format": "mobile-portrait",
+            "canvasSize": {
+              "width": 375,
+              "height": 667
+            },
+            "placements": [
+              {
+                "panelId": "p2-1",
+                "x": 0.03,
+                "y": 0.03,
+                "w": 0.94,
+                "h": 0.45,
+                "z": 0
+              },
+              {
+                "panelId": "p2-2",
+                "x": 0.03,
+                "y": 0.51,
+                "w": 0.94,
+                "h": 0.45,
+                "z": 0
+              }
+            ]
+          },
+          "readingOrder": [
+            "p2-1",
+            "p2-2"
+          ]
+        }
+      ],
+      "graph": {
+        "entry": "p2-1",
+        "edges": [
+          {
+            "from": "p2-1",
+            "to": "p2-2"
+          }
+        ]
+      }
+    }
+  ],
+  "x-expected-footnote-numbers": {
+    "a4-portrait": {
+      "ch1": {
+        "p1-1/fn-range": 1,
+        "p1-1/fn-gallery": 2,
+        "p1-2/fn-watch": 3,
+        "p1-3/fn-interview": 4,
+        "p1-3/fn-oil": 5
+      },
+      "ch2": {
+        "p2-1/fn-gazette": 1,
+        "p2-2/fn-oars": 2
+      }
+    },
+    "mobile-portrait": {
+      "ch1": {
+        "p1-1/fn-range": 1,
+        "p1-1/fn-gallery": 2,
+        "p1-3/fn-interview": 3,
+        "p1-3/fn-oil": 4,
+        "p1-2/fn-watch": 5
+      },
+      "ch2": {
+        "p2-1/fn-gazette": 1,
+        "p2-2/fn-oars": 2
+      }
+    }
+  }
+}

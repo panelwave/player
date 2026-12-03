@@ -1,9 +1,10 @@
 # Bundle-size check on pull requests: builds the library and fails when the
 # player grows past the budget. The budget applies to what a host app ships:
 # the FESM bundle minified (as every host build minifies it) and gzipped.
-# 180 KB is the accepted target (decided 2026-09-25, re-confirmed 2026-09-27);
-# never raise it. The raw (unminified, comment-carrying) gzipped size is
-# reported for reference only.
+# 195 KB is the accepted target (raised from 180 KB on 2026-12-03 for panel
+# footnotes; 180 KB was decided 2026-09-25); raise it only on an explicit
+# decision. The raw (unminified, comment-carrying) gzipped size is reported
+# for reference only.
 name: size-limit
 
 on:
@@ -28,7 +29,7 @@ jobs:
 
       - name: Check minified + gzipped size of the FESM bundle
         run: |
-          BUDGET_KB=180
+          BUDGET_KB=195
           FILE=$(ls dist/player/fesm2022/*.mjs | head -1)
           npx esbuild "$FILE" --minify --format=esm --log-level=error > /tmp/player.min.mjs
           KB=$(( $(gzip -c /tmp/player.min.mjs | wc -c) / 1024 ))

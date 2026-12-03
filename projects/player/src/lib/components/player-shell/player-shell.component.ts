@@ -113,6 +113,12 @@ import { PwIconComponent } from '../icon/pw-icon.component';
 import { ThemeService, type PwThemeOverride } from '../../services/theme.service';
 import { WidgetPlaybackService, type VideoModalRequest, type WidgetEvent } from '../../services/widget-playback.service';
 import { VideoModalComponent } from '../modals/video-modal/video-modal.component';
+import { FootnoteSheetComponent } from '../modals/footnote-sheet/footnote-sheet.component';
+import { NotesOverlayComponent } from '../modals/notes-overlay/notes-overlay.component';
+import { FootnoteService, type NotesOverview } from '../../services/footnote.service';
+import { PrintContextService } from '../../services/print-context.service';
+import { isPrintRender } from '../../utils/widget-utils';
+import type { ResolvedFootnote } from '../../utils/footnote-marks';
 
 /**
  * Factory function for TranslateLoader
@@ -158,7 +164,7 @@ export interface EntitlementAdapter {
  */
 @Component({
     selector: 'pw-player-shell',
-    providers: [CanvasCameraService, ThemeService, WidgetPlaybackService],
+    providers: [CanvasCameraService, ThemeService, WidgetPlaybackService, FootnoteService],
     imports: [
     TranslatePipe,
     ViewportComponent,
@@ -177,7 +183,9 @@ export interface EntitlementAdapter {
     ShareModalComponent,
     CommentsDrawerComponent,
     PwIconComponent,
-    VideoModalComponent
+    VideoModalComponent,
+    FootnoteSheetComponent,
+    NotesOverlayComponent
 ],
     templateUrl: './player-shell.component.html',
     styleUrls: ['./player-shell.component.css'],
@@ -772,6 +780,130 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** PanelWave icon on the button that opens the toolbar. */
   readonly panelwaveIcon = PANELWAVE_ICON_DATA_URI;
 
+  // ---------------------------------------------------------------------------
+  // Footnotes (format 1.17)
+  // ---------------------------------------------------------------------------
+
+  /** Does the work have footnotes or a source list (toolbar entries)? */
+  get hasFootnotes(): boolean {
+    return this.footnoteService.hasFootnotes();
+  }
+
+  /** The reader may switch the marks (work has footnotes, ui.controls.showFootnotesToggle not false). */
+  get footnotesToggleOffered(): boolean {
+    return this.hasFootnotes && this.manifestService.getManifest()?.ui?.controls?.showFootnotesToggle !== false;
+  }
+
+  /** Marks drawn: the reader's toggle, or in a print render the print option. */
+  get footnoteMarksShown(): boolean {
+    if (isPrintRender()) return this.printContext.footnotes === 'show';
+    return this.footnotesEnabled;
+  }
+
+  /** The current chapter's footnotes, numbered for the page format shown, in the reader's language. */
+  get chapterFootnotes(): ReadonlyMap<string, readonly ResolvedFootnote[]> | null {
+    return this.footnoteService.chapterFootnotes(this.currentChapter, this.footnoteFormat, this.locale);
+  }
+
+  /** The page format numbers follow: the one shown (page view picks it), null = every page. */
+  private get footnoteFormat(): string | null {
+    return this.activePageFormat ?? null;
+  }
+
+  /** The footnotes of the panel whose sheet is open. */
+  get footnoteSheetNotes(): readonly ResolvedFootnote[] {
+    const sheet = this.footnoteSheet;
+    return (sheet && this.chapterFootnotes?.get(sheet.panelId)) || [];
+  }
+
+  /** The "Notes & sources" overview content. */
+  get notesOverview(): NotesOverview {
+    return this.footnoteService.overview(this.footnoteFormat, this.locale);
+  }
+
+  /** Right-to-left work (settings.ui.mangaMode): corner and balloon marks sit on the left. */
+  get footnotesRtl(): boolean {
+    return this.manifestService.getManifest()?.settings?.ui?.mangaMode === true;
+  }
+
+  /** A footnote mark was activated: open (or switch) the sheet. */
+  onFootnoteActivate(event: { panelId: string; footnoteId: string }): void {
+    const note = this.chapterFootnotes?.get(event.panelId)?.find((n) => n.id === event.footnoteId);
+    if (!note) return;
+    this.footnoteSheet = { panelId: event.panelId, footnoteId: event.footnoteId };
+    this.trackingService.track('footnoteOpen', {
+      panelId: event.panelId,
+      chapterId: this.currentChapter?.id,
+      footnoteId: event.footnoteId,
+      kind: note.kind,
+    });
+    this.cdr.markForCheck();
+  }
+
+  closeFootnoteSheet(): void {
+    if (!this.footnoteSheet) return;
+    this.footnoteSheet = null;
+    if (this.autoplayHeldByFootnote) {
+      this.autoplayHeldByFootnote = false;
+      if (this.autoplayEnabled && !this.autoplayTimer) {
+        this.startAutoplay();
+      }
+    }
+    this.cdr.markForCheck();
+  }
+
+  onToggleFootnotes(): void {
+    this.setFootnotesEnabled(!this.footnotesEnabled);
+  }
+
+  /** Footnote marks on/off; the overview keeps every note reachable. */
+  setFootnotesEnabled(enabled: boolean): void {
+    if (this.footnotesEnabled === enabled) return;
+    this.footnotesEnabled = enabled;
+    this.playerState.updatePreference('footnotes', enabled);
+    if (!enabled) this.closeFootnoteSheet();
+    this.trackingService.track('footnotes_toggle', { enabled });
+    this.cdr.markForCheck();
+  }
+
+  onOpenNotes(): void {
+    this.notesVisible = true;
+  }
+
+  /** Overview: go to the note's panel and open its sheet there. */
+  async onNotesOpenNote(target: { chapterId: string; panelId: string; footnoteId: string }): Promise<void> {
+    this.notesVisible = false;
+    this.footnoteSheet = null;
+    const here = this.currentChapter?.id === target.chapterId
+      && (this.getCurrentPanelId() === target.panelId || this.currentPagePanelIds.includes(target.panelId));
+    if (!here) {
+      await this.navigateToPanel(target.chapterId, target.panelId);
+    }
+    this.onFootnoteActivate({ panelId: target.panelId, footnoteId: target.footnoteId });
+  }
+
+  /** The sheet is shown: open, and its panel is on screen with footnotes. */
+  get footnoteSheetOpen(): boolean {
+    const sheet = this.footnoteSheet;
+    if (!sheet || this.coverVisible) return false;
+    const shown = this.viewMode === 'page'
+      ? this.currentPagePanelIds.includes(sheet.panelId)
+      : this.getCurrentPanelId() === sheet.panelId;
+    return shown && this.footnoteSheetNotes.length > 0;
+  }
+
+  /** The sheet belongs to a panel that is no longer shown (panel / page / chapter change): close it. */
+  private closeFootnoteSheetIfGone(): void {
+    const sheet = this.footnoteSheet;
+    if (!sheet) return;
+    const shown = this.viewMode === 'page'
+      ? this.currentPagePanelIds.includes(sheet.panelId)
+      : this.getCurrentPanelId() === sheet.panelId;
+    if (!shown || !this.chapterFootnotes?.get(sheet.panelId)?.length) {
+      this.closeFootnoteSheet();
+    }
+  }
+
   /** Panels on the current page (page view): all of them are "current" in the thumbnail strip. */
   get currentPagePanelIds(): string[] {
     if (this.viewMode !== 'page' || !this.currentPage || this.coverVisible) {
@@ -807,6 +939,26 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   voicesEnabled = false;
 
   /**
+   * Footnotes toggle state (format 1.17): whether the footnote marks show on
+   * the panels. Reader preference when set, else the manifest's
+   * settings.ui.footnotesDefault (default on). A print render follows the
+   * print options instead (marks only with the "Notes & sources" appendix).
+   */
+  footnotesEnabled = true;
+
+  /** The open footnote sheet: the panel and the footnote the reader activated. */
+  footnoteSheet: { panelId: string; footnoteId: string } | null = null;
+
+  /** The "Notes & sources" overview (toolbar). */
+  notesVisible = false;
+
+  /** Autoplay waits while the footnote sheet is open and continues when it closes. */
+  private autoplayHeldByFootnote = false;
+
+  private readonly footnoteService = inject(FootnoteService);
+  private readonly printContext = inject(PrintContextService);
+
+  /**
    * Snapshot handed to the settings modal's Preferences tab (rebuilt on open).
    */
   settingsPreferences: Preferences = {
@@ -814,6 +966,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     audio: true,
     sfx: true,
     voices: false,
+    footnotes: true,
     autoplay: false,
     secondsPerPanel: 5,
     mangaMode: false,
@@ -1015,6 +1168,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.tocVisible = this.settingsVisible = this.languageModalVisible = this.charactersVisible = false;
     this.extrasVisible = this.shareVisible = this.commentsVisible = this.thumbnailsVisible = false;
     this.actionModalVisible = this.branchChooserVisible = false;
+    this.notesVisible = false;
+    this.footnoteSheet = null;
+    this.autoplayHeldByFootnote = false;
     this.variantOverrides.clear();
     this.variableStore.setDefinitions([]);
     for (const scope of ['global', 'chapter', 'page', 'session'] as const) {
@@ -1579,6 +1735,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
             });
           }
           this.lastPanelChangeId = panelId || undefined;
+          // A footnote sheet belongs to its panel: it closes when the panel
+          // (panel view) or its page (page view) is left.
+          this.closeFootnoteSheetIfGone();
           this.trackPanelView(panel, this.currentChapter);
           this.updatePreloadTargets();
           if (!this.loading) {
@@ -2324,6 +2483,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       this.videoSequencer.reset();
     }
 
+    this.closeFootnoteSheetIfGone();
     this.updatePreloadTargets();
 
     // Re-arm autoplay for the new view mode (video panels vs wall clock).
@@ -2499,6 +2659,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.sfxEnabled = pick('sfx', ui?.sfxDefault);
     // Voices are off unless the work says otherwise (voicesDefault defaults to false).
     this.voicesEnabled = this.playerState.hasPersistedPreference('voices') ? prefs.voices : ui?.voicesDefault === true;
+    // Footnote marks (format 1.17) show unless the work or the reader says otherwise.
+    this.footnotesEnabled = this.playerState.hasPersistedPreference('footnotes') ? prefs.footnotes !== false : ui?.footnotesDefault !== false;
     this.applyAudioPreferences();
   }
 
@@ -2527,6 +2689,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.setAudioEnabled(prefs.audio);
     this.setSfxEnabled(prefs.sfx);
     this.setVoicesEnabled(prefs.voices);
+    if (typeof prefs.footnotes === 'boolean') {
+      this.setFootnotesEnabled(prefs.footnotes);
+    }
 
     const seconds = Number(prefs.secondsPerPanel);
     if (Number.isFinite(seconds) && seconds > 0 && seconds !== this.secondsPerPanel) {
@@ -2611,6 +2776,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       audio: this.audioEnabled,
       sfx: this.sfxEnabled,
       voices: this.voicesEnabled,
+      footnotes: this.footnotesEnabled,
       autoplay: this.autoplayEnabled,
       secondsPerPanel: this.secondsPerPanel,
       mangaMode: prefs.mangaMode,
@@ -3013,7 +3179,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   private closableDialogOpen(): boolean {
     return !!this.videoModal || this.actionModalVisible || this.branchChooserVisible || this.shareVisible
       || this.commentsVisible || this.extrasVisible || this.charactersVisible
-      || this.languageModalVisible || this.settingsVisible || this.tocVisible;
+      || this.languageModalVisible || this.settingsVisible || this.tocVisible
+      || this.notesVisible || this.footnoteSheetOpen;
   }
 
   /** Close the most recently layered dialog (nested ones first). */
@@ -3027,13 +3194,16 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (this.charactersVisible) { this.charactersVisible = false; return; }
     if (this.languageModalVisible) { this.languageModalVisible = false; return; }
     if (this.settingsVisible) { this.settingsVisible = false; return; }
-    if (this.tocVisible) { this.tocVisible = false; }
+    if (this.tocVisible) { this.tocVisible = false; return; }
+    if (this.notesVisible) { this.notesVisible = false; return; }
+    if (this.footnoteSheet) { this.closeFootnoteSheet(); }
   }
 
   private static readonly DIALOG_HOSTS = new Set([
     'PW-ACTION-MODAL', 'PW-BRANCH-CHOOSER', 'PW-CHARACTER-ROSTER', 'PW-COMMENTS-DRAWER',
     'PW-EXTRAS-VIEWER', 'PW-LANGUAGE-MODAL', 'PW-SETTINGS-MODAL', 'PW-SHARE-MODAL',
     'PW-TOC-OVERLAY', 'PW-AGE-GATE', 'PW-PAYWALL-OVERLAY', 'PW-CONTENT-WARNING-OVERLAY', 'PW-VIDEO-MODAL',
+    'PW-FOOTNOTE-SHEET', 'PW-NOTES-OVERLAY',
   ]);
 
   private widgetOwnsKey(event: KeyboardEvent): boolean {
@@ -3186,6 +3356,13 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       if (this.autoplayEnabled && this.widgetPlayback.isActive()) {
         this.autoplayTimer = undefined;
         this.autoplayHeldByWidget = true;
+        return;
+      }
+      // A reader reading a footnote is not moved on either: autoplay waits
+      // until the sheet closes (closeFootnoteSheet re-arms it).
+      if (this.autoplayEnabled && this.footnoteSheetOpen) {
+        this.autoplayTimer = undefined;
+        this.autoplayHeldByFootnote = true;
         return;
       }
       // Continue autoplay if still enabled

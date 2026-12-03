@@ -1,0 +1,18 @@
+@if (visible) {
+<div class="pw-notes-overlay" tabindex="-1" (click)="onBackdropClick($event)" (keydown.escape)="close.emit()">
+<div class="box" role="dialog" aria-modal="true" aria-labelledby="pw-notes-title">
+<header><h2 id="pw-notes-title">{{ t('title') }}</h2><button class="x" type="button" [attr.aria-label]="t('close')" [attr.title]="t('close')" (click)="close.emit()"><pw-icon name="lucideX" /></button></header>
+@if (showToggle && chapters.length) {<label class="pw-notes-toggle"><input type="checkbox" [checked]="marksEnabled" (change)="onToggle($event)" /><span>{{ t('show_marks') }}</span></label>}
+<div class="s">
+@if (empty) {<p class="e">{{ t('overview_empty') }}</p>}
+@if (chapters.length) {<section aria-labelledby="pw-notes-notes"><h3 id="pw-notes-notes">{{ t('notes') }}</h3>
+@for (chapter of chapters; track chapter.chapterId) {<h4 class="pw-notes-chapter" [class.is-current]="chapter.isCurrent">{{ chapter.heading }}</h4>
+<ol>@for (row of chapter.rows; track row.panelId + '/' + row.id) {<li pwFootnoteItem [item]="row" [kindLabel]="row.kind === 'source' ? t('source') : t('note')" [openLabel]="t('go_to_panel')" (open)="choose(chapter.chapterId, row)"></li>}</ol>}
+</section>}
+@if (sources.length) {<section aria-labelledby="pw-notes-sources"><h3 id="pw-notes-sources">{{ t('sources') }}</h3>
+<ul>@for (source of sources; track source.id) {<li class="pw-notes-source"><span [innerHTML]="source.citationHtml"></span>@if (source.url) {<a [href]="source.url" target="_blank" rel="noopener noreferrer nofollow" [attr.title]="source.url"><pw-icon name="lucideExternalLink" /><span>{{ source.urlLabel }}</span></a>}</li>}</ul>
+</section>}
+</div>
+</div>
+</div>
+}

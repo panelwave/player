@@ -204,6 +204,9 @@ export {
   type PanelBorderClip,
 } from './panel-border';
 
+// Panel footnotes (schema 1.17): numbering, resolution and mark placement (synced from the CMS)
+export * from './footnote-marks';
+
 // Hotspot selection state (derived from variables and the chosen path)
 export { isHotspotSelected } from './hotspot-selection';
 

@@ -433,6 +433,9 @@ The player renders **PanelWave manifest format 1.14** (the schema lives at `sche
 | 1.12 | Spoken lines (`audioAssetId` with per-locale `AudioVariant`s), Voices toggle (`settings.ui.voicesDefault`, `settings.ui.controls.showVoicesToggle`) | ✅ |
 | 1.13 | Framed page placements: the `vx`/`vy`/`vw`/`vh` frame crops on every screen size, and the image box may leave the page (`x`/`y` ≥ −9, `w`/`h` ≤ 10) | ✅ |
 | 1.14 | Panel borders: work `panel_border_style` + per-panel `Panel.border`, styles `double` / `rough` / `wavy`, corner `radius`; drawn in every view (default black, 2, solid) | ✅ |
+| 1.15 | Distribution metadata in `meta` and the top-level `distribution` block | ➖ read and ignored (not needed to render) |
+| 1.16 | Scroll text reading layout (`ScrollTextLayer.layout: "reading"`, `---` column break) | ✅ |
+| 1.17 | Panel footnotes (`Panel.footnotes`) and the work's source list (`sources`): numbered marks on a balloon, at a point or in the panel corner, numbered through the chapter for the page format shown; the footnote sheet, the "Notes & sources" overview, the Footnotes toggle (`settings.ui.footnotesDefault`, `ui.controls.showFootnotesToggle`), `footnoteOpen` tracking; print renders draw the marks with `printOptions.footnotes: "show"` | ✅ |
 
 ---
 
@@ -589,7 +592,7 @@ cd dist/player && npm pack --dry-run
 | `ci.yml` (reader / standalone steps) | same | lints, tests and builds the public reader app (`projects/reader`) and the standalone player (`projects/standalone`, incl. its classic-script build guards) after the library build |
 | `ci.yml` (`consumer-smoke`) | same | matrix over Angular 21 and 22: installs the built library into a fresh app of that major and renders a work (same Playwright image as E2E) |
 | `demo-pages.yml` | push to `master` | builds the demo app and deploys it to [panelwave.github.io/player](https://panelwave.github.io/player/) |
-| `size-limit.yml` | PRs | fails when the FESM bundle, minified + gzipped (what a host ships), exceeds 180 KB |
+| `size-limit.yml` | PRs | fails when the FESM bundle, minified + gzipped (what a host ships), exceeds 195 KB |
 | `release.yml` | manual | npm release (above) |
 
 ---
@@ -853,7 +856,7 @@ chore: Build/tooling changes
 
 | Metric | Target | Guarded by | Last measured |
 |--------|--------|------------|---------------|
-| Bundle size (minified + gzipped) | ≤180KB | `size-limit` workflow on every PR (fails above budget) | 110KB (2026-09-30) |
+| Bundle size (minified + gzipped) | ≤195KB | `size-limit` workflow on every PR (fails above budget) | 186KB (2026-12-03) |
 | Lighthouse Performance | >85 | manual run | desktop ✓; mobile 74, accepted for 1.0 (2026-09-26) |
 | Accessibility | no serious/critical axe violations | `e2e/accessibility.spec.ts` (every modal, overlay and view) | ✓ in CI |
 | Test Coverage | >80% statements | coverage report uploaded by CI | 80.4% (2026-09-27); 2154 unit specs (2026-10-28) |

@@ -40,9 +40,28 @@ import { bubbleAudioAssetId } from '../../../utils/bubble-voice-utils';
 import { BubbleVoiceService } from '../../../services/bubble-voice.service';
 import { shouldReduceMotion } from '../../../utils/animation-utils';
 import { isPrintRender } from '../../../utils/widget-utils';
+import { bubbleMarkCenter } from '../../../utils/footnote-marks';
+import type { BubbleFootnoteMark } from '../../../utils/footnote-view';
 
 /** Class of a timed balloon that waits for its time (schema 1.10 `showAtMs`). */
 export const BUBBLE_PENDING_CLASS = 'pw-bubble-pending';
+
+/** Balloon types drawn as a rectangle (the mark sits on the corner, not at 45° of a rounded body). */
+const RECT_BALLOON_TYPES = new Set(['rectangle', 'narrator', 'cutTop', 'cutTopRight', 'cutTopLeft']);
+
+/** Where a rendered balloon's body sits, for its footnote marks (container px). */
+interface BalloonGeometry {
+  wrapper: HTMLElement;
+  /** Wrapper's unscaled box: left/top and size (the wrapper scales about its centre). */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  scale: number;
+  /** The body in the wrapper's own (unscaled) px. */
+  body: { x: number; y: number; width: number; height: number };
+  shape: 'rect' | 'round';
+}
 
 /** Duration of the fade-in of a timed balloon when its time comes. */
 export const BUBBLE_REVEAL_MS = 300;
@@ -70,7 +89,7 @@ export function clampCenterIn(center: number, size: number, lo: number, hi: numb
     selector: 'pw-speech-bubbles',
     imports: [],
     templateUrl: './speech-bubbles.component.html',
-    styleUrls: ['./speech-bubbles.component.css'],
+    styleUrls: ['./speech-bubbles.component.css', '../footnote-marks/footnote-mark.css'],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestroy {
@@ -169,8 +188,33 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
    */
   @Output() bubbleAudioPlay = new EventEmitter<{ bubble: SpeechBubble; audioAssetId: string }>();
 
+  /**
+   * Footnote marks on balloons (format 1.17): bubble id → its marks. They sit
+   * on the balloon body's outline and follow the balloon — its place, its
+   * growth per language and its `showAtMs` reveal.
+   */
+  @Input() footnoteMarks: ReadonlyMap<string, readonly BubbleFootnoteMark[]> | null = null;
+
+  /** Mark height in container units (CSS px; world units on the canvas). */
+  @Input() footnoteMarkSize = 20;
+
+  /** False: the marks are drawn render-only (no tab stop, no click). */
+  @Input() footnoteMarksInteractive = true;
+
+  /** The footnote whose sheet is open (its mark shows as expanded). */
+  @Input() activeFootnoteId: string | null = null;
+
+  /** Right-to-left work: marks sit towards the balloon's top-left. */
+  @Input() rtl = false;
+
+  /** A balloon's footnote mark was activated: the footnote to open. */
+  @Output() footnoteActivate = new EventEmitter<string>();
+
   /** Rendered balloon containers, keyed by bubble ID */
   private renderedBalloons = new Map<string, HTMLElement>();
+
+  /** Body geometry of each rendered balloon, keyed by bubble ID (footnote marks). */
+  private balloonGeometry = new Map<string, BalloonGeometry>();
 
   /**
    * Font specs ("15px 'Ames Italic', sans-serif") whose loading this overlay
@@ -245,6 +289,14 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
 
     if (needsRerender) {
       this.renderAllBalloons();
+    } else if (
+      changes['footnoteMarks'] ||
+      changes['footnoteMarkSize'] ||
+      changes['footnoteMarksInteractive'] ||
+      changes['activeFootnoteId'] ||
+      changes['rtl']
+    ) {
+      this.renderFootnoteMarks();
     }
   }
 
@@ -255,6 +307,90 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
     this.clockSubscription = null;
     this.clearRevealTimers();
     this.renderedBalloons.clear();
+    this.balloonGeometry.clear();
+  }
+
+  /**
+   * Draw the footnote marks of the rendered balloons (format 1.17). Marks are
+   * siblings of the balloon wrappers, not children: a wrapper is `role="img"`,
+   * whose children assistive technology does not reach. Each mark sits on
+   * its balloon body's outline (see bubbleMarkCenter) at a constant size,
+   * whatever the balloon's reading scale.
+   */
+  renderFootnoteMarks(): void {
+    const container = this.elementRef.nativeElement.querySelector('.speech-bubbles-container') as HTMLElement | null;
+    if (!container) return;
+    container.querySelectorAll('.pw-fn-mark').forEach((el: Element) => el.remove());
+    const marksByBubble = this.footnoteMarks;
+    if (!marksByBubble || marksByBubble.size === 0) return;
+    const size = Math.max(1, this.footnoteMarkSize || 20);
+    // A caption glued to the panel edge has its corner on the edge: keep the
+    // whole mark inside the part of the panel readers see.
+    const vis = this.visibleBounds();
+    const half = size / 2;
+    const inside = (v: number, lo: number, hi: number) => (hi - lo < size ? (lo + hi) / 2 : Math.min(hi - half, Math.max(lo + half, v)));
+
+    for (const [bubbleId, geo] of this.balloonGeometry) {
+      const marks = marksByBubble.get(bubbleId);
+      if (!marks?.length) continue;
+      marks.forEach((mark, slot) => {
+        // The body in wrapper px; the wrapper scales about its centre.
+        const local = bubbleMarkCenter(geo.body, geo.shape, slot, size / geo.scale, this.rtl);
+        const x = inside(geo.left + geo.width / 2 + (local.x - geo.width / 2) * geo.scale, vis.left, vis.right);
+        const y = inside(geo.top + geo.height / 2 + (local.y - geo.height / 2) * geo.scale, vis.top, vis.bottom);
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'pw-fn-mark';
+        button.textContent = mark.label;
+        button.style.left = `${x}px`;
+        button.style.top = `${y}px`;
+        button.style.setProperty('--pw-fn-size', `${size}px`);
+        button.setAttribute('data-bubble-id', bubbleId);
+        button.setAttribute('data-footnote-ids', mark.footnoteId);
+        button.setAttribute('aria-label', mark.ariaLabel);
+        if (mark.title) button.title = mark.title;
+        if (this.footnoteMarksInteractive) {
+          button.setAttribute('aria-haspopup', 'dialog');
+          button.setAttribute('aria-expanded', String(this.activeFootnoteId === mark.footnoteId));
+        } else {
+          button.classList.add('pw-fn-mark--static');
+          button.setAttribute('tabindex', '-1');
+          button.setAttribute('aria-hidden', 'true');
+        }
+        const stop = (event: Event) => event.stopPropagation();
+        for (const type of ['pointerdown', 'mousedown', 'touchstart', 'dblclick', 'keydown']) {
+          button.addEventListener(type, stop);
+        }
+        button.addEventListener('click', (event: MouseEvent) => {
+          event.stopPropagation();
+          event.preventDefault();
+          if (this.footnoteMarksInteractive) this.footnoteActivate.emit(mark.footnoteId);
+        });
+        container.appendChild(button);
+      });
+      this.syncFootnoteMarks(geo.wrapper);
+    }
+  }
+
+  /** A timed balloon's marks wait with it (hidden, out of the tab order) and appear with it. */
+  private syncFootnoteMarks(wrapper: HTMLElement): void {
+    const bubbleId = wrapper.getAttribute('data-bubble-id');
+    const container = wrapper.parentElement;
+    if (!bubbleId || !container) return;
+    const pending = wrapper.classList.contains(BUBBLE_PENDING_CLASS);
+    container.querySelectorAll('.pw-fn-mark').forEach((el: Element) => {
+      if (el.getAttribute('data-bubble-id') !== bubbleId) return;
+      el.classList.toggle('pw-fn-mark--pending', pending);
+      if (!this.footnoteMarksInteractive) return;
+      if (pending) {
+        el.setAttribute('tabindex', '-1');
+        el.setAttribute('aria-hidden', 'true');
+      } else {
+        el.removeAttribute('tabindex');
+        el.removeAttribute('aria-hidden');
+      }
+    });
   }
 
   /**
@@ -374,6 +510,7 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
     // Clear existing rendered balloons
     container.innerHTML = '';
     this.renderedBalloons.clear();
+    this.balloonGeometry.clear();
     this.clearRevealTimers();
 
     if (!this.bubbles || this.bubbles.length === 0) return;
@@ -639,10 +776,30 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
         wrapper.appendChild(balloonContainer);
         container.appendChild(wrapper);
         this.renderedBalloons.set(bubble.id, wrapper);
+
+        // Footnote marks (format 1.17) sit on the body: its box in the
+        // wrapper's own px (the body starts at viewBox 0,0).
+        const vbBody = (result.svg?.getAttribute('viewBox') ?? '').split(/\s+/).map(Number);
+        const bodyKnown = vbBody.length === 4 && vbBody.every((v) => Number.isFinite(v)) && vbBody[2] > 0 && vbBody[3] > 0;
+        const ratioX = bodyKnown ? svgWidth / vbBody[2] : 1;
+        const ratioY = bodyKnown ? svgHeight / vbBody[3] : 1;
+        this.balloonGeometry.set(bubble.id, {
+          wrapper,
+          left: centerX - svgWidth / 2,
+          top: centerY - svgHeight / 2,
+          width: svgWidth,
+          height: svgHeight,
+          scale: Math.abs(scale - 1) > 0.01 ? scale : 1,
+          body: bodyKnown && result.width > 0 && result.height > 0
+            ? { x: -vbBody[0] * ratioX, y: -vbBody[1] * ratioY, width: result.width * ratioX, height: result.height * ratioY }
+            : { x: 0, y: 0, width: svgWidth, height: svgHeight },
+          shape: RECT_BALLOON_TYPES.has(String(config.balloonType)) ? 'rect' : 'round',
+        });
       } catch (e) {
         console.warn(`[pw-speech-bubbles] Failed to render balloon "${bubble.id}":`, e);
       }
     }
+    this.renderFootnoteMarks();
     this.applyClock();
     this.ensureFontsLoaded(fontSpecs);
   }
@@ -691,6 +848,7 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
     wrapper.style.pointerEvents = 'none';
     wrapper.setAttribute('aria-hidden', 'true');
     wrapper.setAttribute('tabindex', '-1');
+    this.syncFootnoteMarks(wrapper);
   }
 
   /** Show a timed balloon whose time has come, fading it in. */
@@ -701,6 +859,7 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
     wrapper.style.removeProperty('pointer-events');
     wrapper.removeAttribute('aria-hidden');
     wrapper.setAttribute('tabindex', '0');
+    this.syncFootnoteMarks(wrapper);
     // The individual `scale` property composes with the wrapper's own
     // `transform: scale(...)` (reading scale), so the pop never snaps.
     if (typeof wrapper.animate === 'function' && !shouldReduceMotion() && !isPrintRender()) {

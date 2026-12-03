@@ -1,0 +1,19 @@
+.pw-notes-overlay{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:var(--pw-theme-backdrop,rgba(0,0,0,.7));backdrop-filter:blur(4px);outline:none}
+.box{width:92%;max-width:640px;max-height:82vh;display:flex;flex-direction:column;overflow:hidden;background:var(--pw-theme-surface,#1a1a1a);color:var(--pw-theme-on-surface,#fff);font-family:var(--pw-theme-font-ui,inherit);border-radius:var(--pw-theme-radius,12px);box-shadow:0 8px 32px rgba(0,0,0,.4)}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 16px 24px;border-bottom:1px solid color-mix(in srgb,var(--pw-theme-on-surface,#fff) 10%,transparent);flex-shrink:0}
+h2{margin:0;font-size:18px;font-weight:600}
+.x{width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--pw-theme-on-surface-muted,rgba(255,255,255,.7));background:none;border:0;border-radius:6px;cursor:pointer}
+.x:hover,.x:focus-visible{background:color-mix(in srgb,var(--pw-theme-on-surface,#fff) 10%,transparent);color:var(--pw-theme-on-surface,#fff);outline:none}
+.pw-notes-toggle{display:flex;align-items:center;gap:10px;padding:10px 24px;font-size:14px;border-bottom:1px solid color-mix(in srgb,var(--pw-theme-on-surface,#fff) 8%,transparent);cursor:pointer}
+.pw-notes-toggle input{width:18px;height:18px;accent-color:var(--pw-theme-accent,#3b82f6)}
+.s{overflow-y:auto;overscroll-behavior:contain;padding:8px 16px 20px}
+.e{margin:16px 8px;color:var(--pw-theme-on-surface-muted,rgba(255,255,255,.7))}
+h3{margin:16px 8px 4px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--pw-theme-on-surface-muted,rgba(255,255,255,.65))}
+h4{margin:14px 8px 6px;font-size:15px;font-weight:600}
+h4.is-current::after{content:'';display:inline-block;width:7px;height:7px;margin-left:8px;vertical-align:middle;border-radius:50%;background:var(--pw-theme-accent,#3b82f6)}
+ol,ul{list-style:none;margin:0;padding:0}
+.pw-notes-source{padding:8px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.pw-notes-source+.pw-notes-source{border-top:1px solid color-mix(in srgb,var(--pw-theme-on-surface,#fff) 7%,transparent)}
+.pw-notes-source a,.pw-notes-source ::ng-deep a{color:var(--pw-theme-link,var(--pw-theme-accent,#60a5fa))}
+.pw-notes-source a{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:13px;text-decoration:none}
+.pw-notes-source a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

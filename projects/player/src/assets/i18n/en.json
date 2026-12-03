@@ -54,7 +54,11 @@
     "panelwave_link": "PanelWave website",
     "help": "Help",
     "help_open": "Open the player help",
-    "show": "Show toolbar"
+    "show": "Show toolbar",
+    "footnotes": "Footnotes",
+    "footnotes_toggle": "Show/hide the footnote marks",
+    "notes": "Notes",
+    "notes_open": "Open notes & sources"
   },
   "character_roster": {
     "title": "Characters",
@@ -113,7 +117,8 @@
     "reset_all_variables": "Reset All Variables",
     "no_variables": "No public variables available",
     "cancel": "Cancel",
-    "save_changes": "Save Changes"
+    "save_changes": "Save Changes",
+    "show_footnotes": "Show Footnote Marks"
   },
   "extras": {
     "title": "Extras",
@@ -272,5 +277,24 @@
     "print_scan_watch": "Scan to watch",
     "print_scan_download": "Scan to download",
     "print_attached_page": "Printed on page {{page}}"
+  },
+  "footnotes": {
+    "mark_note": "Footnote {{n}}",
+    "mark_source": "Source {{n}}",
+    "mark_several": "Footnotes {{list}}",
+    "note": "Note",
+    "source": "Source",
+    "title": "Notes & sources",
+    "close": "Close",
+    "open_link": "Open link",
+    "notes": "Notes",
+    "sources": "Sources",
+    "chapter_n": "Chapter {{n}}",
+    "overview_empty": "This work has no notes or sources.",
+    "toggle": "Footnotes",
+    "toggle_label": "Show/hide the footnote marks",
+    "overview_open": "Open notes & sources",
+    "show_marks": "Show footnote marks",
+    "go_to_panel": "Go to the panel"
   }
 }

@@ -22,6 +22,33 @@ export interface PanelBorderSettings {
 }
 
 /**
+ * A footnote or source reference of a panel (schema 1.17.0 `PanelFootnote`):
+ * a note (`text`), a free-text source (`kind: 'source'` + `text`) or a listed
+ * source (`sourceId` + optional `locator`, `text` as a remark). The mark sits
+ * on the speech bubble `bubbleId` while it is shown, else at `anchor`, else in
+ * the panel corner.
+ */
+export interface PanelFootnote {
+  /** Unique within the panel. */
+  id: string;
+  /** Default `note`; a footnote with a `sourceId` is a source. */
+  kind?: 'note' | 'source';
+  /** Note / free-text citation / remark (scroll-text Markdown subset). */
+  text?: LocalizedString;
+  /** http(s) link. */
+  url?: string;
+  /** Id of an entry of the manifest's `sources`. */
+  sourceId?: string;
+  /** Place in the cited source ('p. 45'); only with `sourceId`. */
+  locator?: LocalizedString;
+  /** A speech bubble of the same panel. */
+  bubbleId?: string;
+  /** [x, y] normalized 0–1 in the panel box. */
+  anchor?: [number, number];
+  [key: `x-${string}`]: unknown;
+}
+
+/**
  * Panel definition with layers, interactions, and metadata
  */
 export interface Panel {
@@ -80,6 +107,13 @@ export interface Panel {
    * overrides the work's `settings.typography.panel_border_style`.
    */
   border?: PanelBorderSettings;
+
+  /**
+   * Footnotes and source references (schema 1.17.0 `Panel.footnotes`), shown
+   * as numbered marks the reader opens. Numbers run through the chapter in the
+   * reading order of the page format shown (utils/footnote-marks.ts).
+   */
+  footnotes?: PanelFootnote[];
 
   /** Content warnings that apply to this panel (optional) */
   contentWarnings?: string[];

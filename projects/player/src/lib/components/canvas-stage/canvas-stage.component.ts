@@ -57,6 +57,10 @@ import { SpeechBubblesComponent } from '../overlays/speech-bubbles/speech-bubble
 import { HotspotsOverlayComponent } from '../overlays/hotspots-overlay/hotspots-overlay.component';
 import { PanelBorderComponent } from '../panel-border/panel-border.component';
 import { resolvePanelBorder, type ResolvedPanelBorder } from '../../utils/panel-border';
+import { TranslateService } from '@ngx-translate/core';
+import { FootnoteMarksComponent, footnoteText } from '../overlays/footnote-marks/footnote-marks.component';
+import { footnoteMarkSize, type ResolvedFootnote } from '../../utils/footnote-marks';
+import { FootnoteViewCache, type PanelFootnoteView } from '../../utils/footnote-view';
 
 /** A placement prepared for rendering. */
 export interface StagePlacement {
@@ -83,7 +87,7 @@ const CAMERA_EMIT_INTERVAL_MS = 100;
 
 @Component({
   selector: 'pw-canvas-stage',
-  imports: [LayerRendererComponent, SpeechBubblesComponent, HotspotsOverlayComponent, PanelAnimationDirective, BubbleClockDirective, LockedPanelComponent, PanelBorderComponent],
+  imports: [LayerRendererComponent, SpeechBubblesComponent, HotspotsOverlayComponent, PanelAnimationDirective, BubbleClockDirective, LockedPanelComponent, PanelBorderComponent, FootnoteMarksComponent],
   templateUrl: './canvas-stage.component.html',
   styleUrls: ['./canvas-stage.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -144,6 +148,24 @@ export class CanvasStageComponent implements OnInit, OnChanges, OnDestroy {
 
   /** Throttled camera state (position/zoom) for hosts and analytics. */
   @Output() cameraChange = new EventEmitter<CameraState>();
+
+  /** Footnotes of the chapter (format 1.17): panel id → resolved, numbered footnotes. */
+  @Input() footnotes: ReadonlyMap<string, readonly ResolvedFootnote[]> | null = null;
+
+  /** The reader's footnote toggle: draw the marks. */
+  @Input() footnotesEnabled = false;
+
+  /** The footnote whose sheet is open. */
+  @Input() activeFootnoteId: string | null = null;
+
+  /** Right-to-left work: corner and balloon marks sit on the left. */
+  @Input() rtl = false;
+
+  /** A footnote mark of the current panel was activated. */
+  @Output() footnoteActivate = new EventEmitter<{ panelId: string; footnoteId: string }>();
+
+  private readonly translate = inject(TranslateService, { optional: true });
+  private readonly footnoteViews = new FootnoteViewCache();
 
   readonly camera = inject(CanvasCameraService);
   private readonly manifestService = inject(ManifestService);
@@ -499,6 +521,33 @@ export class CanvasStageComponent implements OnInit, OnChanges, OnDestroy {
    */
   panelBorderOf(panel: Panel | null | undefined): ResolvedPanelBorder {
     return resolvePanelBorder(this.manifestService.getManifest()?.settings?.typography?.panel_border_style, panel?.border);
+  }
+
+  /** A placed panel's footnote marks (format 1.17), split for balloons and the rest; memoized. */
+  footnotesOf(panelId: string, panel: Panel | null | undefined): PanelFootnoteView | null {
+    if (!this.footnotesEnabled || !this.footnotes) return null;
+    const notes = this.footnotes.get(panelId);
+    if (!notes?.length) return null;
+    return this.footnoteViews.get(panelId, notes, panel, this.speechEnabled, this.translate?.currentLang ?? '', (note) =>
+      footnoteText(this.translate, note.kind === 'source' ? 'mark_source' : 'mark_note', { n: note.number }));
+  }
+
+  /** Mark height in world units: the screen size (2.2 % of the shorter side, 16–26 px) at the settled zoom. */
+  footnoteMarkWorld(): number {
+    const host = this.elementRef.nativeElement as HTMLElement;
+    const screen = footnoteMarkSize(Math.min(host.clientWidth || 0, host.clientHeight || 0));
+    return screen / (this.settledZoom > 0 ? this.settledZoom : 1);
+  }
+
+  /** Corner mark distance from the panel edge, world units: the border line + 6 screen px. */
+  footnoteInsetWorld(panel: Panel | null | undefined): number {
+    const border = this.panelBorderOf(panel);
+    return (border.style === 'none' ? 0 : border.thickness) + 6 / (this.settledZoom > 0 ? this.settledZoom : 1);
+  }
+
+  onFootnoteActivate(panelId: string, footnoteId: string): void {
+    if (!this.interactive || !this.isCurrent(panelId)) return;
+    this.footnoteActivate.emit({ panelId, footnoteId });
   }
 
   placementStyle(entry: StagePlacement): Record<string, string> {

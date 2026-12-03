@@ -198,7 +198,24 @@ export { ScrollTextLayerComponent } from './lib/components/layers/widgets/scroll
 export { IframeLayerComponent } from './lib/components/layers/widgets/iframe-layer/iframe-layer.component';
 export { VideoModalComponent } from './lib/components/modals/video-modal/video-modal.component';
 export { PrintQrComponent } from './lib/components/layers/widgets/print-qr/print-qr.component';
-export { PrintContextService, type PrintOptions, type PrintWidgetMode } from './lib/services/print-context.service';
+export { PrintContextService, type PrintOptions, type PrintWidgetMode, type PrintFootnoteMode } from './lib/services/print-context.service';
+// Panel footnotes (format 1.17)
+export {
+  footnoteStartNumbers,
+  footnotePanelOrder,
+  resolveFootnotes,
+  collectChapterNotes,
+  manifestHasFootnotes,
+  footnoteCitationLine,
+  footnotePlainText,
+  type ResolvedFootnote,
+  type FootnotePlace,
+  type PanelNotes,
+} from './lib/utils/footnote-marks';
+export { FootnoteMarksComponent } from './lib/components/overlays/footnote-marks/footnote-marks.component';
+export { FootnoteSheetComponent } from './lib/components/modals/footnote-sheet/footnote-sheet.component';
+export { NotesOverlayComponent } from './lib/components/modals/notes-overlay/notes-overlay.component';
+export { FootnoteService, type NotesOverview, type NotesOverviewChapter, type OverviewSource } from './lib/services/footnote.service';
 export { qrModules, type QrModules } from './lib/utils/qr';
 export { renderSafeMarkdown, renderPlainText, escapeHtml } from './lib/utils/safe-markdown';
 export {

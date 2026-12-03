@@ -108,6 +108,20 @@
         <span class="btn-label">{{ 'toolbar.voices' | translate }}</span>
       </button>
 
+      @if (footnotesToggleOffered) {
+        <button
+          class="toolbar-btn toggle-btn footnotes-toggle"
+          [class.active]="footnotesEnabled"
+          type="button"
+          [attr.aria-label]="'toolbar.footnotes_toggle' | translate"
+          [attr.aria-pressed]="footnotesEnabled"
+          [attr.title]="'toolbar.footnotes_toggle' | translate"
+          (click)="onToggleFootnotes()">
+          <span class="btn-icon"><pw-icon name="lucideAsterisk" /></span>
+          <span class="btn-label">{{ 'toolbar.footnotes' | translate }}</span>
+        </button>
+      }
+
       <!-- Autoplay control -->
       <div class="toolbar-dropdown">
         <button
@@ -189,6 +203,18 @@
         <span class="btn-icon"><pw-icon name="lucideList" /></span>
         <span class="btn-label">{{ 'toolbar.toc' | translate }}</span>
       </button>
+
+      @if (hasFootnotes) {
+        <button
+          class="toolbar-btn notes-btn"
+          type="button"
+          [attr.aria-label]="'toolbar.notes_open' | translate"
+          [attr.title]="'toolbar.notes_open' | translate"
+          (click)="onOpenNotes()">
+          <span class="btn-icon"><pw-icon name="lucideBookOpen" /></span>
+          <span class="btn-label">{{ 'toolbar.notes' | translate }}</span>
+        </button>
+      }
 
       <!-- Characters -->
       <button
