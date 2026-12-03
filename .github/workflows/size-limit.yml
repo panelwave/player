@@ -5,6 +5,14 @@
 # footnotes; 180 KB was decided 2026-09-25); raise it only on an explicit
 # decision. The raw (unminified, comment-carrying) gzipped size is reported
 # for reference only.
+#
+# The budget is for the ENTRY file (fesm2022/panelwave-player.mjs): what every
+# host loads. Chunk files next to it (fesm2022/panelwave-player-<name>-<hash>.mjs,
+# e.g. the sound-effect lettering) are loaded with import() by the works that
+# need them; their sizes are reported, not budgeted. The check fails when the
+# entry file imports a chunk statically: the library itself has then moved
+# into that chunk and the number would mean nothing (a lazy chunk imported
+# something the public API does not export — see lib/utils/sfx-loader.ts).
 name: size-limit
 
 on:
@@ -30,13 +38,24 @@ jobs:
       - name: Check minified + gzipped size of the FESM bundle
         run: |
           BUDGET_KB=195
-          FILE=$(ls dist/player/fesm2022/*.mjs | head -1)
+          FILE=dist/player/fesm2022/panelwave-player.mjs
+          if grep -qE "^(import|export) .*'\./[^']+\.mjs'" "$FILE"; then
+            echo "::error::$(basename "$FILE") imports a chunk statically: the library is no longer in the entry file, so its size cannot be checked. A lazy chunk may import only what the public API exports."
+            exit 1
+          fi
           npx esbuild "$FILE" --minify --format=esm --log-level=error > /tmp/player.min.mjs
           KB=$(( $(gzip -c /tmp/player.min.mjs | wc -c) / 1024 ))
           RAW_KB=$(( $(gzip -c "$FILE" | wc -c) / 1024 ))
           echo "$(basename "$FILE"): ${KB} KB minified+gzipped (budget ${BUDGET_KB} KB); raw gzipped ${RAW_KB} KB"
           echo "### Bundle size" >> "$GITHUB_STEP_SUMMARY"
           echo "\`$(basename "$FILE")\`: **${KB} KB** minified + gzipped (budget ${BUDGET_KB} KB); raw gzipped ${RAW_KB} KB" >> "$GITHUB_STEP_SUMMARY"
+          for CHUNK in dist/player/fesm2022/panelwave-player-*.mjs; do
+            [ -e "$CHUNK" ] || continue
+            npx esbuild "$CHUNK" --minify --format=esm --log-level=error > /tmp/player.chunk.min.mjs
+            CHUNK_BYTES=$(gzip -c /tmp/player.chunk.min.mjs | wc -c)
+            echo "$(basename "$CHUNK"): ${CHUNK_BYTES} B minified+gzipped, loaded on demand (not in the budget)"
+            echo "\`$(basename "$CHUNK")\`: ${CHUNK_BYTES} B minified + gzipped, loaded on demand (not in the budget)" >> "$GITHUB_STEP_SUMMARY"
+          done
           if [ "$KB" -gt "$BUDGET_KB" ]; then
             echo "::error::bundle exceeds the ${BUDGET_KB} KB minified+gzipped budget"
             exit 1
