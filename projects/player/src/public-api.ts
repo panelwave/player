@@ -159,6 +159,47 @@ export {
   MAX_BUBBLE_SHOW_AT_MS,
 } from './lib/utils/bubble-timing-utils';
 export { observePanelShown, isPanelShown, START_VISIBLE_RATIO } from './lib/utils/panel-visibility';
+// Sound effects (schema 1.18 sfx layers): the lettering engine and the layer
+export { SfxLayerComponent, SFX_HIDDEN_CLASS, SFX_ENTER_CLASS } from './lib/components/layers/sfx-layer/sfx-layer.component';
+export {
+  DEFAULT_SFX_STYLE,
+  SFX_STYLE_NAMES,
+  SFX_STYLE_RANGES,
+  SFX_ENTERS,
+  SFX_NOMINAL_SIZE,
+  resolveSfxStyle,
+  sanitizeSfxStyle,
+  diffSfxStyle,
+  layoutSfx,
+  sfxNaturalSize,
+  sfxPaintToSvg,
+  sfxPaintToSvgElement,
+  canvasSfxMeasure,
+  clearSfxMeasureCache,
+  type ResolvedSfxStyle,
+  type SfxStyleName,
+  type SfxEnter,
+  type SfxFit,
+  type SfxMeasure,
+  type SfxTextMetrics,
+  type SfxLayoutInput,
+  type SfxPaint,
+  type SfxPaintGroup,
+  type SfxPaintOp,
+  type SfxGlyph,
+} from './lib/utils/comic-sfx';
+export {
+  isSfxLayer,
+  sfxLayersOf,
+  sfxShowAtMs,
+  hasTimedSfx,
+  lastSfxShowAtMs,
+  sfxSoundStartMs,
+  sfxText,
+  SFX_READ_MS,
+  SFX_LATE_SOUND_MS,
+  SFX_FONT_WAIT_MS,
+} from './lib/utils/sfx-utils';
 export { HotspotsOverlayComponent } from './lib/components/overlays/hotspots-overlay/hotspots-overlay.component';
 export { ActionModalComponent } from './lib/components/modals/action-modal/action-modal.component';
 export { BranchChooserComponent, type BranchChoice } from './lib/components/modals/branch-chooser/branch-chooser.component';

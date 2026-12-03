@@ -64,6 +64,7 @@ import { videoInstanceId } from '../../utils/video-instance-id';
 import { shouldReduceMotion } from '../../utils/animation-utils';
 import { panelAnimationPlayTime } from '../../utils/camera-move';
 import { BUBBLE_READ_MS, lastBubbleShowAtMs } from '../../utils/bubble-timing-utils';
+import { SFX_READ_MS, lastSfxShowAtMs } from '../../utils/sfx-utils';
 import { evaluateJsonLogic } from '../../utils/json-logic-utils';
 import { resolvePanelVariant, resolvePanels } from '../../utils/variant-utils';
 import { extrasFromManifest, type CatalogLike } from '../../utils/extras-utils';
@@ -3348,6 +3349,16 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       const lastShowAt = lastBubbleShowAtMs(this.effectivePanel ?? this.currentPanel);
       if (lastShowAt > 0) {
         durationMs = Math.max(durationMs, lastShowAt + BUBBLE_READ_MS);
+      }
+    }
+
+    // Timed sound effects (schema 1.18) neither: the last one is seen and
+    // heard before the panel is left. The reader's speech toggle does not
+    // hide sound effects, so it does not matter here.
+    if (this.viewMode !== 'page' && !this.motionReduced) {
+      const lastSfx = lastSfxShowAtMs(this.effectivePanel ?? this.currentPanel);
+      if (lastSfx > 0) {
+        durationMs = Math.max(durationMs, lastSfx + SFX_READ_MS);
       }
     }
 

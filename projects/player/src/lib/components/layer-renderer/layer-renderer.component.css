@@ -7,6 +7,11 @@
   pointer-events: auto;
 }
 
+/* Sound effects are lettering in the artwork: clicks pass through to what lies below. */
+.layer-wrapper.layer-sfx {
+  pointer-events: none;
+}
+
 .layer-wrapper.interactive {
   cursor: pointer;
 }

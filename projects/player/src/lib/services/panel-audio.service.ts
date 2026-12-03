@@ -7,8 +7,13 @@
  * that the next panel references too keeps playing (ambience continuity);
  * one-shot tracks restart on every panel enter.
  *
+ * Sound effects (`kind: "sfx"` layers, schema 1.18) carry their sound on the
+ * layer: it plays once on the SFX bus at `showAtMs + soundOffsetMs` after the
+ * panel is entered, and not at all while `visibleIf` hides the layer.
+ *
  * Browser autoplay policy: a track refused before the first user gesture is
- * remembered and retried (and the AudioContext resumed) on that gesture.
+ * remembered and retried (and the AudioContext resumed) on that gesture — a
+ * sound-effect sound only while its moment is less than SFX_LATE_SOUND_MS past.
  */
 
 import { Injectable, OnDestroy, inject } from '@angular/core';
@@ -19,6 +24,7 @@ import { ManifestService } from './manifest.service';
 import { UserGestureService } from './user-gesture.service';
 import { evaluateJsonLogic } from '../utils/json-logic-utils';
 import { resolveAudioAsset } from '../utils/audio-asset-utils';
+import { SFX_LATE_SOUND_MS, isSfxLayer, sfxSoundStartMs } from '../utils/sfx-utils';
 import type {
   Panel,
   PanelAudioRole,
@@ -39,6 +45,11 @@ export interface ResolvedPanelAudio {
   gain: number;
   /** Delay after panel enter, ms. */
   startAtMs: number;
+  /**
+   * A one-shot tied to a moment (the sound of a sound effect): when the
+   * browser refused it, it is retried only this many ms after that moment.
+   */
+  lateLimitMs?: number;
 }
 
 /** Fade applied when a looping track is stopped because the panel changed. */
@@ -77,8 +88,8 @@ export class PanelAudioService implements OnDestroy {
   /** Pending `startAtMs` timers. */
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  /** Tracks refused by the autoplay policy, retried on the first gesture. */
-  private blocked = new Set<string>();
+  /** Tracks refused by the autoplay policy, retried on the first gesture; the value is when they were due. */
+  private blocked = new Map<string, number>();
 
   /** Assets already warned about (missing / not audio), to keep the console quiet. */
   private warned = new Set<string>();
@@ -187,7 +198,7 @@ export class PanelAudioService implements OnDestroy {
       })
       .catch((error: unknown) => {
         if (this.isAutoplayRefusal(error) && !this.gesture.hasInteracted()) {
-          this.blocked.add(track.id);
+          this.blocked.set(track.id, Date.now());
         }
       });
   }
@@ -210,12 +221,17 @@ export class PanelAudioService implements OnDestroy {
    */
   private onUserGesture(): void {
     void this.engine.resumeContext().catch(() => undefined);
-    for (const id of Array.from(this.blocked)) {
+    for (const [id, dueAt] of Array.from(this.blocked)) {
       const track = this.desired.get(id);
       this.blocked.delete(id);
-      if (track) {
-        this.start(track);
+      if (!track) {
+        continue;
       }
+      // A bang long after its lettering is worse than no bang.
+      if (track.lateLimitMs !== undefined && Date.now() - dueAt > track.lateLimitMs) {
+        continue;
+      }
+      this.start(track);
     }
   }
 
@@ -237,8 +253,23 @@ export class PanelAudioService implements OnDestroy {
       return result;
     }
 
-    const entries: PanelAudioTrack[] = [...(panel.audio ?? [])];
+    const entries: (PanelAudioTrack & { lateLimitMs?: number })[] = [...(panel.audio ?? [])];
     for (const layer of panel.layers ?? []) {
+      if (isSfxLayer(layer)) {
+        // The sound of a sound effect: once, on the SFX bus, with its lettering.
+        if (typeof layer.assetId === 'string' && layer.assetId) {
+          entries.push({
+            assetId: layer.assetId,
+            role: 'sfx',
+            loop: false,
+            gain: layer.gain,
+            startAtMs: sfxSoundStartMs(layer),
+            visibleIf: layer.visibleIf,
+            lateLimitMs: SFX_LATE_SOUND_MS,
+          });
+        }
+        continue;
+      }
       if (layer.kind !== 'audio' || !layer.assetId) {
         continue;
       }
@@ -282,7 +313,7 @@ export class PanelAudioService implements OnDestroy {
       while (result.has(id)) {
         id = `${resolved.id}#${n++}`;
       }
-      result.set(id, { ...resolved, id });
+      result.set(id, { ...resolved, id, ...(entry.lateLimitMs !== undefined ? { lateLimitMs: entry.lateLimitMs } : {}) });
     }
     return result;
   }

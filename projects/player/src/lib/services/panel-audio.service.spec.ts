@@ -331,6 +331,83 @@ describe('PanelAudioService', () => {
     });
   });
 
+  describe('sound effects (schema 1.18 sfx layers)', () => {
+    const sfx = (extra: Record<string, unknown> = {}) => ({ kind: 'sfx', id: 'sfx-1', text: { 'en-US': 'SLAM!' }, assetId: 'sfx-door', ...extra });
+
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('plays the sound once on the SFX bus when the lettering appears', () => {
+      service.syncPanel('p1', panelWith(undefined, [sfx({ showAtMs: 400, soundOffsetMs: -60, gain: 0.9 })] as any), {});
+      expect(engine.play).not.toHaveBeenCalled();
+      jasmine.clock().tick(339);
+      expect(engine.play).not.toHaveBeenCalled();
+      jasmine.clock().tick(2);
+      expect(engine.play).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'sfx-door', role: 'sfx', loop: false, volume: 0.9 }));
+    });
+
+    it('plays an untimed sound effect at once, whatever role its asset has', () => {
+      service.syncPanel('p1', panelWith(undefined, [sfx({ assetId: 'theme' })] as any), {});
+      expect(engine.play).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'theme', role: 'sfx', loop: false }));
+    });
+
+    it('plays nothing for silent lettering or a sound effect its visibleIf hides', () => {
+      const panel = panelWith(undefined, [sfx({ assetId: undefined }), sfx({ id: 'sfx-2', visibleIf: { var: 'heard' } })] as any);
+      service.syncPanel('p1', panel, { heard: false });
+      jasmine.clock().tick(1000);
+      expect(engine.play).not.toHaveBeenCalled();
+      service.syncPanel('p1', panel, { heard: true });
+      expect(engine.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not start the sound when the reader leaves the panel first', () => {
+      service.syncPanel('p1', panelWith(undefined, [sfx({ showAtMs: 800 })] as any), {});
+      service.syncPanel('p2', panelWith([]), {});
+      jasmine.clock().tick(2000);
+      expect(engine.play).not.toHaveBeenCalled();
+    });
+
+    it('replays the sound when the panel is entered again', () => {
+      const panel = panelWith(undefined, [sfx()] as any);
+      service.syncPanel('p1', panel, {});
+      active.delete('sfx-door'); // the one-shot ended
+      service.syncPanel('p2', panelWith([]), {});
+      service.syncPanel('p1', panel, {});
+      expect(engine.play).toHaveBeenCalledTimes(2);
+    });
+
+    it('retries a refused sound on the first tap only while its moment is close', async () => {
+      const refuse = () => Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+      jasmine.clock().mockDate(new Date(2026, 0, 1, 12, 0, 0));
+      engine.play.and.callFake(refuse);
+      service.syncPanel('p1', panelWith([{ assetId: 'amb-street', loop: true }], [sfx()] as any), {});
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(engine.play).toHaveBeenCalledTimes(2);
+
+      // The reader taps ten seconds later: the ambience starts, the bang is over.
+      engine.play.calls.reset();
+      engine.play.and.callFake((track: { id: string }) => { active.add(track.id); return Promise.resolve(); });
+      jasmine.clock().tick(10000);
+      gesture.set(true);
+      expect(engine.play.calls.allArgs().map((args) => args[0].id)).toEqual(['amb-street']);
+    });
+
+    it('retries a refused sound that is only just past', async () => {
+      const refuse = () => Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+      jasmine.clock().mockDate(new Date(2026, 0, 1, 12, 0, 0));
+      engine.play.and.callFake(refuse);
+      service.syncPanel('p1', panelWith(undefined, [sfx()] as any), {});
+      await Promise.resolve();
+      await Promise.resolve();
+      engine.play.calls.reset();
+      engine.play.and.returnValue(Promise.resolve());
+      jasmine.clock().tick(400);
+      gesture.set(true);
+      expect(engine.play).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'sfx-door' }));
+    });
+  });
+
   describe('stopAll', () => {
     it('stops active tracks and clears pending ones', () => {
       jasmine.clock().install();

@@ -119,6 +119,47 @@ describe('BubbleClockDirective', () => {
     expect(observerCallback).toBeNull(); // nothing observed
   });
 
+  describe('sound effects (schema 1.18 sfx layers)', () => {
+    const sfxPanel = (showAtMs?: number) =>
+      ({ layers: [{ id: 'bg', kind: 'image' }, { id: 'sfx-1', kind: 'sfx', text: { 'en-US': 'BOOM' }, showAtMs }], speechBubbles: [] }) as unknown as Panel;
+
+    it('follows the panel for an untimed sound effect: it appears when the panel is shown', () => {
+      host.panel = sfxPanel();
+      fixture.detectChanges();
+      expect(clock().state).toBe('waiting');
+      expect(clock().allDue).toBeTrue();
+      setShown(true);
+      expect(clock().state).toBe('running');
+    });
+
+    it('runs timed for a sound effect with showAtMs', () => {
+      host.panel = sfxPanel(400);
+      fixture.detectChanges();
+      expect(clock().state).toBe('waiting');
+      expect(clock().allDue).toBeFalse();
+      setShown(true);
+      expect(clock().state).toBe('running');
+      expect(clock().elapsed()).toBeLessThan(400);
+    });
+
+    it('restarts when a sound effect becomes timed', () => {
+      host.panel = sfxPanel();
+      fixture.detectChanges();
+      setShown(true);
+      host.panel = sfxPanel(400);
+      fixture.detectChanges();
+      expect(clock().state).toBe('waiting');
+      expect(clock().allDue).toBeFalse();
+    });
+
+    it('is done right away under reduced motion', () => {
+      host.panel = sfxPanel(400);
+      host.reducedMotion = true;
+      fixture.detectChanges();
+      expect(clock().state).toBe('done');
+    });
+  });
+
   it('is done right away under reduced motion, for static copies and in print renders', () => {
     host.reducedMotion = true;
     fixture.detectChanges();
