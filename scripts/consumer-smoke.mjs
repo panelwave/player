@@ -17,6 +17,10 @@
  *      build: it is in none of the files the page starts with, a work
  *      without sound effects never requests it, and a work with one loads it
  *      and draws the lettering.
+ *   5. The "Sound credits" sheet stays a chunk of its own as well: a work
+ *      whose sounds carry no attribution never requests it, and a work with
+ *      one requests it when the reader opens the sheet — a component the
+ *      host's build links, created at run time.
  *
  * The app is set up exactly as the package README describes (providers via
  * provideTranslateService, which ngx-translate 17 and 18 both have, i18n
@@ -222,6 +226,17 @@ export class App {
   const entry = withSfx.chapters[0].panels[withSfx.chapters[0].graph.entry];
   entry.layers.push({ kind: 'sfx', id: 'sfx-smoke', z: 9, text: { 'en-US': 'Boom' }, x: 120, y: 120, width: 640, height: 260 });
   writeJson(join(appDir, 'public', 'sfx-manifest.json'), withSfx);
+  // The same work with a sound that names its origin (format 1.18 `attribution`).
+  const withCredits = readJson(sampleManifest);
+  withCredits.assets = { ...withCredits.assets, catalog: [...(withCredits.assets?.catalog ?? [])] };
+  withCredits.assets.catalog.push({
+    id: 'aud-smoke',
+    category: 'audio',
+    role: 'sfx',
+    attribution: { title: 'Smoke test', author: 'Jane Doe', source: 'https://sounds.example.org/smoke', license: 'CC-BY-4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', required: true },
+    variants: [{ src: 'smoke.wav', mime: 'audio/wav' }],
+  });
+  writeJson(join(appDir, 'public', 'credits-manifest.json'), withCredits);
   if (extraManifest) copyFileSync(extraManifest, join(appDir, 'public', 'extra-manifest.json'));
 
   const angularJsonPath = join(appDir, 'angular.json');
@@ -247,11 +262,14 @@ export class App {
 
   // 5b. The sound-effect lettering must be a lazy chunk of the host's build.
   step('looking for the sound-effect chunk');
-  const sfxChunk = findSfxChunk(browserDir);
+  const sfxChunk = findLazyChunk(browserDir, SFX_ENGINE_MARKER, 'the sound-effect engine');
+  // 5c. So must the "Sound credits" sheet.
+  step('looking for the sound-credits chunk');
+  const creditsChunk = findLazyChunk(browserDir, SOUND_CREDITS_MARKER, 'the "Sound credits" sheet');
 
   // 6. Render it.
   step('rendering in headless Chromium');
-  const rendered = await renderCheck(browserDir, sfxChunk.file);
+  const rendered = await renderCheck(browserDir, sfxChunk.file, creditsChunk.file);
 
   const summary = {
     angular: versionOf('@angular/core'),
@@ -263,6 +281,7 @@ export class App {
     node: process.version,
     browserJsKB: Math.round(jsBytes / 1024),
     sfxChunk: `${sfxChunk.file} (${sfxChunk.bytes} B, lazy)`,
+    soundCreditsChunk: `${creditsChunk.file} (${creditsChunk.bytes} B, lazy)`,
     ...rendered,
     screenshot,
   };
@@ -275,12 +294,16 @@ export class App {
 /** A string only the sound-effect lettering engine (utils/comic-sfx.ts) has: the class of its SVG groups. */
 const SFX_ENGINE_MARKER = 'class="pw-sfx-';
 
+/** A string only the "Sound credits" sheet has: the id of its heading. */
+const SOUND_CREDITS_MARKER = 'pw-sound-credits-title';
+
 /**
- * The file of the host's build that holds the sound-effect lettering engine.
- * It must be exactly one, and none of the files the page starts with: the
- * scripts and preloads of index.html and everything they import statically.
+ * The file of the host's build that holds a part of the library that is
+ * loaded on demand (`what`, found by `marker`). It must be exactly one, and
+ * none of the files the page starts with: the scripts and preloads of
+ * index.html and everything they import statically.
  */
-function findSfxChunk(browserDir) {
+function findLazyChunk(browserDir, marker, what) {
   const read = (file) => readFileSync(join(browserDir, file), 'utf8');
   const scripts = readdirSync(browserDir).filter((f) => f.endsWith('.js'));
   const initial = new Set();
@@ -293,13 +316,13 @@ function findSfxChunk(browserDir) {
   for (const match of read('index.html').matchAll(/(?:src|href)="([^"]+\.js)"/g)) visit(match[1]);
   if (!initial.size) throw new Error('index.html references no script');
 
-  const withEngine = scripts.filter((file) => read(file).includes(SFX_ENGINE_MARKER));
-  if (withEngine.length !== 1) {
-    throw new Error(`the sound-effect engine should be in exactly one file of the build, found it in: ${withEngine.join(', ') || 'none'}`);
+  const holders = scripts.filter((file) => read(file).includes(marker));
+  if (holders.length !== 1) {
+    throw new Error(`${what} should be in exactly one file of the build, found it in: ${holders.join(', ') || 'none'}`);
   }
-  const [file] = withEngine;
+  const [file] = holders;
   if (initial.has(file)) {
-    throw new Error(`the sound-effect engine is in ${file}, which the page loads at start: the chunk is not lazy in this build`);
+    throw new Error(`${what} is in ${file}, which the page loads at start: the chunk is not lazy in this build`);
   }
   return { file, bytes: statSync(join(browserDir, file)).size };
 }
@@ -307,8 +330,12 @@ function findSfxChunk(browserDir) {
 /** 1x1 dark-blue PNG: stands in for every manifest image. */
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQkbP5DwACJgFuhbKafgAAAABJRU5ErkJggg==', 'base64');
 
-/** Serve the built app, drive it with Playwright, and screenshot it. `sfxChunkFile`: the lazy sound-effect chunk of the build. */
-async function renderCheck(root, sfxChunkFile) {
+/**
+ * Serve the built app, drive it with Playwright, and screenshot it.
+ * `sfxChunkFile`, `creditsChunkFile`: the lazy chunks of the build that hold
+ * the sound-effect lettering and the "Sound credits" sheet.
+ */
+async function renderCheck(root, sfxChunkFile, creditsChunkFile) {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.png': 'image/png', '.svg': 'image/svg+xml' };
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -338,8 +365,11 @@ async function renderCheck(root, sfxChunkFile) {
     page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     let sfxChunkRequests = 0;
+    let creditsChunkRequests = 0;
     page.on('request', (request) => {
-      if (new URL(request.url()).pathname.endsWith(`/${sfxChunkFile}`)) sfxChunkRequests++;
+      const path = new URL(request.url()).pathname;
+      if (path.endsWith(`/${sfxChunkFile}`)) sfxChunkRequests++;
+      if (path.endsWith(`/${creditsChunkFile}`)) creditsChunkRequests++;
     });
     // The sample manifest's art lives on picsum.photos; keep the test hermetic.
     await page.route((u) => u.hostname !== '127.0.0.1', (route) =>
@@ -394,6 +424,28 @@ async function renderCheck(root, sfxChunkFile) {
     result.sfxLettering = await page.locator('.t-frame pw-sfx-layer svg').getAttribute('aria-label');
     await settle();
     await page.screenshot({ path: screenshot.replace(/\.png$/, '-sfx.png') });
+    await failIfProblems();
+
+    // Neither work names the origin of a sound: nobody asked for the "Sound credits" sheet. A work that
+    // does offers it in Contents; the reader opening it there is what loads the chunk, once.
+    if (creditsChunkRequests) problems.push(`a work without attributions requested the sound-credits chunk ${creditsChunkFile}`);
+    await page.goto(`${url}?manifest=credits-manifest.json`);
+    await ready();
+    await page.locator('pw-player-shell [aria-label="Open table of contents"]').click();
+    const creditsEntry = page.locator('pw-toc-overlay .toc-footer .credits-btn');
+    await creditsEntry.waitFor({ state: 'visible', timeout: 15_000 });
+    if (creditsChunkRequests) problems.push('the sound-credits chunk was requested before the reader opened the sheet');
+    await creditsEntry.click();
+    const creditsSheet = page.locator('pw-sound-credits [role="dialog"]');
+    await creditsSheet.waitFor({ state: 'visible', timeout: 15_000 });
+    if (creditsChunkRequests !== 1) problems.push(`opening the sheet requested the sound-credits chunk ${creditsChunkRequests} times, expected once`);
+    result.soundCredits = (await creditsSheet.locator('li').first().innerText()).replace(/\s+/g, ' ').trim();
+    if (!/Smoke test.*Jane Doe.*CC BY 4\.0/.test(result.soundCredits)) problems.push(`the sheet does not show the credit: "${result.soundCredits}"`);
+    if ((await creditsEntry.innerText()).trim() !== 'Sound credits') problems.push('the "Sound credits" entry is not translated (i18n assets out of date?)');
+    await settle();
+    await page.screenshot({ path: screenshot.replace(/\.png$/, '-credits.png') });
+    await page.keyboard.press('Escape');
+    await creditsSheet.waitFor({ state: 'detached', timeout: 5_000 });
     await failIfProblems();
 
     // Optional second manifest (e.g. one with speech bubbles): loads, renders balloons, no errors.
