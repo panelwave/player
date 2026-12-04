@@ -446,7 +446,7 @@ async function renderCheck(root, sfxChunkFile, creditsChunkFile) {
     await creditsSheet.waitFor({ state: 'visible', timeout: 15_000 });
     if (creditsChunkRequests !== 1) problems.push(`opening the sheet requested the sound-credits chunk ${creditsChunkRequests} times, expected once`);
     result.soundCredits = (await creditsSheet.locator('li').first().innerText()).replace(/\s+/g, ' ').trim();
-    if (!/Smoke test.*Jane Doe.*CC BY 4\.0/.test(result.soundCredits)) problems.push(`the sheet does not show the credit: "${result.soundCredits}"`);
+    if (!/^Smoke test by Jane Doe .*CC BY 4\.0/.test(result.soundCredits)) problems.push(`the sheet does not show the credit: "${result.soundCredits}"`);
     if ((await creditsEntry.innerText()).trim() !== 'Sound credits') problems.push('the "Sound credits" entry is not translated (i18n assets out of date?)');
     await settle();
     await page.screenshot({ path: screenshot.replace(/\.png$/, '-credits.png') });

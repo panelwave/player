@@ -65,6 +65,8 @@ describe('SoundCreditsComponent', () => {
       const zap = row('aud-zap');
       expect(zap.querySelector('.n')?.textContent).toBe('Zap');
       expect(zap.querySelector('.a')?.textContent).toBe('by Jane Doe');
+      // read out or copied, the line has a real space between the two
+      expect(zap.querySelector('p')?.textContent).toBe('Zap by Jane Doe');
       const [licence, source] = Array.from(zap.querySelectorAll('a'));
       expect(licence.textContent?.trim()).toBe('CC BY 4.0');
       expect(licence.getAttribute('href')).toBe('https://creativecommons.org/licenses/by/4.0/');
