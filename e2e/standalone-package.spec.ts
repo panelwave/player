@@ -50,7 +50,35 @@ interface PackageOptions {
   jsonFiles?: boolean;
   config?: Record<string, unknown>;
   title?: string;
+  /** The work of the package (default: `manifest`). */
+  work?: unknown;
 }
+
+/**
+ * The same work with a sound effect (format 1.18) that appears a minute in.
+ * The library loads the lettering of sound effects with a dynamic import();
+ * in the package that code is part of main.js (no chunk file opens from disk).
+ */
+const sfxManifest = {
+  ...manifest,
+  panelwave: { version: '1.18.0', generator: 'panelwave-e2e/standalone' },
+  settings: { typography: { sfx_style: { fontFamily: 'sans-serif', enter: 'slam' } } },
+  chapters: [
+    {
+      ...manifest.chapters[0],
+      panels: {
+        ...manifest.chapters[0].panels,
+        pA: {
+          title: { 'en-US': 'First' },
+          layers: [
+            { kind: 'image', id: 'ly-pA-bg', assetId: 'img-a', z: 0 },
+            { kind: 'sfx', id: 'sfx-late', z: 2, text: { 'en-US': 'Krak' }, x: 200, y: 150, width: 700, height: 300, showAtMs: 60000 },
+          ],
+        },
+      },
+    },
+  ],
+};
 
 /** Build one package into a fresh temp dir (inside a sub-directory, like a web space folder). */
 function buildPackage(opts: PackageOptions = {}): { dir: string; base: string } {
@@ -65,11 +93,11 @@ function buildPackage(opts: PackageOptions = {}): { dir: string; base: string } 
   if (opts.inlineScript ?? true) {
     writeFileSync(
       join(dir, 'panelwave.js'),
-      `window.PANELWAVE_CONFIG = ${JSON.stringify(config)};\nwindow.PANELWAVE_MANIFEST = ${JSON.stringify(manifest)};\n`
+      `window.PANELWAVE_CONFIG = ${JSON.stringify(config)};\nwindow.PANELWAVE_MANIFEST = ${JSON.stringify(opts.work ?? manifest)};\n`
     );
   }
   if (opts.jsonFiles) {
-    writeFileSync(join(dir, 'panelwave.json'), JSON.stringify(manifest));
+    writeFileSync(join(dir, 'panelwave.json'), JSON.stringify(opts.work ?? manifest));
     writeFileSync(join(dir, 'panelwave.config.json'), JSON.stringify(config));
   }
   if (opts.title) {
@@ -173,6 +201,39 @@ test.describe('standalone player package', () => {
     } finally {
       server.close();
     }
+  });
+
+  test('sound effects are lettered from disk: their code is in main.js, no chunk file is asked for', async ({ page }) => {
+    const errors: string[] = [];
+    const scripts: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('request', (request) => {
+      if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname.split('/').pop() ?? '');
+    });
+    const { dir, base } = buildPackage({ work: sfxManifest });
+    cleanup.push(base);
+
+    await page.goto(pathToFileURL(join(dir, 'index.html')).href);
+    await expectPanelImageLoaded(page, 'ly-pA-bg');
+    // not due for a minute: the lettering code is there and holds it back
+    const lettering = page.locator('[data-layer-id="sfx-late"] pw-sfx-layer');
+    await expect(lettering).toHaveClass(/pw-sfx-hidden/);
+    expect([...scripts].sort()).toEqual(['main.js', 'panelwave.js', 'polyfills.js']);
+    expect(errors).toEqual([]);
+  });
+
+  test('a print render letters every sound effect at once, whatever its time', async ({ page }) => {
+    const { dir, base } = buildPackage({ work: sfxManifest, config: { print: true } });
+    cleanup.push(base);
+
+    await page.goto(pathToFileURL(join(dir, 'index.html')).href);
+    await expectPanelImageLoaded(page, 'ly-pA-bg');
+    const lettering = page.locator('[data-layer-id="sfx-late"] pw-sfx-layer');
+    await expect(lettering.locator('svg .pw-sfx-lettering')).toBeVisible();
+    await expect(lettering.locator('svg')).toHaveAttribute('aria-label', 'KRAK');
+    await expect(lettering).not.toHaveClass(/pw-sfx-hidden/);
+    // print is static: no entrance
+    expect(await lettering.evaluate((el) => el.getAnimations().length)).toBe(0);
   });
 
   test('?locale= picks a work locale', async ({ page }) => {

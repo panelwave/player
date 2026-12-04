@@ -396,8 +396,12 @@ A layer of `kind: "sfx"` is a sound effect: a word as display lettering with an 
 - **Fonts** are named by family, like balloon fonts. Declare a face the host does not provide as a `font` catalog item; the player loads it when a sound effect uses it. Until the face is there the lettering stays hidden (at most 1.5 s), then it is drawn in the fallback.
 - **Time and sound:** `showAtMs` follows the panel clock of timed balloons; the sound (`assetId`, an audio catalog item) plays once on the SFX bus at `showAtMs + soundOffsetMs`. Readers silence it with the SFX toggle; the lettering stays.
 - **Rotation:** `rotation` turns the layer about the centre of its box — since this release for every layer kind.
+- **Loaded on demand:** the lettering engine and what draws a sound effect are a chunk of their own (`fesm2022/panelwave-player-sfx-lettering-<hash>.mjs`, about 7.5 KB minified + gzipped) behind a dynamic `import()`. Your bundler keeps it a lazy chunk; a work without sound effects never requests it. The player asks for it when a manifest with a `sfx` layer is loaded, so it is there before the first one shows; print renders wait for it. Faces and sounds of the sound effects on the next panels are fetched ahead with the artwork.
+- **Drawing sound effects yourself:** `const engine = await loadSfxEngine()` gives the engine (`resolveSfxStyle`, `layoutSfx`, `sfxPaintToSvg`, `sfxPaintToSvgElement`, `canvasSfxMeasure`, …, typed as `SfxEngine`); its types (`SfxPaint`, `ResolvedSfxStyle`, …) are exported as usual.
 
 Players before the 1.18 release skip `sfx` layers.
+
+For contributors: the chunk (`components/layers/sfx-layer/sfx-lettering.ts`, loaded by `utils/sfx-loader.ts`) may import from the rest of the library only what `public-api.ts` exports. Anything else makes the bundler move the whole library into a shared chunk behind a re-exporting entry file — the `size-limit` workflow fails on that. `sfx-layer.perf.spec.ts` prints what the lettering costs (`npx ng test player --watch=false --browsers=ChromeHeadless --include "**/sfx-layer.perf.spec.ts"`, lines starting `[sfx-perf]`).
 
 ## 📦 Standalone package (self-hosting)
 
@@ -650,9 +654,9 @@ cd dist/player && npm pack --dry-run
 |---|---|---|
 | `ci.yml` | push to `master`, PRs | lint, unit tests with coverage, embed loader (tests, type check, 6 KB gzip budget), library build, Playwright E2E (in the `mcr.microsoft.com/playwright` image, whose tag must match the locked `@playwright/test` version) |
 | `ci.yml` (reader / standalone steps) | same | lints, tests and builds the public reader app (`projects/reader`) and the standalone player (`projects/standalone`, incl. its classic-script build guards) after the library build |
-| `ci.yml` (`consumer-smoke`) | same | matrix over Angular 21 and 22: installs the built library into a fresh app of that major and renders a work (same Playwright image as E2E) |
+| `ci.yml` (`consumer-smoke`) | same | matrix over Angular 21 and 22: installs the built library into a fresh app of that major and renders a work (same Playwright image as E2E); also checks that the sound-effect lettering stays a lazy chunk of that app's build, requested only by a work with a sound effect |
 | `demo-pages.yml` | push to `master` | builds the demo app and deploys it to [panelwave.github.io/player](https://panelwave.github.io/player/) |
-| `size-limit.yml` | PRs | fails when the FESM bundle, minified + gzipped (what a host ships), exceeds 195 KB |
+| `size-limit.yml` | PRs | fails when the FESM entry file (`fesm2022/panelwave-player.mjs`), minified + gzipped (what a host ships), exceeds 195 KB; reports the chunks loaded on demand (sound-effect lettering) and fails when the entry file is no longer the library itself |
 | `release.yml` | manual | npm release (above) |
 
 ---
@@ -939,7 +943,7 @@ chore: Build/tooling changes
 
 | Metric | Target | Guarded by | Last measured |
 |--------|--------|------------|---------------|
-| Bundle size (minified + gzipped) | ≤195KB | `size-limit` workflow on every PR (fails above budget) | 186KB (2026-12-03) |
+| Bundle size (minified + gzipped) | ≤195KB | `size-limit` workflow on every PR (fails above budget) | 194KB entry file, plus 7.5KB loaded only by works with sound effects (2026-12-04) |
 | Lighthouse Performance | >85 | manual run | desktop ✓; mobile 74, accepted for 1.0 (2026-09-26) |
 | Accessibility | no serious/critical axe violations | `e2e/accessibility.spec.ts` (every modal, overlay and view) | ✓ in CI |
 | Test Coverage | >80% statements | coverage report uploaded by CI | 80.4% (2026-09-27); 2154 unit specs (2026-10-28) |

@@ -29,9 +29,33 @@ semver. The reader-facing product changelog lives on the docs site
     hide sound effects.
   - `visibleIf` applies; clicks pass through the lettering; the accessible
     name is the layer's `alt`, else the word.
-  - Exports: `SfxLayerComponent`, the engine (`resolveSfxStyle`,
-    `layoutSfx`, `sfxPaintToSvg`, …), `sfx-utils`, the types `SfxLayer`,
-    `SfxStyle`, `AssetAttribution`. Demo work **Sound Effects**.
+  - **Loaded on demand.** The lettering engine and what draws a sound effect
+    are a chunk of their own
+    (`fesm2022/panelwave-player-sfx-lettering-<hash>.mjs`, about 7.5 KB
+    minified + gzipped): a work without sound effects never downloads it.
+    The chunk is asked for as soon as a manifest with a `sfx` layer is
+    loaded (`ManifestService.usesSfx()`), print renders wait for it, and the
+    standalone package carries it inside `main.js`. The main bundle is
+    194 KB with sound effects (192 KB before them, budget 195 KB).
+  - **Cheap to show.** A sound effect is laid out when its word, style, box,
+    language or font changes — not for a clock transition, a zoom or a
+    change detection that changed nothing — and only once its panel is
+    shown. One listener on `document.fonts` serves all of them; a face that
+    arrives re-draws only the sound effects lettered in it. The entrances
+    are Web Animations on transform, opacity and clip that leave nothing on
+    the element (`pw-sfx-enter-<name>` marks a running one).
+  - **On time.** The faces and the sounds of the sound effects on the next
+    panels are fetched while the reader is on the panel before, like the
+    artwork (not with `settings.preload.strategy: "none"`, not for a panel
+    the paywall locks); a sound timed later than its panel is fetched when
+    the panel is entered (`AudioEngineService.prepare`). While the reader
+    has sound effects or everything muted, their sounds are neither fetched
+    nor started.
+  - Exports: `SfxLayerComponent` (the host element), `loadSfxEngine()` for
+    the engine (`resolveSfxStyle`, `layoutSfx`, `sfxPaintToSvg`, … — it
+    loads the chunk), `sfx-utils`, `seedHash` / `seededRandom`, the types
+    `SfxLayer`, `SfxStyle`, `SfxEngine`, `AssetAttribution`. Demo work
+    **Sound Effects**.
 - **Asset attribution (format 1.18).** `AssetCommon.attribution` (title,
   author, source, licence, `required`) is typed; a credits view follows.
 

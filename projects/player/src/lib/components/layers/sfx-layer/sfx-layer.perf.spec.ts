@@ -150,30 +150,40 @@ describe('sound effects: cost of the lettering (measurement)', () => {
     const fixture = mount();
     const host = fixture.componentInstance;
     const mounted = measure(`mount ${PAGE} sound effects`, () => fixture.detectChanges());
-    expect(mounted.domWrites).toBe(PAGE);
+    expect([mounted.layouts, mounted.domWrites]).toEqual([PAGE, PAGE]);
 
-    measure('100 change detections, nothing changed', () => {
+    const idle = measure('100 change detections, nothing changed', () => {
       for (let i = 0; i < 100; i++) { host.tick++; fixture.detectChanges(); }
     });
-    measure('20 × the same layers as new objects (panel resolved again)', () => {
+    const again = measure('20 × the same layers as new objects (panel resolved again)', () => {
       for (let i = 0; i < 20; i++) { host.layers = makeLayers(); fixture.detectChanges(); }
     });
-    measure('10 × a font arrives that no sound effect uses', () => {
+    const unrelated = measure('10 × a font arrives that no sound effect uses', () => {
       for (let i = 0; i < 10; i++) fontsDone('Unrelated Face');
     });
-    measure('the face of one sound effect arrives', () => fontsDone('PerfFace'));
-    measure('another language', () => { host.locale = 'de-DE'; fixture.detectChanges(); });
+    for (const row of [idle, again, unrelated]) {
+      expect([row.layouts, row.measures, row.domWrites]).withContext(row.scenario).toEqual([0, 0, 0]);
+    }
+    // One sound effect is lettered in this face: one layout; the drawing is the same, so nothing is written.
+    const face = measure('the face of one sound effect arrives', () => fontsDone('PerfFace'));
+    expect([face.layouts, face.domWrites]).toEqual([1, 0]);
+    // The work has the words in one language only: the same word, nothing to do.
+    const language = measure('another language', () => { host.locale = 'de-DE'; fixture.detectChanges(); });
+    expect([language.layouts, language.domWrites]).toEqual([0, 0]);
   });
 
   it('a page of sound effects on a panel that is not shown yet, then shown', () => {
     const clock = new BubbleClock();
     clock.markAllDue();
     const fixture = mount(clock);
-    measure(`mount ${PAGE} sound effects, panel not shown`, () => fixture.detectChanges());
-    measure('the panel is shown (clock starts)', () => clock.start());
-    measure('clock paused and resumed 20 ×', () => {
+    const waiting = measure(`mount ${PAGE} sound effects, panel not shown`, () => fixture.detectChanges());
+    expect([waiting.layouts, waiting.domWrites]).toEqual([0, 0]);
+    const shown = measure('the panel is shown (clock starts)', () => clock.start());
+    expect([shown.layouts, shown.domWrites]).toEqual([PAGE, PAGE]);
+    const paused = measure('clock paused and resumed 20 ×', () => {
       for (let i = 0; i < 20; i++) { clock.pause(); clock.start(); }
     });
+    expect([paused.layouts, paused.domWrites]).toEqual([0, 0]);
     expect(fixture.nativeElement.querySelectorAll('pw-sfx-layer svg').length).toBe(PAGE);
   });
 });

@@ -100,17 +100,21 @@ npm run build:standalone -- --skip-lib
 npm run test:standalone-build         # unit tests of the build script's rules
 ```
 
-The Angular build emits `<script type="module">` although the bundles contain
-no `import`/`export`. Browsers refuse module scripts from `file://`, so
-`scripts/build-standalone.mjs`:
+The Angular build emits `<script type="module">`, and it splits what the
+player library loads on demand (the lettering of sound effects, behind a
+dynamic `import()`) into chunk files. Browsers refuse module scripts — and
+with them every chunk — from `file://`, so `scripts/build-standalone.mjs`:
 
-- rewrites the tags to classic `defer` scripts under `player/`,
+- bundles `main.js` and its chunk files back into **one** `main.js` (esbuild,
+  `inlineChunks`): the code loaded on demand elsewhere is simply part of the
+  page here, and the `import()` is a promise that is resolved already,
+- rewrites the tags to classic `defer` scripts under `player/` and drops the
+  `modulepreload` of the chunk,
 - wraps `main.js` and `polyfills.js` in a strict-mode IIFE — as classic
   scripts their top-level `var`s would otherwise become `window` properties
   and collide with built-ins such as `window.name` (which coerces to a string),
-- **fails the build** if a bundle ever needs real module semantics (top-level
-  `import`/`export`, `import.meta`, dynamic `import()`) or the build emits lazy
-  chunks.
+- **fails the build** if a bundle still needs real module semantics afterwards
+  (top-level `import`/`export`, `import.meta`, dynamic `import()`).
 
 UI translations are bundled into `main.js` (`BundledTranslateLoader`), so the
 page makes no request besides the work and its media.
