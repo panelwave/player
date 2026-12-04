@@ -104,8 +104,8 @@ npm run test:standalone-build         # unit tests of the build script's rules
 ```
 
 The Angular build emits `<script type="module">`, and it splits what the
-player library loads on demand (the lettering of sound effects, behind a
-dynamic `import()`) into chunk files. Browsers refuse module scripts — and
+player library loads on demand (the lettering of sound effects and the "Sound
+credits" sheet, each behind a dynamic `import()`) into chunk files. Browsers refuse module scripts — and
 with them every chunk — from `file://`, so `scripts/build-standalone.mjs`:
 
 - bundles `main.js` and its chunk files back into **one** `main.js` (esbuild,

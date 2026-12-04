@@ -35,9 +35,10 @@ semver. The reader-facing product changelog lives on the docs site
     minified + gzipped): a work without sound effects never downloads it.
     The chunk is asked for as soon as a manifest with a `sfx` layer is
     loaded (`ManifestService.usesSfx()`), print renders wait for it, and the
-    standalone package carries it inside `main.js`. The entry file measures
-    193 KB in the size check (199 KB with the lettering inside it, 191 KB
-    before sound effects; budget 195 KB).
+    standalone package carries it inside `main.js`. With sound effects the
+    entry file measured 193 KB in the size check (199 KB with the lettering
+    inside it, 191 KB before them); with the sound credits below it is
+    194 KB (budget 195 KB).
   - **Cheap to show.** A sound effect is laid out when its word, style, box,
     language or font changes — not for a clock transition, a zoom or a
     change detection that changed nothing — and only once its panel is
@@ -57,8 +58,52 @@ semver. The reader-facing product changelog lives on the docs site
     loads the chunk), `sfx-utils`, `seedHash` / `seededRandom`, the types
     `SfxLayer`, `SfxStyle`, `SfxEngine`, `AssetAttribution`. Demo work
     **Sound Effects**.
-- **Asset attribution (format 1.18).** `AssetCommon.attribution` (title,
-  author, source, licence, `required`) is typed; a credits view follows.
+- **Sound credits (format 1.18).** An audio catalog item may say where its
+  sound comes from (`AssetCommon.attribution`: title, author, source,
+  licence, licence address, changes, `required`). `required: true` means the
+  licence demands the credit (CC BY): whoever plays the sound must make it
+  reachable for the audience. The player does that with a **Sound credits**
+  sheet (`pw-sound-credits`).
+  - **What it lists:** every audio item whose attribution names a title, an
+    author, a source or a licence — title and author, the licence
+    (`CC-BY-4.0` reads "CC BY 4.0") and the source as links, the note on
+    changes. Required credits come first, each group by title: the order of
+    the CMS exports (`CREDITS-sounds.txt` of a package, the credits card of
+    a video).
+  - **Where:** an entry in the settings sheet (under Audio) and at the foot
+    of the contents overlay — only for a work that has such sounds.
+  - **Links:** only `http(s)` addresses become links; they open in a new tab
+    with `rel="noopener noreferrer"`. Any other source is shown as text, any
+    other licence address is left out.
+  - **Dialog:** Esc, the close button or a press on the backdrop closes it.
+    It lies over the sheet it was opened from, which keeps its state
+    (unsaved settings survive the visit): Tab stays inside, no key reaches
+    the sheet below or the story, the focus returns to the entry, and a long
+    list scrolls with the keyboard.
+  - **Hosts:** the new input `showSoundCredits` (default `true`) switches
+    the two entries off for a host that prints the credits itself;
+    `openSoundCredits()` / `closeSoundCredits()` on the shell open the sheet
+    from a host's own menu. `loadSoundCredits()` gives the list the sheet
+    shows (`soundCredits(manifest)`: `SoundCredit[]`), `licenseLabel` and
+    the sheet's component; `manifestHasSoundCredits(manifest)` and
+    `isCreditedSound(item)` answer without loading anything.
+  - **Loaded on demand.** The sheet and its list are a chunk of their own
+    (`fesm2022/panelwave-player-sound-credits-sheet-<hash>.mjs`, 3.0 KB
+    minified + gzipped), fetched when a reader opens the sheet. A work
+    without attributions never asks for it; the standalone package carries
+    it inside `main.js`. The entries, the loader and the outlet cost the
+    entry file 1.1 KB.
+  - **Texts:** `sound_credits.*` in `assets/i18n/en.json` and `de.json`;
+    English is built into the chunk for hosts whose copy of these files is
+    older.
+  - **Reader app:** leaves the entries on. Its page is the player and
+    nothing around it — no creators, no imprint — so the sheet is where a
+    reader finds the credits.
+  - Demo work **Sound Effects** names its three sounds; the demo app's
+    `?soundCredits=0` shows a host that switched the entries off. E2E
+    `sound-credits.spec.ts` (also from disk in the standalone package); the
+    consumer smoke checks that the chunk stays lazy in a host's build
+    (Angular 21 and 22).
 
 - **Panel footnotes and sources (format 1.17).** `Panel.footnotes` holds
   notes and source references; the top-level `sources` list holds sources

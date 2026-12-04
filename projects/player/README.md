@@ -218,6 +218,7 @@ You can also pass a manifest object instead of a URL: `[manifest]="manifest"`
 | `entitlementEndpoint` / `readerToken` | `string` | | Let the player fetch the snapshot itself (`{workId}` is substituted) |
 | `imageCacheBudgetMb` | `number` | `100` | Decoded-image cache budget; lower it when several players share a page |
 | `loadManifestFonts` | `boolean` | `true` | Register the web fonts the manifest declares (format 1.17 `font` catalog items); a family the host page declares wins |
+| `showSoundCredits` | `boolean` | `true` | Offer the **Sound credits** sheet (Settings and the foot of Contents) when the work's sounds carry an `attribution` (format 1.18). Turn it off only when your page shows these credits itself: a credit the licence demands (CC BY) must stay reachable |
 | `trackingContext` | `Record<string, string \| number \| boolean>` | | Extra fields for the analytics `session_start` event |
 
 Inputs may change after init: a new `manifest` / `manifestUrl` reloads the

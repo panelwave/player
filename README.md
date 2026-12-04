@@ -127,6 +127,8 @@ All configuration is passed as individual inputs on the shell component (see [Co
 - **Audio Engine** - WebAudio mixer with 4 channels (ambient, music, voiceover, SFX)
 - **Timeline Audio** - `chapter.sequenceAudio` music and ambience follow the reader at the offset of the panel being entered, keep playing inside their range and fade out on leaving it; `span: 'work'` continues across chapters (`SequenceAudioService`)
 - **Spoken Lines** - a balloon's `audioAssetId` plays when the balloon appears, one line after another in reading order, in the reader's language (one `AudioVariant` per `locale`; a line without a take in the reader's language stays silent). The **Voices** toggle (`settings.ui.voicesDefault`, off unless the work sets it) lets readers listen without reading, and a tap on a balloon replays its line (format 1.12)
+- **Sound Effects** (format 1.18) - `sfx` layers: a word as display lettering fitted to its box, styled by the work's SFX style sheet, appearing on the panel clock with its sound; the lettering engine loads on demand ([details](#sound-effects-format-118))
+- **Sound Credits** (format 1.18) - a sheet that names the sounds whose catalog item carries an `attribution` — author, licence, source — required credits first; reached from Settings and Contents, loaded on demand, switched off by hosts that print the credits themselves ([details](#sound-credits-format-118))
 - **Video Controller** - Single active video policy with state management
 
 ### ✅ Internationalization
@@ -221,7 +223,7 @@ panelwave-player/
 │   │       │   ├── overlays/         # Hotspots, speech bubbles, paywall, age gate, …
 │   │       │   ├── locked-panel/     # Placeholder for gated panels
 │   │       │   ├── toolbar/          # Bottom controls (adaptive)
-│   │       │   ├── modals/           # Settings, ToC, language, share, extras, …
+│   │       │   ├── modals/           # Settings, ToC, language, share, extras, sound credits (a chunk of its own), …
 │   │       │   ├── icon/             # Inline Lucide SVG icons (pw-icon)
 │   │       │   ├── plugin-sandbox/   # Sandboxed plugin host
 │   │       │   └── helpers/          # Shared UI elements
@@ -415,6 +417,32 @@ Players before the 1.18 release skip `sfx` layers.
 
 For contributors: the chunk (`components/layers/sfx-layer/sfx-lettering.ts`, loaded by `utils/sfx-loader.ts`) may import from the rest of the library only what `public-api.ts` exports. Anything else makes the bundler move the whole library into a shared chunk behind a re-exporting entry file — the `size-limit` workflow fails on that. `sfx-layer.perf.spec.ts` prints what the lettering costs (`npx ng test player --watch=false --browsers=ChromeHeadless --include "**/sfx-layer.perf.spec.ts"`, lines starting `[sfx-perf]`).
 
+### Sound credits (format 1.18)
+
+An audio catalog item may say where its sound comes from:
+
+```json
+{ "id": "aud-door-slam", "category": "audio", "role": "sfx",
+  "attribution": { "title": "Door slam", "author": "Jane Doe",
+    "source": "https://sounds.example.org/jane/door-slam",
+    "license": "CC-BY-4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "changes": "converted and normalised", "required": true },
+  "variants": [{ "src": "sfx/door-slam.mp3", "mime": "audio/mpeg" }] }
+```
+
+`required: true` means the licence demands the credit (CC BY): whoever plays the sound must make the credit reachable for the audience. The player does that with a **Sound credits** sheet.
+
+- **What it lists:** every `audio` catalog item whose `attribution` names a title, an author, a source or a licence — title and author, the licence (`CC-BY-4.0` reads "CC BY 4.0") linked to `licenseUrl`, the source as a link, the note on changes. Required credits come first; each group is ordered by title. The CMS exports (`CREDITS-sounds.txt` of a package, the credits card of a video) list the sounds in the same order.
+- **Where readers find it:** an entry **Sound credits** in the settings sheet (under Audio) and at the foot of the contents overlay. The entries are there only when the work has such sounds.
+- **Links:** only `http(s)` addresses become links; they open in a new tab with `rel="noopener noreferrer"`. A source that is anything else — `javascript:`, a plain note — is shown as text; a licence address that is anything else is left out.
+- **A dialog like the others:** Esc, the close button or a press beside the sheet closes it. It lies over the sheet it was opened from, which keeps its state: Tab stays inside the sheet, no key reaches the sheet below or the story, and closing it returns the focus to the entry. A long list scrolls with the keyboard.
+- **Loaded on demand:** the sheet and its list are a chunk of their own (`fesm2022/panelwave-player-sound-credits-sheet-<hash>.mjs`, about 3 KB minified + gzipped) that is fetched when a reader opens the sheet. A work without attributions never requests it. Its texts are in the i18n files (`sound_credits.*`, English and German), with English built in.
+- **Hosts that print the credits themselves** set `[showSoundCredits]="false"`: the two entries disappear. Do this only when your page shows the credits — a required credit must stay reachable. `const { soundCredits, licenseLabel } = await loadSoundCredits()` gives the list the sheet shows (`SoundCredit[]`: `title`, `author`, `source`, `sourceUrl`, `license`, `licenseUrl`, `changes`, `required`); `manifestHasSoundCredits(manifest)` and `isCreditedSound(item)` answer without loading anything. A host with a menu of its own opens the sheet with `shell.openSoundCredits()`.
+
+The demo work **Sound Effects** names its three sounds (`?soundCredits=0` on the demo app switches the entries off). The public reader leaves them on — see [Reader app](#reader-app).
+
+For contributors: the chunk is `components/modals/sound-credits/sound-credits-sheet.ts` (the sheet and `sound-credits-list.ts`), loaded by `utils/sound-credits.ts`. The rule of the sound-effect chunk applies: it may import from the rest of the library only what `public-api.ts` exports. Do not export the sheet's class by name, not even as a type — the typings would list it as a value the entry file does not have; hosts get it from `loadSoundCredits()`.
+
 ## 📦 Standalone package (self-hosting)
 
 `npm run build:standalone` builds a ready-to-host player page into
@@ -512,6 +540,7 @@ The player renders **PanelWave manifest format 1.17** (the schema lives at `sche
 | 1.15 | Distribution metadata in `meta` and the top-level `distribution` block | ➖ read and ignored (not needed to render) |
 | 1.16 | Scroll text reading layout (`ScrollTextLayer.layout: "reading"`, `---` column break) | ✅ |
 | 1.17 | Panel footnotes (`Panel.footnotes`) and the work's source list (`sources`): numbered marks on a balloon, at a point or in the panel corner, numbered through the chapter for the page format shown; the footnote sheet, the "Notes & sources" overview, the Footnotes toggle (`settings.ui.footnotesDefault`, `ui.controls.showFootnotesToggle`), `footnoteOpen` tracking; print renders draw the marks with `printOptions.footnotes: "show"`; balloon styles (`strokeStyle`, `fillFade`, `fillOpacity`); fonts the work declares (`font` catalog items, `assets.base.fontsBase`) | ✅ |
+| 1.18 | Sound effects (`sfx` layers: lettering fitted to its box from the work's SFX style sheet, `showAtMs` on the panel clock, a sound on the SFX bus) and static `rotation` for every layer kind; asset `attribution` on audio catalog items, shown in the "Sound credits" sheet (`showSoundCredits`) | ✅ |
 
 ---
 
@@ -577,6 +606,8 @@ npx ng serve reader            # http://localhost:4300/?manifest=<url>[&embed=1]
 npx ng test reader --watch=false --browsers=ChromeHeadless
 npx ng build reader --base-href /
 ```
+
+**Sound credits on the reader page.** The page is the player and nothing around it: the app mounts `<pw-player-shell>` full-window, and the HTML the server renders carries the title (work – team) and the link-preview tags, no visible text. It shows a work's creators nowhere, so there is no place of the page's own to print sound credits next to them. A reader finds them in the player's **Sound credits** sheet (Contents → foot, or Settings → Audio), and the reader app leaves `showSoundCredits` at its default — switching the entries off would leave a credit the licence demands with no place a reader can reach (`reader.component.spec.ts` holds this). A page that later prints the work's creators and the sound credits itself can then pass `[showSoundCredits]="false"`.
 
 ### Testing
 
@@ -666,9 +697,9 @@ cd dist/player && npm pack --dry-run
 |---|---|---|
 | `ci.yml` | push to `master`, PRs | lint, unit tests with coverage, embed loader (tests, type check, 6 KB gzip budget), library build, Playwright E2E (in the `mcr.microsoft.com/playwright` image, whose tag must match the locked `@playwright/test` version) |
 | `ci.yml` (reader / standalone steps) | same | lints, tests and builds the public reader app (`projects/reader`) and the standalone player (`projects/standalone`, incl. its classic-script build guards) after the library build |
-| `ci.yml` (`consumer-smoke`) | same | matrix over Angular 21 and 22: installs the built library into a fresh app of that major and renders a work (same Playwright image as E2E); also checks that the sound-effect lettering stays a lazy chunk of that app's build, requested only by a work with a sound effect |
+| `ci.yml` (`consumer-smoke`) | same | matrix over Angular 21 and 22: installs the built library into a fresh app of that major and renders a work (same Playwright image as E2E); also checks that the sound-effect lettering stays a lazy chunk of that app's build, requested only by a work with a sound effect, and the "Sound credits" sheet one that is requested when a reader opens it |
 | `demo-pages.yml` | push to `master` | builds the demo app and deploys it to [panelwave.github.io/player](https://panelwave.github.io/player/) |
-| `size-limit.yml` | PRs | fails when the FESM entry file (`fesm2022/panelwave-player.mjs`), minified + gzipped (what a host ships), exceeds 195 KB; reports the chunks loaded on demand (sound-effect lettering) and fails when the entry file is no longer the library itself |
+| `size-limit.yml` | PRs | fails when the FESM entry file (`fesm2022/panelwave-player.mjs`), minified + gzipped (what a host ships), exceeds 195 KB; reports the chunks loaded on demand (sound-effect lettering, sound credits) and fails when the entry file is no longer the library itself |
 | `release.yml` | manual | npm release (above) |
 
 ---
@@ -892,6 +923,7 @@ constructor(private playerState: PlayerStateService) {
 | `pauseAutoplayWhenHidden` | `boolean` | `true` | Suspend autoplay while the player is less than half on screen or its tab is hidden |
 | `imageCacheBudgetMb` | `number` | `100` | Decoded-image cache budget (lower it with several players on one page) |
 | `loadManifestFonts` | `boolean` | `true` | Register the web fonts the manifest declares (format 1.17 `font` catalog items) — see [Fonts the work declares](#fonts-the-work-declares-format-117) |
+| `showSoundCredits` | `boolean` | `true` | Offer **Sound credits** in the settings sheet and at the foot of the contents overlay when the work's sounds carry an `attribution` (format 1.18). Turn it off only when your page shows these credits itself — see [Sound credits](#sound-credits-format-118) |
 | `trackingContext` | `Record<string, string \| number \| boolean>` | — | Extra fields for the analytics `session_start` event (e.g. `embedHost` for chapter embeds) |
 | `themeOverride` | `PwThemeOverride \| null` | — | Host-side widget theme on top of the manifest's `ui.theme` (format 1.10+); fields set here win, the manifest is not changed |
 
@@ -955,7 +987,7 @@ chore: Build/tooling changes
 
 | Metric | Target | Guarded by | Last measured |
 |--------|--------|------------|---------------|
-| Bundle size (minified + gzipped) | ≤195KB | `size-limit` workflow on every PR (fails above budget) | 193KB entry file, plus 7.5KB loaded only by works with sound effects (2026-12-04) |
+| Bundle size (minified + gzipped) | ≤195KB | `size-limit` workflow on every PR (fails above budget) | 194KB entry file, plus what is loaded on demand: 7.5KB by works with sound effects, 3KB when a reader opens the sound credits (2026-12-04) |
 | Lighthouse Performance | >85 | manual run | desktop ✓; mobile 74, accepted for 1.0 (2026-09-26) |
 | Accessibility | no serious/critical axe violations | `e2e/accessibility.spec.ts` (every modal, overlay and view) | ✓ in CI |
 | Test Coverage | >80% statements | coverage report uploaded by CI | 80.4% (2026-09-27); 2154 unit specs (2026-10-28) |

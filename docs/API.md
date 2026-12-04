@@ -48,6 +48,7 @@ rules (graph, variables, paywall, tracking) into behaviour.
 | `trackingContext` | `Record<string, string \| number \| boolean>` | — | Extra fields of the analytics `session_start` event — the reader app sends `{ embedHost }` (origin of the embedding page) for embeds. Read on (re)load. |
 | `imageCacheBudgetMb` | `number` | `100` | Decoded-image cache budget in MB. Each iframe has its own cache, so chapter embeds use a smaller one (32). |
 | `loadManifestFonts` | `boolean` | `true` | Register the manifest's `font` catalog items (format 1.17) as `FontFace`s before the first render; downloaded on first use, print renders wait for them (8 s). Off for hosts that serve every font themselves. |
+| `showSoundCredits` | `boolean` | `true` | Offer the "Sound credits" sheet — an entry in the settings sheet and at the foot of the contents overlay — when the work's audio catalog items carry an `attribution` (format 1.18). Off for hosts that print these credits themselves; a credit the licence demands (`required: true`, CC BY) must stay reachable for the audience. |
 | `themeOverride` | `PwThemeOverride` (`UITheme`) \| `null` | — | Widget theme on top of the manifest's `ui.theme` (format 1.10): fields set here win, e.g. a live theme preview. Applied live. |
 
 Inputs may change after init: `manifest` / `manifestUrl` reload the work
@@ -94,6 +95,12 @@ content reacts at once, `variableChange` fires; the reading position is kept.
 `navigateToPanel(chapterId, panelId)` / `hideCover()` / `setAudioEnabled(on)`
 / `onLocaleChange(locale)` — the public hooks the embed bridge
 (`docs/EMBED_PROTOCOL.md`) drives.
+
+`openSoundCredits()` / `closeSoundCredits()` — open or close the "Sound
+credits" sheet (format 1.18); the first call fetches its chunk. For hosts
+that hide the player's entries (`showSoundCredits: false`) and offer the
+sheet from a menu of their own. Does nothing for a work without credits;
+`hasSoundCredits`, `soundCreditsOffered` and `soundCreditsOpen` tell the state.
 
 ### Device-local state
 
@@ -144,6 +151,19 @@ bridge.disconnect();                                  // on destroy
 
 Every modal follows the same contract: `visible` input, `close` output,
 Escape and backdrop click close it.
+
+### Loaded on demand
+
+Two parts of the library are chunks of their own, reached through a loader
+instead of an export, so a host's bundler keeps them out of its first load:
+
+| Loader | Gives | Fetched |
+|--------|-------|---------|
+| `loadSfxEngine()` | `SfxEngine`: the lettering engine of sound effects (`resolveSfxStyle`, `layoutSfx`, `sfxPaintToSvg`, …) for hosts that draw them themselves | by the player when a manifest with a `sfx` layer is loaded |
+| `loadSoundCredits()` | `SoundCreditsKit`: `soundCredits(manifest)` (the `SoundCredit[]` the sheet lists: audio catalog items with an `attribution`, required credits first), `licenseLabel(id)` and `SoundCreditsComponent` (`pw-sound-credits`: input `credits`, output `close`) | when a reader opens the "Sound credits" sheet |
+
+`manifestHasSoundCredits(manifest)` and `isCreditedSound(item)` are part of
+the main bundle and answer without loading anything.
 
 ## Services
 
