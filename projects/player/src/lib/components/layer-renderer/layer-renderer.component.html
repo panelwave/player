@@ -5,6 +5,7 @@
   [style.transform]="getTransformStyle()"
   [class.interactive]="isInteractive() && !isWidget()"
   [class.layer-widget]="isWidget()"
+  [class.layer-sfx]="isSfx()"
   [attr.data-layer-id]="layer.id"
   [attr.data-layer-kind]="layer.kind"
   [attr.data-pw-widget]="isWidget() ? layer.kind : null"
@@ -64,6 +65,17 @@
       [ngStyle]="getTextStyles()"
       [innerHTML]="getTextContent()">
     </div>
+  }
+
+  <!-- Sound effect (schema 1.18): lettering fitted to the layer box -->
+  @if (isSfx()) {
+    @let box = sfxBox();
+    <pw-sfx-layer
+      [layer]="$any(layer)"
+      [locale]="locale"
+      [boxWidth]="box.width"
+      [boxHeight]="box.height"
+      [reducedMotion]="reducedMotion" />
   }
 
   <!-- Content widget layers (schema 1.10+); in print renders laid out at

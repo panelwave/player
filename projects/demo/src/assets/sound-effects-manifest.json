@@ -1,0 +1,152 @@
+{
+  "panelwave": {
+    "version": "1.18.0",
+    "schema": "https://panelwave.org/schema/1.0/panelwave.schema.json",
+    "generator": "panelwave-demo/1.0"
+  },
+  "meta": {
+    "id": "work-sound-effects-demo",
+    "title": {
+      "en-US": "Sound Effects",
+      "de-DE": "Soundeffekte"
+    },
+    "description": {
+      "en-US": "Format 1.18 sound effects: lettering fitted to its box, turned, placed between artwork layers, styled by the work's SFX style sheet, appearing on the panel clock with its sound. The sounds are synthesised for this demo.",
+      "de-DE": "Soundeffekte im Format 1.18: Lettering, das seinen Rahmen füllt, gedreht, zwischen Bildebenen, gestaltet über das SFX-Stylesheet des Werks – es erscheint auf der Panel-Uhr zusammen mit seinem Geräusch. Die Geräusche sind für diese Demo synthetisch erzeugt."
+    },
+    "creators": [
+      {
+        "role": "writer",
+        "name": "PanelWave Demo"
+      }
+    ],
+    "locales": [
+      "en-US",
+      "de-DE"
+    ],
+    "default_locale": "en-US"
+  },
+  "assets": {
+    "catalog": [
+      {
+        "id": "img-p1",
+        "category": "image",
+        "alt": { "en-US": "A street at night", "de-DE": "Eine Straße bei Nacht" },
+        "variants": [{ "src": "https://picsum.photos/id/1067/1280/720", "w": 1280, "h": 720, "mime": "image/jpeg" }]
+      },
+      {
+        "id": "img-p1-figure",
+        "category": "image",
+        "alt": { "en-US": "A figure in the foreground", "de-DE": "Eine Gestalt im Vordergrund" },
+        "variants": [{ "src": "https://picsum.photos/id/1027/480/720", "w": 480, "h": 720, "mime": "image/jpeg" }]
+      },
+      {
+        "id": "img-p2",
+        "category": "image",
+        "alt": { "en-US": "A rooftop at dusk", "de-DE": "Ein Dach in der Dämmerung" },
+        "variants": [{ "src": "https://picsum.photos/id/1031/1280/720", "w": 1280, "h": 720, "mime": "image/jpeg" }]
+      },
+      {
+        "id": "img-p3",
+        "category": "image",
+        "alt": { "en-US": "A wooden table", "de-DE": "Ein Holztisch" },
+        "variants": [{ "src": "https://picsum.photos/id/1060/1280/720", "w": 1280, "h": 720, "mime": "image/jpeg" }]
+      },
+      {
+        "id": "aud-door-slam",
+        "category": "audio",
+        "role": "sfx",
+        "durationMs": 700,
+        "attribution": { "title": "Door slam", "author": "PanelWave (synthesised)", "source": "https://github.com/panelwave/player", "license": "CC0-1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "changes": "None: synthesised for this demo" },
+        "variants": [{ "src": "assets/sfx/door-slam.wav", "mime": "audio/wav" }]
+      },
+      {
+        "id": "aud-whoosh",
+        "category": "audio",
+        "role": "sfx",
+        "durationMs": 600,
+        "attribution": { "title": "Whoosh", "author": "PanelWave (synthesised)", "license": "CC0-1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/" },
+        "variants": [{ "src": "assets/sfx/whoosh.wav", "mime": "audio/wav" }]
+      },
+      {
+        "id": "aud-tap",
+        "category": "audio",
+        "role": "sfx",
+        "durationMs": 120,
+        "attribution": { "title": "Tap", "author": "PanelWave (synthesised)", "license": "CC0-1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/" },
+        "variants": [{ "src": "assets/sfx/tap.wav", "mime": "audio/wav" }]
+      },
+      { "id": "font-road-rage", "category": "font", "family": "Road Rage", "variants": [{ "src": "assets/sfx/fonts/road-rage/road-rage.woff2", "format": "woff2", "sizeBytes": 117536 }] },
+      { "id": "font-rubik-glitch", "category": "font", "family": "Rubik Glitch", "variants": [{ "src": "assets/sfx/fonts/rubik-glitch/rubik-glitch.woff2", "format": "woff2", "sizeBytes": 159352 }] },
+      { "id": "font-monomaniac-one", "category": "font", "family": "Monomaniac One", "variants": [{ "src": "assets/sfx/fonts/monomaniac-one/monomaniac-one.woff2", "format": "woff2", "sizeBytes": 40664 }] },
+      { "id": "font-chewy", "category": "font", "family": "Chewy", "variants": [{ "src": "assets/sfx/fonts/chewy/chewy.woff2", "format": "woff2", "sizeBytes": 21164 }] }
+    ]
+  },
+  "settings": {
+    "typography": {
+      "sfx_style": {
+        "fontFamily": "'Bangers', 'Comic Neue', sans-serif",
+        "strokeColor": "#111111",
+        "strokeWidth": 0.07
+      },
+      "sfxStyles": {
+        "impact": { "fill": "#FFD400", "fill2": "#FF7A00", "outerStrokeColor": "#FFFFFF", "outerStrokeWidth": 0.05, "shadowStyle": "block", "shadowColor": "#111111", "shadowX": 0.07, "shadowY": 0.07, "arc": 0.12, "grow": 0.2, "enter": "slam" },
+        "whoosh": { "fontFamily": "'Road Rage', 'Comic Neue', sans-serif", "fill": "#FFFFFF", "fill2": "#BFE6FF", "fillAngle": 0, "strokeWidth": 0.05, "slant": 16, "grow": 0.35, "letterSpacing": 0.04, "enter": "wipe" },
+        "soft": { "fontFamily": "'Chewy', 'Comic Neue', sans-serif", "uppercase": false, "fill": "#111111", "strokeWidth": 0, "outerStrokeColor": "#FFFFFF", "outerStrokeWidth": 0.05, "enter": "pop", "enterMs": 180 },
+        "rumble": { "fontFamily": "'Sigmar', 'Comic Neue', sans-serif", "fill": "#F2994A", "fill2": "#B5541C", "strokeWidth": 0.08, "wave": 0.35, "jitter": 0.25, "enter": "shake", "enterMs": 500 },
+        "electric": { "fontFamily": "'Rubik Glitch', 'Comic Neue', sans-serif", "fill": "#FFF34D", "fill2": "#4DE1FF", "fillAngle": 0, "strokeColor": "#10131F", "strokeWidth": 0.06, "shadowColor": "#4DE1FFB0", "shadowX": 0, "shadowY": 0, "shadowBlur": 0.14, "jitter": 0.15, "enter": "shake" },
+        "manga": { "fontFamily": "'Monomaniac One', 'Comic Neue', sans-serif", "fill": "#111111", "strokeWidth": 0, "outerStrokeColor": "#FFFFFF", "outerStrokeWidth": 0.07, "writingMode": "vertical", "enter": "fade" }
+      }
+    }
+  },
+  "chapters": [
+    {
+      "id": "ch-1",
+      "title": { "en-US": "Sound effects", "de-DE": "Soundeffekte" },
+      "panels": {
+        "p1": {
+          "title": { "en-US": "The door", "de-DE": "Die Tür" },
+          "durationMs": 4000,
+          "layers": [
+            { "kind": "image", "id": "ly-p1-bg", "assetId": "img-p1", "z": 0 },
+            { "kind": "sfx", "id": "sfx-whoosh", "z": 1, "text": { "en-US": "WHOOSH", "de-DE": "WUSCH" }, "styleRef": "whoosh", "x": 180, "y": 590, "width": 1000, "height": 240, "rotation": 6, "assetId": "aud-whoosh", "gain": 0.8 },
+            { "kind": "image", "id": "ly-p1-figure", "assetId": "img-p1-figure", "z": 2, "x": 1180, "y": 300, "width": 480, "height": 724 },
+            { "kind": "sfx", "id": "sfx-door", "z": 3, "text": { "en-US": "SLAM!", "de-DE": "RUMMS!" }, "styleRef": "impact", "x": 930, "y": 60, "width": 760, "height": 290, "rotation": -12, "showAtMs": 900, "assetId": "aud-door-slam", "gain": 0.9, "soundOffsetMs": -40, "alt": { "en-US": "A door slams", "de-DE": "Eine Tür knallt zu" } },
+            { "kind": "sfx", "id": "sfx-tap", "z": 4, "text": { "en-US": "tap\ntap" }, "styleRef": "soft", "style": { "fill": "#E8392B", "jitter": 0.4 }, "x": 120, "y": 170, "width": 200, "height": 220, "showAtMs": 300, "assetId": "aud-tap" }
+          ],
+          "speechBubbles": [
+            { "id": "sb-1", "text": { "en-US": "Did you hear that?", "de-DE": "Hast du das gehört?" }, "shape": { "x": 0.36, "y": 0.42, "w": 0.26, "h": 0.16 }, "showAtMs": 1800 }
+          ]
+        },
+        "p2": {
+          "title": { "en-US": "On the roof", "de-DE": "Auf dem Dach" },
+          "durationMs": 4000,
+          "layers": [
+            { "kind": "image", "id": "ly-p2-bg", "assetId": "img-p2", "z": 0 },
+            { "kind": "sfx", "id": "sfx-dokaan", "z": 1, "text": { "en-US": "ドカーン" }, "styleRef": "manga", "x": 1450, "y": 60, "width": 240, "height": 900 },
+            { "kind": "sfx", "id": "sfx-rumble", "z": 2, "text": { "en-US": "RRRUMBLE", "de-DE": "GRRROLL" }, "styleRef": "rumble", "x": 120, "y": 700, "width": 1100, "height": 250, "rotation": -4, "showAtMs": 600 },
+            { "kind": "text", "id": "ly-p2-note", "z": 3, "text": { "en-US": "A text layer, turned 8°", "de-DE": "Eine Textebene, um 8° gedreht" }, "x": 140, "y": 120, "width": 760, "height": 90, "rotation": 8, "style": { "font": "'Comic Neue', sans-serif", "sizePt": 22, "color": "#ffffff", "strokeColor": "#111111", "strokeWidth": 1 } }
+          ]
+        },
+        "p3": {
+          "title": { "en-US": "Three taps", "de-DE": "Dreimal klopfen" },
+          "durationMs": 3000,
+          "layers": [
+            { "kind": "image", "id": "ly-p3-bg", "assetId": "img-p3", "z": 0 },
+            { "kind": "sfx", "id": "sfx-tap-1", "z": 1, "text": { "en-US": "tap" }, "styleRef": "soft", "x": 200, "y": 560, "width": 260, "height": 150, "rotation": -10, "showAtMs": 200, "assetId": "aud-tap" },
+            { "kind": "sfx", "id": "sfx-tap-2", "z": 2, "text": { "en-US": "tap" }, "styleRef": "soft", "x": 560, "y": 420, "width": 340, "height": 190, "rotation": 4, "showAtMs": 700, "assetId": "aud-tap" },
+            { "kind": "sfx", "id": "sfx-tap-3", "z": 3, "text": { "en-US": "TAP!" }, "styleRef": "soft", "style": { "uppercase": true }, "x": 980, "y": 230, "width": 520, "height": 280, "rotation": -6, "showAtMs": 1200, "assetId": "aud-tap", "gain": 1.6 },
+            { "kind": "sfx", "id": "sfx-bzzt", "z": 4, "text": { "en-US": "BZZZT" }, "styleRef": "electric", "x": 1050, "y": 700, "width": 640, "height": 220, "rotation": 5, "showAtMs": 2000, "fit": "stretch" }
+          ]
+        }
+      },
+      "graph": {
+        "entry": "p1",
+        "edges": [
+          { "from": "p1", "to": "p2" },
+          { "from": "p2", "to": "p3" }
+        ]
+      }
+    }
+  ]
+}

@@ -437,8 +437,30 @@
   }
 }
 
+/* "Sound credits" entry */
+.credits-btn {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.credits-btn:hover {
+  color: #fff;
+}
+
 /* Focus styles */
 .close-btn:focus-visible,
+.credits-btn:focus-visible,
 .tab-btn:focus-visible,
 .setting-select:focus-visible,
 .setting-number:focus-visible,

@@ -92,6 +92,28 @@ export interface AssetCommon {
   
   /** Tags for categorization (optional) */
   tags?: string[];
+
+  /** Where the file comes from and under which licence (schema 1.18+). */
+  attribution?: AssetAttribution;
+}
+
+/**
+ * Origin and licence of an asset (schema 1.18+), typically a sound taken from
+ * a library. When `required` is true (e.g. CC BY) a consumer that plays the
+ * asset must make the credit reachable — the player's "Sound credits" sheet.
+ */
+export interface AssetAttribution {
+  title?: string;
+  author?: string;
+  /** Address of the original. */
+  source?: string;
+  /** Licence identifier, SPDX where one exists: `CC0-1.0`, `CC-BY-4.0`, `CC-BY-3.0`. */
+  license?: string;
+  licenseUrl?: string;
+  /** What was changed against the original. */
+  changes?: string;
+  /** true: the licence demands this credit. */
+  required?: boolean;
 }
 
 /**

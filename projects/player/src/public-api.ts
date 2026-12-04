@@ -159,6 +159,49 @@ export {
   MAX_BUBBLE_SHOW_AT_MS,
 } from './lib/utils/bubble-timing-utils';
 export { observePanelShown, isPanelShown, START_VISIBLE_RATIO } from './lib/utils/panel-visibility';
+// Sound effects (schema 1.18 sfx layers). The layer's host element is here;
+// the lettering engine and what draws it are a chunk of their own that only
+// works with sound effects download. Hosts that draw sound effects themselves
+// get the engine with `loadSfxEngine()`.
+export { SfxLayerComponent, SFX_HIDDEN_CLASS, SFX_ENTER_CLASS } from './lib/components/layers/sfx-layer/sfx-layer.component';
+export { loadSfxEngine, type SfxEngine } from './lib/utils/sfx-loader';
+export type {
+  ResolvedSfxStyle,
+  SfxStyleName,
+  SfxEnter,
+  SfxFit,
+  SfxMeasure,
+  SfxTextMetrics,
+  SfxLayoutInput,
+  SfxPaint,
+  SfxPaintGroup,
+  SfxPaintOp,
+  SfxGlyph,
+} from './lib/utils/comic-sfx';
+// Seeded noise of the lettering engines (balloons, panel borders, sound
+// effects). Exported because the sound-effect chunk shares it with the main
+// bundle: a chunk can import only what the entry point exports.
+export { seedHash, seededRandom } from './lib/utils/seeded-noise';
+export {
+  isSfxLayer,
+  sfxLayersOf,
+  sfxShowAtMs,
+  hasTimedSfx,
+  lastSfxShowAtMs,
+  sfxSoundStartMs,
+  sfxText,
+  SFX_READ_MS,
+  SFX_LATE_SOUND_MS,
+  SFX_FONT_WAIT_MS,
+} from './lib/utils/sfx-utils';
+// Sound credits (schema 1.18 `attribution` on audio catalog items). The
+// "Sound credits" sheet and its list are a chunk of their own that only a
+// reader who opens them downloads; `loadSoundCredits()` gives both to hosts
+// that print the credits themselves. (The sheet's class is reached through
+// that kit only: a class exported here by name, even as a type, is listed by
+// the typings as a value — one the main bundle does not have.)
+export { isCreditedSound, manifestHasSoundCredits, loadSoundCredits, type SoundCreditsKit } from './lib/utils/sound-credits';
+export type { SoundCredit } from './lib/components/modals/sound-credits/sound-credits-sheet';
 export { HotspotsOverlayComponent } from './lib/components/overlays/hotspots-overlay/hotspots-overlay.component';
 export { ActionModalComponent } from './lib/components/modals/action-modal/action-modal.component';
 export { BranchChooserComponent, type BranchChoice } from './lib/components/modals/branch-chooser/branch-chooser.component';

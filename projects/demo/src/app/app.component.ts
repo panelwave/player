@@ -113,6 +113,13 @@ export class AppComponent implements OnInit, OnDestroy {
   shellManifestUrl?: string;
 
   /**
+   * Dev/testing hook: `?soundCredits=0` switches the player's "Sound
+   * credits" entries off (`showSoundCredits`), as a host does that prints
+   * the credits itself.
+   */
+  showSoundCredits = true;
+
+  /**
    * Origin the embed bridge talks to and accepts messages from:
    * `?origin=<host origin>`, else this app's own origin (same-origin embed,
    * which is how the CMS serves `/player/`). Never `'*'`.
@@ -186,6 +193,11 @@ export class AppComponent implements OnInit, OnDestroy {
       id: 'custom-fonts',
       label: 'Custom Fonts',
       url: 'assets/custom-fonts-manifest.json',
+    },
+    {
+      id: 'sound-effects',
+      label: 'Sound Effects',
+      url: 'assets/sound-effects-manifest.json',
     },
     {
       id: 'reading',
@@ -264,6 +276,8 @@ export class AppComponent implements OnInit, OnDestroy {
     if (entitlements !== null) {
       this.entitlementSnapshot = snapshotFromEntitlements(entitlements);
     }
+
+    this.showSoundCredits = params.get('soundCredits') !== '0';
 
     const deny = params.get('deny');
     if (deny) {

@@ -13,6 +13,7 @@ import type {
   VideoPlayMode,
   VideoStartMode,
 } from './panel.types';
+import type { SfxStyle, SfxStyleOverride } from '../utils/comic-sfx';
 import type { Graph } from './graph.types';
 import type { Assets } from './asset.types';
 import type { Variables } from './variable.types';
@@ -515,6 +516,13 @@ export interface Settings {
      * work balloon_config -> character balloonConfig -> preset -> inline balloonConfig.
      */
     balloonPresets?: Record<string, BalloonConfigOverride>;
+    /** The work's base style for sound effects (schema 1.18+): what all of them share. */
+    sfx_style?: SfxStyle;
+    /**
+     * The work's named sound-effect styles (schema 1.18+), referenced by
+     * SfxLayer.styleRef: format default -> sfx_style -> sfxStyles[styleRef] -> the layer's style.
+     */
+    sfxStyles?: Record<string, SfxStyleOverride>;
   };
   
   /** UI defaults (optional) */

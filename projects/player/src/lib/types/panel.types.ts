@@ -4,6 +4,9 @@
  */
 
 import type { LocalizedString, Transition, AssetRef } from './manifest.types';
+import type { SfxStyle, SfxStyleOverride } from '../utils/comic-sfx';
+
+export type { SfxStyle, SfxStyleOverride };
 
 /**
  * The line around a panel (schema 1.14.0 `PanelBorderStyle`): the work
@@ -377,6 +380,44 @@ export interface TextLayer extends Layer {
 }
 
 /**
+ * Sound effect (schema 1.18+): a word as display lettering with an optional
+ * sound. The lettering is FITTED to the layer box (`x`, `y`, `width`,
+ * `height`, turned by `rotation`) — there is no font size. Style cascade:
+ * format default -> settings.typography.sfx_style ->
+ * settings.typography.sfxStyles[styleRef] -> `style`.
+ */
+export interface SfxLayer extends Layer {
+  kind: 'sfx';
+
+  /** The word, per language; a language without an entry shows the default language. */
+  text: LocalizedString;
+
+  /** Key of a named style in settings.typography.sfxStyles; absent or unknown = the base style. */
+  styleRef?: string;
+
+  /** This sound effect's own changes, as a diff over the resolved style. */
+  style?: SfxStyleOverride;
+
+  /** `contain` (default): scaled evenly and centred; `stretch`: fills the box in both directions. */
+  fit?: 'contain' | 'stretch';
+
+  /** When it appears on the panel's clock, ms — the rules of SpeechBubble.showAtMs. */
+  showAtMs?: number;
+
+  /** The sound: an audio asset of the catalog. Without it the sound effect is silent lettering. */
+  assetId?: AssetRef;
+
+  /** Gain of the sound, 0–2 (default 1). */
+  gain?: number;
+
+  /** The sound starts at showAtMs + soundOffsetMs, never before 0. */
+  soundOffsetMs?: number;
+
+  /** Text for screen readers; without it the accessible name is the word. */
+  alt?: LocalizedString;
+}
+
+/**
  * Audio layer (for ambient/background sounds)
  */
 export interface AudioLayer extends Layer {
@@ -522,7 +563,7 @@ export type WidgetLayer = DownloadLayer | AudioPlayerLayer | VideoPlayerLayer | 
 /**
  * Layer kind discriminator
  */
-export type LayerKind = 'image' | 'video' | 'text' | 'audio' | 'plugin' | 'hotspot' | 'button' | 'svg' | 'shape' | 'group' | WidgetLayerKind;
+export type LayerKind = 'image' | 'video' | 'text' | 'audio' | 'plugin' | 'hotspot' | 'button' | 'svg' | 'shape' | 'group' | 'sfx' | WidgetLayerKind;
 
 /**
  * Text styling configuration

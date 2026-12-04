@@ -17,7 +17,10 @@ import {
   ChangeDetectorRef,
   HostListener,
   ElementRef,
+  ViewChild,
+  ViewContainerRef,
   inject,
+  type ComponentRef,
 } from '@angular/core';
 
 import { HttpClient } from '@angular/common/http';
@@ -64,6 +67,10 @@ import { videoInstanceId } from '../../utils/video-instance-id';
 import { shouldReduceMotion } from '../../utils/animation-utils';
 import { panelAnimationPlayTime } from '../../utils/camera-move';
 import { BUBBLE_READ_MS, lastBubbleShowAtMs } from '../../utils/bubble-timing-utils';
+import { sfxRuntimeSettled } from '../../utils/sfx-loader';
+import { SFX_READ_MS, lastSfxShowAtMs } from '../../utils/sfx-utils';
+import { loadSoundCredits, manifestHasSoundCredits } from '../../utils/sound-credits';
+import type { SoundCreditsComponent } from '../modals/sound-credits/sound-credits-sheet';
 import { evaluateJsonLogic } from '../../utils/json-logic-utils';
 import { resolvePanelVariant, resolvePanels } from '../../utils/variant-utils';
 import { extrasFromManifest, type CatalogLike } from '../../utils/extras-utils';
@@ -453,6 +460,15 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * win; the manifest is not changed. Applied live.
    */
   @Input() themeOverride?: PwThemeOverride | null;
+
+  /**
+   * Offer "Sound credits" in the settings sheet and at the foot of the
+   * contents overlay when the work has sounds with an attribution (format
+   * 1.18). Default on. Turn it off only when the host shows these credits
+   * itself: a credit the licence demands (CC BY) must stay reachable for the
+   * audience.
+   */
+  @Input() showSoundCredits = true;
 
   /** Manifest id of the chapter `chapterScope` resolved to (set on load). */
   scopedChapterId?: string;
@@ -967,6 +983,58 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   private readonly footnoteService = inject(FootnoteService);
   private readonly printContext = inject(PrintContextService);
 
+  // ---------------------------------------------------------------------------
+  // Sound credits (format 1.18)
+  // ---------------------------------------------------------------------------
+
+  /** The work has sounds with an attribution (set on load). */
+  hasSoundCredits = false;
+
+  /** Where the sheet is created: after the other sheets, so it lies over the one it was opened from. */
+  @ViewChild('soundCreditsOutlet', { read: ViewContainerRef }) private soundCreditsOutlet?: ViewContainerRef;
+  private soundCreditsRef: ComponentRef<SoundCreditsComponent> | null = null;
+  /** The reader asked for the sheet and its chunk is on the way. */
+  private soundCreditsWanted = false;
+
+  /** The entries in Settings and Contents show: the work has credits and the host has not switched them off. */
+  get soundCreditsOffered(): boolean {
+    return this.showSoundCredits && this.hasSoundCredits;
+  }
+
+  /** The "Sound credits" sheet is open. */
+  get soundCreditsOpen(): boolean {
+    return !!this.soundCreditsRef;
+  }
+
+  /**
+   * Open the "Sound credits" sheet (its chunk is fetched on first use). Does
+   * nothing for a work without credits. Also for hosts that open it from a
+   * menu of their own.
+   */
+  async openSoundCredits(): Promise<void> {
+    if (this.soundCreditsRef || this.soundCreditsWanted || !this.hasSoundCredits) return;
+    this.soundCreditsWanted = true;
+    const kit = await loadSoundCredits().catch(() => null);
+    const outlet = this.soundCreditsOutlet;
+    const wanted = this.soundCreditsWanted;
+    this.soundCreditsWanted = false;
+    if (!kit || !outlet || !wanted) return;
+    const ref = (this.soundCreditsRef = outlet.createComponent(kit.SoundCreditsComponent));
+    ref.setInput('credits', kit.soundCredits(this.manifestService.getManifest()));
+    ref.instance.close.subscribe(() => this.closeSoundCredits());
+    // The view around the outlet went away (reload, error screen): the sheet went with it.
+    ref.onDestroy(() => {
+      if (this.soundCreditsRef === ref) this.soundCreditsRef = null;
+    });
+    this.cdr.markForCheck();
+  }
+
+  closeSoundCredits(): void {
+    this.soundCreditsWanted = false;
+    this.soundCreditsRef?.destroy();
+    this.cdr.markForCheck();
+  }
+
   /**
    * Snapshot handed to the settings modal's Preferences tab (rebuilt on open).
    */
@@ -1181,6 +1249,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.notesVisible = false;
     this.footnoteSheet = null;
     this.autoplayHeldByFootnote = false;
+    this.closeSoundCredits();
     this.variantOverrides.clear();
     this.variableStore.setDefinitions([]);
     for (const scope of ['global', 'chapter', 'page', 'session'] as const) {
@@ -1422,6 +1491,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       } else {
         this.fontLoader.clear();
       }
+      // Sound effects are drawn by a chunk of their own (asked for when the
+      // manifest was loaded): a print render is ready only with it.
+      if (isPrintRender()) await sfxRuntimeSettled();
 
       // Register the manifest's variable definitions: initializes defaults
       // and arms type validation + the read-only guard for every later
@@ -1489,6 +1561,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       // Flatten the manifest's keyed extras blocks for the extras viewer
       // (also the target of hotspot openExtras actions).
       this.buildExtrasList(loadedManifest ?? null);
+
+      // Sounds that name their origin (format 1.18): the "Sound credits" entries.
+      this.hasSoundCredits = manifestHasSoundCredits(loadedManifest);
 
       // Like / bookmark state for this work, from the device.
       this.restoreSocialState();
@@ -3199,11 +3274,12 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     return !!this.videoModal || this.actionModalVisible || this.branchChooserVisible || this.shareVisible
       || this.commentsVisible || this.extrasVisible || this.charactersVisible
       || this.languageModalVisible || this.settingsVisible || this.tocVisible
-      || this.notesVisible || this.footnoteSheetOpen;
+      || this.notesVisible || this.footnoteSheetOpen || this.soundCreditsOpen;
   }
 
   /** Close the most recently layered dialog (nested ones first). */
   private closeTopDialog(): void {
+    if (this.soundCreditsRef) { this.closeSoundCredits(); return; }
     if (this.videoModal) { this.closeVideoModal(); return; }
     if (this.actionModalVisible) { this.actionModalVisible = false; return; }
     if (this.branchChooserVisible) { this.branchChooserVisible = false; return; }
@@ -3222,7 +3298,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     'PW-ACTION-MODAL', 'PW-BRANCH-CHOOSER', 'PW-CHARACTER-ROSTER', 'PW-COMMENTS-DRAWER',
     'PW-EXTRAS-VIEWER', 'PW-LANGUAGE-MODAL', 'PW-SETTINGS-MODAL', 'PW-SHARE-MODAL',
     'PW-TOC-OVERLAY', 'PW-AGE-GATE', 'PW-PAYWALL-OVERLAY', 'PW-CONTENT-WARNING-OVERLAY', 'PW-VIDEO-MODAL',
-    'PW-FOOTNOTE-SHEET', 'PW-NOTES-OVERLAY',
+    'PW-FOOTNOTE-SHEET', 'PW-NOTES-OVERLAY', 'PW-SOUND-CREDITS',
   ]);
 
   private widgetOwnsKey(event: KeyboardEvent): boolean {
@@ -3348,6 +3424,16 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       const lastShowAt = lastBubbleShowAtMs(this.effectivePanel ?? this.currentPanel);
       if (lastShowAt > 0) {
         durationMs = Math.max(durationMs, lastShowAt + BUBBLE_READ_MS);
+      }
+    }
+
+    // Timed sound effects (schema 1.18) neither: the last one is seen and
+    // heard before the panel is left. The reader's speech toggle does not
+    // hide sound effects, so it does not matter here.
+    if (this.viewMode !== 'page' && !this.motionReduced) {
+      const lastSfx = lastSfxShowAtMs(this.effectivePanel ?? this.currentPanel);
+      if (lastSfx > 0) {
+        durationMs = Math.max(durationMs, lastSfx + SFX_READ_MS);
       }
     }
 
@@ -4136,6 +4222,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         }
       }
     }
+    this.warmSfxSounds(0);
   }
 
   /** Resolve the cover image from `meta.cover` / `extras.cover` through the asset catalog. */
@@ -4207,6 +4294,32 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       }
     }
     this.preloadTargets = targets;
+    this.warmSfxSounds(1);
+  }
+
+  /**
+   * Look-ahead for the sounds of sound effects (format 1.18): fetch those of
+   * the next two panels in reading order — `from` 0 includes the current one
+   * (behind the cover its sounds have not started) — so a sound begins with
+   * its lettering. Nothing for a work without sound effects, with
+   * `settings.preload.strategy: "none"`, or for a panel the paywall locks.
+   */
+  private warmSfxSounds(from: 0 | 1): void {
+    const chapter = this.currentChapter;
+    const currentId = this.getCurrentPanelId();
+    if (!chapter || !currentId || !this.manifestService.usesSfx() || this.manifestPreloadSettings?.strategy === 'none') {
+      return;
+    }
+    const order = chapterReadingOrder(chapter);
+    const index = order.indexOf(currentId);
+    if (index < 0) {
+      return;
+    }
+    const panels = order
+      .slice(index + from, index + from + 2)
+      .filter((id) => !this.paywallService.isPanelLocked(id))
+      .map((id) => this.resolvedPanels[id] ?? chapter.panels[id]);
+    this.panelAudio.warmPanels(panels, this.variableContext);
   }
 
   /**

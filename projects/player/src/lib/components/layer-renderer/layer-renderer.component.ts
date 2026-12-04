@@ -31,13 +31,15 @@ import { AudioPlayerLayerComponent } from '../layers/widgets/audio-player-layer/
 import { VideoPlayerLayerComponent } from '../layers/widgets/video-player-layer/video-player-layer.component';
 import { ScrollTextLayerComponent } from '../layers/widgets/scroll-text-layer/scroll-text-layer.component';
 import { IframeLayerComponent } from '../layers/widgets/iframe-layer/iframe-layer.component';
+import { SfxLayerComponent } from '../layers/sfx-layer/sfx-layer.component';
 import {
   resolvePlayMode,
   resolveStartMode,
   resolveMuted,
 } from '../../utils/video-config-utils';
 import { selectImageVariantForWidth } from '../../utils/image-variant-utils';
-import { layerBoxPercent, layerReferenceOf, type LayerReference } from '../../utils/layer-reference';
+import { backgroundLayerOf, layerBoxPercent, layerReferenceOf, type LayerReference } from '../../utils/layer-reference';
+import { isSfxLayer, sfxBoxOf } from '../../utils/sfx-utils';
 import { isWidgetLayer } from '../../types/panel.types';
 import type { VariableContext } from '../../types/variable.types';
 import { isLayerVisible, isPrintRender } from '../../utils/widget-utils';
@@ -68,6 +70,7 @@ export const WIDGET_FONT_MAX_PX = 20;
       VideoPlayerLayerComponent,
       ScrollTextLayerComponent,
       IframeLayerComponent,
+      SfxLayerComponent,
       PrintFitDirective,
     ],
     templateUrl: './layer-renderer.component.html',
@@ -224,6 +227,8 @@ export class LayerRendererComponent {
    * older kinds keep their behaviour (always rendered).
    */
   isVisible(): boolean {
+    // Sound effects (schema 1.18) honour `visibleIf` like widgets do.
+    if (isSfxLayer(this.layer)) return isLayerVisible(this.layer, this.variableContext);
     if (!this.isWidget()) return true;
     // Print renders leave out widgets set to `print: "hide"` (or all of them).
     if (isPrintRender() && this.printContext.hides(this.layer as WidgetLayerBase)) return false;
@@ -278,12 +283,20 @@ export class LayerRendererComponent {
    * Get transform style
    */
   getTransformStyle(): string {
+    const transforms: string[] = [];
+    // Static rotation (schema `LayerCommon.rotation`, stated in 1.18): degrees
+    // clockwise about the centre of the layer's box — the wrapper's default
+    // transform origin. A keyframed rotation uses the separate CSS `rotate`
+    // property and so adds to it. The background layer always fills the panel.
+    const rotation = this.staticRotation();
+    if (rotation) {
+      transforms.push(`rotate(${rotation}deg)`);
+    }
     if (!this.layer.transform) {
-      return '';
+      return transforms.join(' ');
     }
 
     const t = this.layer.transform as Record<string, unknown>;
-    const transforms: string[] = [];
 
     if (t['translateX'] || t['translateY']) {
       transforms.push(`translate(${t['translateX'] || 0}px, ${t['translateY'] || 0}px)`);
@@ -299,6 +312,42 @@ export class LayerRendererComponent {
 
     return transforms.join(' ');
   }
+
+  /** The layer's static rotation in degrees, 0 for none and for the background layer. */
+  staticRotation(): number {
+    const raw = (this.layer as Record<string, unknown>)['rotation'];
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw % 360 === 0) return 0;
+    const layers = this.panelLayers;
+    if (layers && backgroundLayerOf(layers) === this.layer) return 0;
+    return Math.round(raw * 100) / 100;
+  }
+
+  /** Whether the layer is a sound effect (schema 1.18). */
+  isSfx(): boolean {
+    return isSfxLayer(this.layer);
+  }
+
+  /**
+   * The box of a sound effect in reference units — the space its lettering is
+   * fitted to. Legacy hosts without `panelLayers` fall back to the layer's own
+   * width and height.
+   */
+  sfxBox(): { width: number; height: number } {
+    const reference = this.layerReference();
+    if (reference) {
+      const box = layerBoxPercent(this.layer, reference);
+      const width = (box.width / 100) * reference.width;
+      const height = (box.height / 100) * reference.height;
+      const cached = this.sfxBoxCache;
+      if (cached && cached.width === width && cached.height === height) return cached;
+      return (this.sfxBoxCache = { width, height });
+    }
+    const { width, height } = sfxBoxOf(this.layer);
+    const cached = this.sfxBoxCache;
+    if (cached && cached.width === width && cached.height === height) return cached;
+    return (this.sfxBoxCache = { width, height });
+  }
+  private sfxBoxCache: { width: number; height: number } | null = null;
 
   /**
    * Image source URL, resolved against the manifest's assets.base / manifest

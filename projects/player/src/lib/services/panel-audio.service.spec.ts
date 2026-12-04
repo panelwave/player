@@ -5,7 +5,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
-import { PanelAudioService, PANEL_AUDIO_LEAVE_FADE_MS, busForRole } from './panel-audio.service';
+import { PanelAudioService, PANEL_AUDIO_LEAVE_FADE_MS, PANEL_AUDIO_WARM_MAX, busForRole } from './panel-audio.service';
 import { AudioEngineService } from './audio-engine.service';
 import { ManifestService } from './manifest.service';
 import { UserGestureService } from './user-gesture.service';
@@ -32,7 +32,12 @@ describe('PanelAudioService', () => {
     isActive: (id: string) => boolean;
     setTrackVolume: jasmine.Spy;
     resumeContext: jasmine.Spy;
+    prepare: jasmine.Spy;
+    isMasterMuted: () => boolean;
+    isRoleMuted: (role: string) => boolean;
   };
+  /** What the reader has switched off: 'master' or a bus. */
+  let muted: Set<string>;
   let catalog: Record<string, unknown>;
 
   const audioAsset = (id: string, src: string, role?: string, loop?: boolean) => ({
@@ -44,6 +49,7 @@ describe('PanelAudioService', () => {
 
   beforeEach(() => {
     active = new Set<string>();
+    muted = new Set<string>();
     gesture = new MockGesture();
     engine = {
       play: jasmine.createSpy('engine.play').and.callFake((track: { id: string }) => {
@@ -57,6 +63,9 @@ describe('PanelAudioService', () => {
       isActive: (id: string) => active.has(id),
       setTrackVolume: jasmine.createSpy('engine.setTrackVolume'),
       resumeContext: jasmine.createSpy('engine.resumeContext').and.returnValue(Promise.resolve()),
+      prepare: jasmine.createSpy('engine.prepare'),
+      isMasterMuted: () => muted.has('master'),
+      isRoleMuted: (role: string) => muted.has(role),
     };
     catalog = {
       'amb-street': audioAsset('amb-street', 'street.mp3', 'ambient', true),
@@ -328,6 +337,151 @@ describe('PanelAudioService', () => {
       gesture.set(true);
 
       expect(engine.play).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('sound effects (schema 1.18 sfx layers)', () => {
+    const sfx = (extra: Record<string, unknown> = {}) => ({ kind: 'sfx', id: 'sfx-1', text: { 'en-US': 'SLAM!' }, assetId: 'sfx-door', ...extra });
+
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('plays the sound once on the SFX bus when the lettering appears', () => {
+      service.syncPanel('p1', panelWith(undefined, [sfx({ showAtMs: 400, soundOffsetMs: -60, gain: 0.9 })] as any), {});
+      expect(engine.play).not.toHaveBeenCalled();
+      jasmine.clock().tick(339);
+      expect(engine.play).not.toHaveBeenCalled();
+      jasmine.clock().tick(2);
+      expect(engine.play).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'sfx-door', role: 'sfx', loop: false, volume: 0.9 }));
+    });
+
+    it('plays an untimed sound effect at once, whatever role its asset has', () => {
+      service.syncPanel('p1', panelWith(undefined, [sfx({ assetId: 'theme' })] as any), {});
+      expect(engine.play).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'theme', role: 'sfx', loop: false }));
+    });
+
+    it('plays nothing for silent lettering or a sound effect its visibleIf hides', () => {
+      const panel = panelWith(undefined, [sfx({ assetId: undefined }), sfx({ id: 'sfx-2', visibleIf: { var: 'heard' } })] as any);
+      service.syncPanel('p1', panel, { heard: false });
+      jasmine.clock().tick(1000);
+      expect(engine.play).not.toHaveBeenCalled();
+      service.syncPanel('p1', panel, { heard: true });
+      expect(engine.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not start the sound when the reader leaves the panel first', () => {
+      service.syncPanel('p1', panelWith(undefined, [sfx({ showAtMs: 800 })] as any), {});
+      service.syncPanel('p2', panelWith([]), {});
+      jasmine.clock().tick(2000);
+      expect(engine.play).not.toHaveBeenCalled();
+    });
+
+    it('replays the sound when the panel is entered again', () => {
+      const panel = panelWith(undefined, [sfx()] as any);
+      service.syncPanel('p1', panel, {});
+      active.delete('sfx-door'); // the one-shot ended
+      service.syncPanel('p2', panelWith([]), {});
+      service.syncPanel('p1', panel, {});
+      expect(engine.play).toHaveBeenCalledTimes(2);
+    });
+
+    it('retries a refused sound on the first tap only while its moment is close', async () => {
+      const refuse = () => Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+      jasmine.clock().mockDate(new Date(2026, 0, 1, 12, 0, 0));
+      engine.play.and.callFake(refuse);
+      service.syncPanel('p1', panelWith([{ assetId: 'amb-street', loop: true }], [sfx()] as any), {});
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(engine.play).toHaveBeenCalledTimes(2);
+
+      // The reader taps ten seconds later: the ambience starts, the bang is over.
+      engine.play.calls.reset();
+      engine.play.and.callFake((track: { id: string }) => { active.add(track.id); return Promise.resolve(); });
+      jasmine.clock().tick(10000);
+      gesture.set(true);
+      expect(engine.play.calls.allArgs().map((args) => args[0].id)).toEqual(['amb-street']);
+    });
+
+    it('fetches a timed sound when the panel is entered, so it starts on time', () => {
+      service.syncPanel('p1', panelWith(undefined, [sfx({ showAtMs: 3000 })] as any), {});
+      expect(engine.prepare).toHaveBeenCalledOnceWith('https://cdn.example.com/audio/door.mp3');
+      expect(engine.play).not.toHaveBeenCalled();
+      jasmine.clock().tick(3000);
+      expect(engine.play).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'sfx-door', url: 'https://cdn.example.com/audio/door.mp3' }));
+    });
+
+    it('fetches nothing ahead for a sound that starts with the panel', () => {
+      service.syncPanel('p1', panelWith(undefined, [sfx()] as any), {});
+      expect(engine.prepare).not.toHaveBeenCalled();
+      expect(engine.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('neither fetches nor starts the sound while the reader has sound effects or everything muted', () => {
+      for (const off of ['sfx', 'master']) {
+        muted = new Set([off]);
+        service.syncPanel(`p-${off}`, panelWith(undefined, [sfx(), sfx({ id: 'sfx-2', showAtMs: 500 })] as any), {});
+        jasmine.clock().tick(1000);
+      }
+      expect(engine.prepare).not.toHaveBeenCalled();
+      expect(engine.play).not.toHaveBeenCalled();
+    });
+
+    it('starts a timed sound the reader unmuted before its moment', () => {
+      muted.add('sfx');
+      service.syncPanel('p1', panelWith(undefined, [sfx({ showAtMs: 800 })] as any), {});
+      jasmine.clock().tick(300);
+      muted.clear();
+      jasmine.clock().tick(500);
+      expect(engine.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps playing other tracks of a muted bus: a loop is heard again when the reader unmutes', () => {
+      muted.add('sfx');
+      catalog['sfx-rain'] = audioAsset('sfx-rain', 'rain.mp3', 'sfx', true);
+      service.syncPanel('p1', panelWith([{ assetId: 'sfx-rain' }, { assetId: 'sfx-door', startAtMs: 200 }]), {});
+      jasmine.clock().tick(200);
+      expect(engine.play.calls.allArgs().map((args) => args[0].id)).toEqual(['sfx-rain', 'sfx-door']);
+    });
+
+    it('fetches the sounds of the sound effects on the panels ahead, a few and only theirs', () => {
+      catalog['sfx-b'] = audioAsset('sfx-b', 'b.mp3', 'sfx');
+      const next = panelWith([{ assetId: 'amb-street', loop: true }], [sfx(), sfx({ id: 'sfx-2', assetId: 'sfx-b', showAtMs: 900 }), sfx({ id: 'sfx-3', assetId: undefined })] as any);
+      service.warmPanels([next, undefined, panelWith([{ assetId: 'theme' }])], {});
+      expect(engine.prepare.calls.allArgs().map((args) => args[0])).toEqual([
+        'https://cdn.example.com/audio/door.mp3',
+        'https://cdn.example.com/audio/b.mp3',
+      ]);
+      expect(engine.play).not.toHaveBeenCalled();
+
+      // not more than a few files ahead
+      engine.prepare.calls.reset();
+      const many = panelWith(undefined, Array.from({ length: 9 }, (_, i) => sfx({ id: `s${i}` })) as any);
+      service.warmPanels([many], {});
+      expect(engine.prepare).toHaveBeenCalledTimes(PANEL_AUDIO_WARM_MAX);
+    });
+
+    it('fetches nothing ahead while sound effects are muted, or for a sound effect its condition hides', () => {
+      const next = panelWith(undefined, [sfx({ visibleIf: { var: 'heard' } })] as any);
+      service.warmPanels([next], { heard: false });
+      muted.add('sfx');
+      service.warmPanels([next], { heard: true });
+      muted = new Set(['master']);
+      service.warmPanels([next], { heard: true });
+      expect(engine.prepare).not.toHaveBeenCalled();
+    });
+
+    it('retries a refused sound that is only just past', async () => {
+      const refuse = () => Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+      jasmine.clock().mockDate(new Date(2026, 0, 1, 12, 0, 0));
+      engine.play.and.callFake(refuse);
+      service.syncPanel('p1', panelWith(undefined, [sfx()] as any), {});
+      await Promise.resolve();
+      await Promise.resolve();
+      engine.play.calls.reset();
+      engine.play.and.returnValue(Promise.resolve());
+      jasmine.clock().tick(400);
+      gesture.set(true);
+      expect(engine.play).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'sfx-door' }));
     });
   });
 

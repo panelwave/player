@@ -50,7 +50,57 @@ interface PackageOptions {
   jsonFiles?: boolean;
   config?: Record<string, unknown>;
   title?: string;
+  /** The work of the package (default: `manifest`). */
+  work?: unknown;
 }
+
+/**
+ * The same work with a sound effect (format 1.18) that appears a minute in.
+ * The library loads the lettering of sound effects with a dynamic import();
+ * in the package that code is part of main.js (no chunk file opens from disk).
+ */
+const sfxManifest = {
+  ...manifest,
+  panelwave: { version: '1.18.0', generator: 'panelwave-e2e/standalone' },
+  settings: { typography: { sfx_style: { fontFamily: 'sans-serif', enter: 'slam' } } },
+  chapters: [
+    {
+      ...manifest.chapters[0],
+      panels: {
+        ...manifest.chapters[0].panels,
+        pA: {
+          title: { 'en-US': 'First' },
+          layers: [
+            { kind: 'image', id: 'ly-pA-bg', assetId: 'img-a', z: 0 },
+            { kind: 'sfx', id: 'sfx-late', z: 2, text: { 'en-US': 'Krak' }, x: 200, y: 150, width: 700, height: 300, showAtMs: 60000 },
+          ],
+        },
+      },
+    },
+  ],
+};
+
+/**
+ * The same work with a sound that names its origin (format 1.18
+ * `attribution`). The "Sound credits" sheet is loaded with a dynamic import()
+ * as well, and is part of main.js in the package for the same reason.
+ */
+const creditsManifest = {
+  ...manifest,
+  panelwave: { version: '1.18.0', generator: 'panelwave-e2e/standalone' },
+  assets: {
+    catalog: [
+      ...manifest.assets.catalog,
+      {
+        id: 'aud-zap',
+        category: 'audio',
+        role: 'sfx',
+        attribution: { title: 'Zap', author: 'Jane Doe', source: 'https://sounds.example.org/zap', license: 'CC-BY-4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', required: true },
+        variants: [{ src: 'assets/zap.mp3', mime: 'audio/mpeg' }],
+      },
+    ],
+  },
+};
 
 /** Build one package into a fresh temp dir (inside a sub-directory, like a web space folder). */
 function buildPackage(opts: PackageOptions = {}): { dir: string; base: string } {
@@ -65,11 +115,11 @@ function buildPackage(opts: PackageOptions = {}): { dir: string; base: string } 
   if (opts.inlineScript ?? true) {
     writeFileSync(
       join(dir, 'panelwave.js'),
-      `window.PANELWAVE_CONFIG = ${JSON.stringify(config)};\nwindow.PANELWAVE_MANIFEST = ${JSON.stringify(manifest)};\n`
+      `window.PANELWAVE_CONFIG = ${JSON.stringify(config)};\nwindow.PANELWAVE_MANIFEST = ${JSON.stringify(opts.work ?? manifest)};\n`
     );
   }
   if (opts.jsonFiles) {
-    writeFileSync(join(dir, 'panelwave.json'), JSON.stringify(manifest));
+    writeFileSync(join(dir, 'panelwave.json'), JSON.stringify(opts.work ?? manifest));
     writeFileSync(join(dir, 'panelwave.config.json'), JSON.stringify(config));
   }
   if (opts.title) {
@@ -173,6 +223,62 @@ test.describe('standalone player package', () => {
     } finally {
       server.close();
     }
+  });
+
+  test('sound effects are lettered from disk: their code is in main.js, no chunk file is asked for', async ({ page }) => {
+    const errors: string[] = [];
+    const scripts: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('request', (request) => {
+      if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname.split('/').pop() ?? '');
+    });
+    const { dir, base } = buildPackage({ work: sfxManifest });
+    cleanup.push(base);
+
+    await page.goto(pathToFileURL(join(dir, 'index.html')).href);
+    await expectPanelImageLoaded(page, 'ly-pA-bg');
+    // not due for a minute: the lettering code is there and holds it back
+    const lettering = page.locator('[data-layer-id="sfx-late"] pw-sfx-layer');
+    await expect(lettering).toHaveClass(/pw-sfx-hidden/);
+    expect([...scripts].sort()).toEqual(['main.js', 'panelwave.js', 'polyfills.js']);
+    expect(errors).toEqual([]);
+  });
+
+  test('the sound credits open from disk: the sheet is in main.js, no chunk file is asked for', async ({ page }) => {
+    const errors: string[] = [];
+    const scripts: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('request', (request) => {
+      if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname.split('/').pop() ?? '');
+    });
+    const { dir, base } = buildPackage({ work: creditsManifest });
+    cleanup.push(base);
+
+    await page.goto(pathToFileURL(join(dir, 'index.html')).href);
+    await expectPanelImageLoaded(page, 'ly-pA-bg');
+    await page.getByRole('button', { name: /^open table of contents$/i }).click();
+    await page.locator('pw-toc-overlay').getByRole('button', { name: 'Sound credits' }).click();
+
+    const sheet = page.locator('pw-sound-credits [role="dialog"]');
+    await expect(sheet.getByRole('heading', { name: 'Sound credits' })).toBeVisible();
+    await expect(sheet.locator('li')).toContainText(['Zap']);
+    await expect(sheet.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
+    expect([...scripts].sort()).toEqual(['main.js', 'panelwave.js', 'polyfills.js']);
+    expect(errors).toEqual([]);
+  });
+
+  test('a print render letters every sound effect at once, whatever its time', async ({ page }) => {
+    const { dir, base } = buildPackage({ work: sfxManifest, config: { print: true } });
+    cleanup.push(base);
+
+    await page.goto(pathToFileURL(join(dir, 'index.html')).href);
+    await expectPanelImageLoaded(page, 'ly-pA-bg');
+    const lettering = page.locator('[data-layer-id="sfx-late"] pw-sfx-layer');
+    await expect(lettering.locator('svg .pw-sfx-lettering')).toBeVisible();
+    await expect(lettering.locator('svg')).toHaveAttribute('aria-label', 'KRAK');
+    await expect(lettering).not.toHaveClass(/pw-sfx-hidden/);
+    // print is static: no entrance
+    expect(await lettering.evaluate((el) => el.getAnimations().length)).toBe(0);
   });
 
   test('?locale= picks a work locale', async ({ page }) => {

@@ -363,6 +363,38 @@ describe('TocOverlayComponent', () => {
     });
   });
 
+  describe('sound credits (format 1.18)', () => {
+    it('offers them at the foot only for works whose sounds carry an attribution', () => {
+      create({ chapters, visible: true });
+      expect(el().querySelector('.toc-footer .credits-btn')).toBeNull();
+      fixture.componentRef.setInput('showSoundCredits', true);
+      fixture.detectChanges();
+      const entry = el().querySelector('.toc-footer .credits-btn') as HTMLButtonElement;
+      expect(entry.textContent?.trim()).toBe('sound_credits.title');
+      expect(entry.getAttribute('type')).toBe('button');
+    });
+
+    it('asks for the sheet without closing or navigating — by click, and by Enter on the entry', () => {
+      create({ chapters, visible: true, showSoundCredits: true });
+      let opened = 0;
+      let closed = 0;
+      const navigated: unknown[] = [];
+      component.openSoundCredits.subscribe(() => opened++);
+      component.close.subscribe(() => closed++);
+      component.navigate.subscribe((target) => navigated.push(target));
+      const entry = el().querySelector('.toc-footer .credits-btn') as HTMLButtonElement;
+
+      entry.click();
+      expect(opened).toBe(1);
+
+      // Enter on the focused entry is the entry's own: the chapter list does not act on it.
+      entry.focus();
+      entry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      expect(navigated).toEqual([]);
+      expect(closed).toBe(0);
+    });
+  });
+
   describe('closing', () => {
     it('close button and backdrop click emit close; inner clicks do not', () => {
       create({ chapters, visible: true });

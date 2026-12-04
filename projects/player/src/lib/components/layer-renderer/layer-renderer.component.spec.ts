@@ -9,6 +9,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { LayerRendererComponent } from './layer-renderer.component';
 import { PrintContextService } from '../../services/print-context.service';
 import { ManifestService } from '../../services/manifest.service';
+import { loadSfxRuntime } from '../../utils/sfx-loader';
 import type { AssetCatalogItemVideo } from '../../types';
 import type { VideoLayer } from '../../types/panel.types';
 
@@ -423,5 +424,107 @@ describe('LayerRendererComponent content widget layers (schema 1.10)', () => {
 
   it('widgetFontSize falls back for a box without height', () => {
     expect(component.widgetFontSize(0)).toBe('14px');
+  });
+});
+
+describe('LayerRendererComponent static rotation and sound effects (schema 1.18)', () => {
+  let fixture: ComponentFixture<LayerRendererComponent>;
+  let component: LayerRendererComponent;
+  let manifestService: ManifestService;
+
+  const background = { kind: 'image' as const, id: 'bg', assetId: 'img', z: 0 };
+  const sfx = { kind: 'sfx' as const, id: 'sfx-1', z: 3, text: { 'en-US': 'Boom' }, x: 455, y: 256, width: 910, height: 256, rotation: -12 };
+  const wrapper = (): HTMLElement => fixture.nativeElement.querySelector('.layer-wrapper');
+
+  // The sound-effect chunk, as it is there once a manifest with sound effects is loaded.
+  beforeAll(async () => {
+    await loadSfxRuntime();
+  });
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [LayerRendererComponent],
+      providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(LayerRendererComponent);
+    component = fixture.componentInstance;
+    manifestService = TestBed.inject(ManifestService);
+    // A 16:9 background: the reference space is 1820.44 × 1024.
+    spyOn(manifestService, 'getAsset').and.returnValue({ id: 'img', category: 'image', variants: [{ src: 'a.jpg', w: 1920, h: 1080 }] } as any);
+    spyOn(manifestService, 'getManifest').and.returnValue({
+      meta: { default_locale: 'en-US' },
+      settings: { typography: { sfx_style: { fontFamily: 'sans-serif' } } },
+    } as any);
+  });
+
+  it('turns a layer by its static rotation about the centre of its box', () => {
+    const text = { kind: 'text' as const, id: 't1', z: 2, text: { 'en-US': 'Hi' }, x: 100, y: 100, width: 300, height: 80, rotation: 15 };
+    component.layer = text as any;
+    component.panelLayers = [background, text] as any;
+    expect(component.getTransformStyle()).toBe('rotate(15deg)');
+    fixture.detectChanges();
+    expect(wrapper().style.transform).toBe('rotate(15deg)');
+    // the wrapper turns about its own centre (the default transform origin)
+    expect(wrapper().style.transformOrigin).toBe('');
+  });
+
+  it('reads the rotation defensively and leaves the background unturned', () => {
+    const turned = (rotation: unknown) => {
+      const layer = { kind: 'image' as const, id: 'fg', assetId: 'img', z: 2, x: 0, y: 0, width: 200, height: 200, rotation };
+      component.layer = layer as any;
+      component.panelLayers = [background, layer] as any;
+      return component.getTransformStyle();
+    };
+    expect(turned(-12.3456)).toBe('rotate(-12.35deg)');
+    expect(turned(0)).toBe('');
+    expect(turned(360)).toBe('');
+    expect(turned('45')).toBe('');
+    expect(turned(NaN)).toBe('');
+    const bg = { ...background, rotation: 30 };
+    component.layer = bg as any;
+    component.panelLayers = [bg, sfx] as any;
+    expect(component.getTransformStyle()).toBe('');
+  });
+
+  it('keeps the legacy transform object working next to the rotation', () => {
+    const layer = { kind: 'image' as const, id: 'fg', assetId: 'img', z: 2, rotation: 10, transform: { translateX: 5, translateY: 0, scale: 2 } };
+    component.layer = layer as any;
+    component.panelLayers = [background, layer] as any;
+    expect(component.getTransformStyle()).toBe('rotate(10deg) translate(5px, 0px) scale(2)');
+  });
+
+  it('skips a layer of a kind it does not know without an error', () => {
+    component.layer = { kind: 'hologram', id: 'h1', z: 4, x: 10, y: 10, width: 100, height: 100 } as any;
+    component.panelLayers = [background, component.layer] as any;
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(wrapper().children.length).toBe(0);
+  });
+
+  it('draws a sound effect in its box, turned, and lets clicks pass through', () => {
+    component.layer = sfx as any;
+    component.panelLayers = [background, sfx] as any;
+    fixture.detectChanges();
+    const w = wrapper();
+    expect(w.getAttribute('data-layer-kind')).toBe('sfx');
+    expect(w.classList.contains('layer-sfx')).toBeTrue();
+    expect(w.style.transform).toBe('rotate(-12deg)');
+    expect(parseFloat(w.style.left)).toBeCloseTo(25, 1);
+    expect(parseFloat(w.style.width)).toBeCloseTo(50, 1);
+    expect(parseFloat(w.style.height)).toBeCloseTo(25, 1);
+    const svg = w.querySelector('pw-sfx-layer svg') as SVGSVGElement;
+    expect(svg).not.toBeNull();
+    // the SVG's user space is the box in reference units
+    expect(svg.getAttribute('viewBox')).toBe('0 0 910 256');
+    expect(svg.getAttribute('aria-label')).toBe('BOOM');
+    expect(component.sfxBox()).toBe(component.sfxBox());
+  });
+
+  it('hides a sound effect whose visibleIf is false', () => {
+    component.layer = { ...sfx, visibleIf: { var: 'heard' } } as any;
+    component.panelLayers = [background, component.layer] as any;
+    component.variableContext = { heard: false } as any;
+    expect(component.isVisible()).toBeFalse();
+    component.variableContext = { heard: true } as any;
+    expect(component.isVisible()).toBeTrue();
   });
 });

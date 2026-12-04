@@ -7,8 +7,21 @@
  * that the next panel references too keeps playing (ambience continuity);
  * one-shot tracks restart on every panel enter.
  *
+ * Sound effects (`kind: "sfx"` layers, schema 1.18) carry their sound on the
+ * layer: it plays once on the SFX bus at `showAtMs + soundOffsetMs` after the
+ * panel is entered, and not at all while `visibleIf` hides the layer.
+ *
+ * Starting on time: a track that starts later than its panel is fetched when
+ * the panel is entered (`AudioEngineService.prepare`), and the sounds of the
+ * sound effects on the panels ahead are fetched while the reader is still on
+ * the current one (`warmPanels`), so a sound begins with its lettering and
+ * not a download later. While the reader has the SFX bus or everything
+ * muted, the sound of a sound effect costs nothing: it is neither fetched
+ * nor started (it would be over before the switch is back on).
+ *
  * Browser autoplay policy: a track refused before the first user gesture is
- * remembered and retried (and the AudioContext resumed) on that gesture.
+ * remembered and retried (and the AudioContext resumed) on that gesture — a
+ * sound-effect sound only while its moment is less than SFX_LATE_SOUND_MS past.
  */
 
 import { Injectable, OnDestroy, inject } from '@angular/core';
@@ -19,6 +32,7 @@ import { ManifestService } from './manifest.service';
 import { UserGestureService } from './user-gesture.service';
 import { evaluateJsonLogic } from '../utils/json-logic-utils';
 import { resolveAudioAsset } from '../utils/audio-asset-utils';
+import { SFX_LATE_SOUND_MS, isSfxLayer, sfxSoundStartMs } from '../utils/sfx-utils';
 import type {
   Panel,
   PanelAudioRole,
@@ -39,10 +53,18 @@ export interface ResolvedPanelAudio {
   gain: number;
   /** Delay after panel enter, ms. */
   startAtMs: number;
+  /**
+   * A one-shot tied to a moment (the sound of a sound effect): when the
+   * browser refused it, it is retried only this many ms after that moment.
+   */
+  lateLimitMs?: number;
 }
 
 /** Fade applied when a looping track is stopped because the panel changed. */
 export const PANEL_AUDIO_LEAVE_FADE_MS = 250;
+
+/** At most this many sound-effect sounds are fetched for the panels ahead (`warmPanels`). */
+export const PANEL_AUDIO_WARM_MAX = 4;
 
 /**
  * Map a manifest role onto an engine bus. `ui` sounds share the SFX bus so
@@ -77,8 +99,8 @@ export class PanelAudioService implements OnDestroy {
   /** Pending `startAtMs` timers. */
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  /** Tracks refused by the autoplay policy, retried on the first gesture. */
-  private blocked = new Set<string>();
+  /** Tracks refused by the autoplay policy, retried on the first gesture; the value is when they were due. */
+  private blocked = new Map<string, number>();
 
   /** Assets already warned about (missing / not audio), to keep the console quiet. */
   private warned = new Set<string>();
@@ -160,11 +182,49 @@ export class PanelAudioService implements OnDestroy {
     return Array.from(this.desired.keys());
   }
 
+  /**
+   * Fetch the sounds of the sound effects on `panels` — the panels the reader
+   * sees next — so each starts with its lettering. At most
+   * PANEL_AUDIO_WARM_MAX files; nothing while they would not be heard.
+   */
+  warmPanels(panels: readonly (Panel | undefined)[], context: VariableContext | null | undefined): void {
+    if (this.engine.isMasterMuted() || this.engine.isRoleMuted('sfx')) {
+      return;
+    }
+    let left = PANEL_AUDIO_WARM_MAX;
+    for (const panel of panels) {
+      if (!panel?.layers?.some(isSfxLayer)) {
+        continue;
+      }
+      for (const track of this.resolve(panel, context).values()) {
+        if (track.lateLimitMs === undefined) {
+          continue;
+        }
+        if (left-- <= 0) {
+          return;
+        }
+        this.engine.prepare(track.url);
+      }
+    }
+  }
+
   // ---------------------------------------------------------------------------
+
+  /**
+   * The sound of a sound effect while the reader has its bus (or everything)
+   * muted: over before it could be heard, so not worth a request.
+   */
+  private unheard(track: ResolvedPanelAudio): boolean {
+    return track.lateLimitMs !== undefined && (this.engine.isMasterMuted() || this.engine.isRoleMuted(track.role));
+  }
 
   private schedule(track: ResolvedPanelAudio): void {
     this.release(track.id, 0);
     if (track.startAtMs > 0) {
+      // Its moment is known: fetch the file now, so it starts on time.
+      if (!this.unheard(track)) {
+        this.engine.prepare(track.url);
+      }
       const timer = setTimeout(() => {
         this.timers.delete(track.id);
         this.start(track);
@@ -177,6 +237,9 @@ export class PanelAudioService implements OnDestroy {
 
   private start(track: ResolvedPanelAudio): void {
     this.blocked.delete(track.id);
+    if (this.unheard(track)) {
+      return;
+    }
     this.engine
       .play({
         id: track.id,
@@ -187,7 +250,7 @@ export class PanelAudioService implements OnDestroy {
       })
       .catch((error: unknown) => {
         if (this.isAutoplayRefusal(error) && !this.gesture.hasInteracted()) {
-          this.blocked.add(track.id);
+          this.blocked.set(track.id, Date.now());
         }
       });
   }
@@ -210,12 +273,17 @@ export class PanelAudioService implements OnDestroy {
    */
   private onUserGesture(): void {
     void this.engine.resumeContext().catch(() => undefined);
-    for (const id of Array.from(this.blocked)) {
+    for (const [id, dueAt] of Array.from(this.blocked)) {
       const track = this.desired.get(id);
       this.blocked.delete(id);
-      if (track) {
-        this.start(track);
+      if (!track) {
+        continue;
       }
+      // A bang long after its lettering is worse than no bang.
+      if (track.lateLimitMs !== undefined && Date.now() - dueAt > track.lateLimitMs) {
+        continue;
+      }
+      this.start(track);
     }
   }
 
@@ -237,8 +305,23 @@ export class PanelAudioService implements OnDestroy {
       return result;
     }
 
-    const entries: PanelAudioTrack[] = [...(panel.audio ?? [])];
+    const entries: (PanelAudioTrack & { lateLimitMs?: number })[] = [...(panel.audio ?? [])];
     for (const layer of panel.layers ?? []) {
+      if (isSfxLayer(layer)) {
+        // The sound of a sound effect: once, on the SFX bus, with its lettering.
+        if (typeof layer.assetId === 'string' && layer.assetId) {
+          entries.push({
+            assetId: layer.assetId,
+            role: 'sfx',
+            loop: false,
+            gain: layer.gain,
+            startAtMs: sfxSoundStartMs(layer),
+            visibleIf: layer.visibleIf,
+            lateLimitMs: SFX_LATE_SOUND_MS,
+          });
+        }
+        continue;
+      }
       if (layer.kind !== 'audio' || !layer.assetId) {
         continue;
       }
@@ -282,7 +365,7 @@ export class PanelAudioService implements OnDestroy {
       while (result.has(id)) {
         id = `${resolved.id}#${n++}`;
       }
-      result.set(id, { ...resolved, id });
+      result.set(id, { ...resolved, id, ...(entry.lateLimitMs !== undefined ? { lateLimitMs: entry.lateLimitMs } : {}) });
     }
     return result;
   }

@@ -46,6 +46,8 @@ describe('PlayerShellComponent auto-advance', () => {
     setChapterUuids: jasmine.Spy;
   };
   let manifest: Partial<PanelWaveManifest> | null;
+  /** Whether the loaded work has sound effects (ManifestService.usesSfx). */
+  let sfxWork: boolean;
 
   /** Access to the shell's private members under test. */
   const priv = () =>
@@ -59,6 +61,8 @@ describe('PlayerShellComponent auto-advance', () => {
       autoplayTimer?: unknown;
       pendingVideoPasses: Set<string>;
       videoWatchdogTimer?: unknown;
+      updatePreloadTargets(): void;
+      warmBehindCover(): void;
     };
 
   const videoPanel = (startMode: string): Panel =>
@@ -99,8 +103,11 @@ describe('PlayerShellComponent auto-advance', () => {
       flushSync: jasmine.createSpy('tracking.flushSync'),
       setChapterUuids: jasmine.createSpy('tracking.setChapterUuids'),
     };
+    sfxWork = false;
     const manifestServiceMock = {
       getManifest: () => manifest,
+      getAsset: () => null,
+      usesSfx: () => sfxWork,
     };
 
     TestBed.configureTestingModule({
@@ -484,6 +491,46 @@ describe('PlayerShellComponent auto-advance', () => {
       const timeline = sequencerMock.start.calls.mostRecent().args[0] as { panelId: string; holdMs: number }[];
       expect(timeline.map((entry) => entry.panelId)).toEqual(['v', 'i']);
       expect(timeline[1].holdMs).toBe(4000);
+    });
+  });
+
+  describe('sound effects: the sounds of the panels ahead', () => {
+    let warm: jasmine.Spy;
+    let panels: Record<string, Panel>;
+
+    beforeEach(() => {
+      warm = spyOn(TestBed.inject(PanelAudioService), 'warmPanels');
+      panels = { p1: imagePanel(), p2: imagePanel(), p3: imagePanel(), p4: imagePanel() };
+      shell.currentChapter = {
+        id: 'ch',
+        panels,
+        graph: { entry: 'p1', edges: [{ from: 'p1', to: 'p2' }, { from: 'p2', to: 'p3' }, { from: 'p3', to: 'p4' }] },
+      } as never;
+      shell.currentPanel = panels['p1'];
+      shell.viewMode = 'panel';
+    });
+
+    it('fetches the sounds of the next two panels in reading order', () => {
+      sfxWork = true;
+      priv().updatePreloadTargets();
+      expect(warm).toHaveBeenCalledTimes(1);
+      expect(warm.calls.mostRecent().args[0]).toEqual([panels['p2'], panels['p3']]);
+    });
+
+    it('includes the current panel while the cover is up (its sounds have not started)', () => {
+      sfxWork = true;
+      shell.coverVisible = true;
+      priv().warmBehindCover();
+      expect(warm.calls.mostRecent().args[0]).toEqual([panels['p1'], panels['p2']]);
+    });
+
+    it('does nothing for a work without sound effects, or when the work turns preloading off', () => {
+      priv().updatePreloadTargets();
+      expect(warm).not.toHaveBeenCalled();
+      sfxWork = true;
+      manifest = { settings: { preload: { strategy: 'none' } } } as never;
+      priv().updatePreloadTargets();
+      expect(warm).not.toHaveBeenCalled();
     });
   });
 

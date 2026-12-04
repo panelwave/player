@@ -143,8 +143,18 @@ and include the balloon lettering fonts:
 ]
 ```
 
-The bundled fonts are open-licensed (SIL OFL 1.1: Bangers, Comic Neue,
-Caveat, Anton and 10 more). The commercial font **Ames Pro** (Purastik Graphics) is not
+The bundled fonts are open-licensed: SIL OFL 1.1 (Bangers, Comic Neue,
+Caveat, Anton and six more) and Apache License 2.0 (Coming Soon, Luckiest
+Guy, Permanent Marker, Rock Salt). `LICENSES.md` and the Apache licence text
+(`LICENSE-Apache-2.0.txt`) are in the same folder. The Apache License asks
+that a copy of its text goes with every copy of the fonts, and your build
+copies the font files only — add the two licence files to `assets`:
+
+```json
+{ "glob": "LICENSE*", "input": "node_modules/@panelwave/player/src/assets/fonts/balloon", "output": "media" }
+```
+
+The commercial font **Ames Pro** (Purastik Graphics) is not
 included. If your works use it, license it (web-font license) from [Fontspring](https://www.fontspring.com/fonts/purastik-graphics/ames-pro)
 and add your own `@font-face`. Otherwise balloons fall back to Comic Neue.
 
@@ -208,6 +218,7 @@ You can also pass a manifest object instead of a URL: `[manifest]="manifest"`
 | `entitlementEndpoint` / `readerToken` | `string` | | Let the player fetch the snapshot itself (`{workId}` is substituted) |
 | `imageCacheBudgetMb` | `number` | `100` | Decoded-image cache budget; lower it when several players share a page |
 | `loadManifestFonts` | `boolean` | `true` | Register the web fonts the manifest declares (format 1.17 `font` catalog items); a family the host page declares wins |
+| `showSoundCredits` | `boolean` | `true` | Offer the **Sound credits** sheet (Settings and the foot of Contents) when the work's sounds carry an `attribution` (format 1.18). Turn it off only when your page shows these credits itself: a credit the licence demands (CC BY) must stay reachable |
 | `trackingContext` | `Record<string, string \| number \| boolean>` | | Extra fields for the analytics `session_start` event |
 
 Inputs may change after init: a new `manifest` / `manifestUrl` reloads the
@@ -314,5 +325,7 @@ Android Chrome 120+.
 ## License
 
 [MIT](https://github.com/panelwave/player/blob/master/LICENSE). The bundled
-balloon fonts are under SIL OFL 1.1 (see `src/assets/fonts/balloon/LICENSES.md`),
+balloon fonts are under SIL OFL 1.1 — four of them (Coming Soon, Luckiest Guy,
+Permanent Marker, Rock Salt) under Apache License 2.0 — see
+`src/assets/fonts/balloon/LICENSES.md`,
 and the UI icons are from [Lucide](https://lucide.dev) (ISC).

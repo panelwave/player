@@ -156,6 +156,14 @@
                   <span>{{ 'settings.enable_voices' | translate }}</span>
                 </label>
               </div>
+
+              @if (showSoundCredits) {
+                <div class="setting-item">
+                  <button class="credits-btn" type="button" (click)="openSoundCredits.emit()">
+                    {{ 'sound_credits.title' | translate }}<pw-icon name="lucideChevronRight" />
+                  </button>
+                </div>
+              }
             </div>
 
             <div class="settings-section">

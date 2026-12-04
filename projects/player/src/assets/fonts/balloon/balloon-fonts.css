@@ -1,8 +1,10 @@
 /*
  * Comic Balloon Fonts — @font-face declarations for the PanelWave player.
  *
- * All families here are open-licensed (SIL OFL 1.1, from Google Fonts) and
- * ship with the @panelwave/player package — see LICENSES.md in this folder.
+ * All families here are open-licensed (from Google Fonts: SIL OFL 1.1, and
+ * Apache License 2.0 for Coming Soon, Luckiest Guy, Permanent Marker and
+ * Rock Salt) and ship with the @panelwave/player package — see LICENSES.md
+ * and LICENSE-Apache-2.0.txt in this folder, and keep them with the fonts.
  *
  * The Ames Pro family (Purastik Graphics, commercial) is deliberately NOT included —
  * neither here nor in works exported from the PanelWave CMS. PanelWave's own

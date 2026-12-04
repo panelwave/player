@@ -1,0 +1,25 @@
+/**
+ * Sound-effect layer (schema 1.18). The host fills the layer wrapper; the
+ * engine's SVG fills the host and is never clipped to it. Layout and style
+ * containment only: paint containment would clip the lettering to the box.
+ * The entrances are Web Animations of the sound-effect chunk (sfx-lettering.ts).
+ */
+.pw-sfx-layer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  contain: layout style;
+}
+
+.pw-sfx-layer > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Waiting for its time on the panel clock, or for its font. */
+.pw-sfx-layer.pw-sfx-hidden {
+  visibility: hidden;
+}

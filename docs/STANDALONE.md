@@ -16,7 +16,7 @@ folder; you can also assemble one by hand.
 ```
 my-comic/
 ├── index.html            from the standalone build
-├── player/               from the standalone build (main.js, polyfills.js, styles.css, media/, LICENSE, VERSION.json)
+├── player/               from the standalone build (main.js, polyfills.js, styles.css, media/ with the fonts and their licence files, LICENSE, VERSION.json)
 ├── panelwave.js          the work: window.PANELWAVE_MANIFEST = {…}; window.PANELWAVE_CONFIG = {…};
 ├── panelwave.json        the same manifest as plain JSON (optional; used over http when panelwave.js is absent)
 ├── panelwave.config.json the same config as plain JSON (optional)
@@ -88,8 +88,11 @@ placeholder `PanelWave`, the tab is named after `meta.title`.
 - **No paywall, no analytics.** Everything in the package is readable; there
   is no server to check entitlements or receive events. The CMS export
   removes `paywall` and `tracking` from the manifest.
-- **No commercial fonts.** The 14 open-licensed balloon font families (SIL
-  OFL) are included. Ames Pro (Purastik Graphics) is not: it falls back to Comic Neue
+- **No commercial fonts.** The 14 open-licensed balloon font families (ten
+  under SIL OFL 1.1; Coming Soon, Luckiest Guy, Permanent Marker and Rock Salt
+  under Apache License 2.0) are included, in `player/media/` with
+  `LICENSES.md` and `LICENSE-Apache-2.0.txt` next to them — keep those two
+  files with the fonts. Ames Pro (Purastik Graphics) is not: it falls back to Comic Neue
   unless you license it and add `@font-face` rules in `fonts/custom-fonts.css`.
 
 ## Building
@@ -100,17 +103,21 @@ npm run build:standalone -- --skip-lib
 npm run test:standalone-build         # unit tests of the build script's rules
 ```
 
-The Angular build emits `<script type="module">` although the bundles contain
-no `import`/`export`. Browsers refuse module scripts from `file://`, so
-`scripts/build-standalone.mjs`:
+The Angular build emits `<script type="module">`, and it splits what the
+player library loads on demand (the lettering of sound effects and the "Sound
+credits" sheet, each behind a dynamic `import()`) into chunk files. Browsers refuse module scripts — and
+with them every chunk — from `file://`, so `scripts/build-standalone.mjs`:
 
-- rewrites the tags to classic `defer` scripts under `player/`,
+- bundles `main.js` and its chunk files back into **one** `main.js` (esbuild,
+  `inlineChunks`): the code loaded on demand elsewhere is simply part of the
+  page here, and the `import()` is a promise that is resolved already,
+- rewrites the tags to classic `defer` scripts under `player/` and drops the
+  `modulepreload` of the chunk,
 - wraps `main.js` and `polyfills.js` in a strict-mode IIFE — as classic
   scripts their top-level `var`s would otherwise become `window` properties
   and collide with built-ins such as `window.name` (which coerces to a string),
-- **fails the build** if a bundle ever needs real module semantics (top-level
-  `import`/`export`, `import.meta`, dynamic `import()`) or the build emits lazy
-  chunks.
+- **fails the build** if a bundle still needs real module semantics afterwards
+  (top-level `import`/`export`, `import.meta`, dynamic `import()`).
 
 UI translations are bundled into `main.js` (`BundledTranslateLoader`), so the
 page makes no request besides the work and its media.

@@ -24,6 +24,9 @@
  *   (the outgoing panel of a transition), a panel with neither timed nor
  *   voiced balloons. Reduced motion, or no timed balloon, makes every balloon
  *   due at once (`markAllDue`) while the clock keeps following the panel.
+ * - **Sound effects** (`kind: "sfx"` layers, format 1.18) wait on the same
+ *   clock: `showAtMs` like a balloon, and even an untimed one appears — with
+ *   its entrance — only once the panel is shown.
  * - **Spoken lines** (`SpeechBubble.audioAssetId`, format 1.12): a panel
  *   with voiced balloons is attached to `BubbleVoiceService` while its clock
  *   runs, so each line plays when its balloon appears.
@@ -39,6 +42,7 @@ import type { Panel } from '../types';
 import { BubbleClock } from '../utils/bubble-clock';
 import { hasTimedBubbles, panelVideoLayerIds } from '../utils/bubble-timing-utils';
 import { hasVoicedBubbles } from '../utils/bubble-voice-utils';
+import { hasTimedSfx, sfxLayersOf } from '../utils/sfx-utils';
 import { BubbleVoiceService } from '../services/bubble-voice.service';
 import { observePanelShown } from '../utils/panel-visibility';
 import { shouldReduceMotion } from '../utils/animation-utils';
@@ -101,6 +105,8 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
       this.pwBubbleClockStatic ? 's' : '',
       this.isReducedMotion() ? 'r' : '',
       hasTimedBubbles(this.panel) ? 't' : '',
+      hasTimedSfx(this.panel) ? 'x' : '',
+      sfxLayersOf(this.panel).length > 0 ? 'l' : '',
       hasVoicedBubbles(this.panel) ? 'v' : '',
       panelVideoLayerIds(this.panel).join(','),
     ].join('|');
@@ -113,9 +119,12 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
   private restart(): void {
     this.teardown();
     this.clock.reset();
-    const timed = !this.isReducedMotion() && hasTimedBubbles(this.panel);
+    const timed = !this.isReducedMotion() && (hasTimedBubbles(this.panel) || hasTimedSfx(this.panel));
     const voiced = hasVoicedBubbles(this.panel);
-    if (this.pwBubbleClockStatic || isPrintRender() || (!timed && !voiced)) {
+    // Sound effects (schema 1.18) appear — with their entrance — when the panel
+    // is shown, so a panel that has any keeps its clock following the panel.
+    const lettered = !this.isReducedMotion() && sfxLayersOf(this.panel).length > 0;
+    if (this.pwBubbleClockStatic || isPrintRender() || (!timed && !voiced && !lettered)) {
       this.clock.finish();
       return;
     }

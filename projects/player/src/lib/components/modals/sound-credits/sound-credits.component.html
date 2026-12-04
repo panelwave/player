@@ -1,0 +1,11 @@
+<div class="box" role="dialog" aria-modal="true" aria-labelledby="pw-sound-credits-title" tabindex="-1">
+<header><h2 id="pw-sound-credits-title">{{ t('title') }}</h2><button class="x" type="button" [attr.aria-label]="t('close')" [attr.title]="t('close')" (click)="close.emit()"><pw-icon name="lucideX" /></button></header>
+<ul>
+@for (c of rows; track c.id) {<li [attr.data-sound]="c.id" [attr.data-required]="c.required ? '' : null">
+<p><span class="n">{{ c.title || t('untitled') }}</span>@if (c.author) {&ngsp;<span class="a">{{ t('by', { author: c.author }) }}</span>}</p>
+@if (c.licenseText) {<p class="d"><span class="k">{{ t('license') }}</span>@if (c.licenseUrl) {<a [href]="c.licenseUrl" target="_blank" rel="noopener noreferrer" [attr.title]="c.licenseUrl">{{ c.licenseText }}<pw-icon name="lucideExternalLink" /></a>} @else {<span>{{ c.licenseText }}</span>}</p>}
+@if (c.source) {<p class="d"><span class="k">{{ t('source') }}</span>@if (c.sourceUrl) {<a [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer" [attr.title]="c.sourceUrl">{{ c.sourceText }}<pw-icon name="lucideExternalLink" /></a>} @else {<span>{{ c.sourceText }}</span>}</p>}
+@if (c.changes) {<p class="d"><span class="k">{{ t('changes') }}</span><span>{{ c.changes }}</span></p>}
+</li>}
+</ul>
+</div>

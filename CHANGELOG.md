@@ -8,6 +8,103 @@ semver. The reader-facing product changelog lives on the docs site
 ## [Unreleased]
 
 ### Added
+- **Sound effects (format 1.18).** A new layer kind `sfx`: a word as display
+  lettering — BOOM, KRAK, ドドド — with an optional sound.
+  - **Lettering:** `pw-sfx-layer` draws it with the engine the CMS editor
+    uses (`utils/comic-sfx.ts`, synced from there): the lettering is fitted
+    to the layer box — there is no font size — and scales with the artwork.
+    Styles come from the work's SFX style sheet
+    (`settings.typography.sfx_style` → `sfxStyles[styleRef]` → the layer's
+    `style`): face, fill or gradient, two outlines, shadow or 3-D block,
+    bend, wave, growth, slant, seeded jitter, vertical writing. Scripts
+    whose letters join are drawn as one run.
+  - **Time:** `showAtMs` waits on the panel clock timed balloons use; the
+    lettering then appears with its style's entrance (`pop`, `slam`,
+    `shake`, `fade`, `wipe`). Print, static copies and reduced motion show
+    it at once. Autoplay waits for the last sound effect of a panel.
+  - **Sound:** `assetId` plays once on the SFX bus at
+    `showAtMs + soundOffsetMs` after the panel is entered
+    (`PanelAudioService`); a refused sound is not played late. The SFX
+    toggle silences it and leaves the lettering; the speech toggle does not
+    hide sound effects.
+  - `visibleIf` applies; clicks pass through the lettering; the accessible
+    name is the layer's `alt`, else the word.
+  - **Loaded on demand.** The lettering engine and what draws a sound effect
+    are a chunk of their own
+    (`fesm2022/panelwave-player-sfx-lettering-<hash>.mjs`, about 7.5 KB
+    minified + gzipped): a work without sound effects never downloads it.
+    The chunk is asked for as soon as a manifest with a `sfx` layer is
+    loaded (`ManifestService.usesSfx()`), print renders wait for it, and the
+    standalone package carries it inside `main.js`. With sound effects the
+    entry file measured 193 KB in the size check (199 KB with the lettering
+    inside it, 191 KB before them); with the sound credits below it is
+    194 KB (budget 195 KB).
+  - **Cheap to show.** A sound effect is laid out when its word, style, box,
+    language or font changes — not for a clock transition, a zoom or a
+    change detection that changed nothing — and only once its panel is
+    shown. One listener on `document.fonts` serves all of them; a face that
+    arrives re-draws only the sound effects lettered in it. The entrances
+    are Web Animations on transform, opacity and clip that leave nothing on
+    the element (`pw-sfx-enter-<name>` marks a running one).
+  - **On time.** The faces and the sounds of the sound effects on the next
+    panels are fetched while the reader is on the panel before, like the
+    artwork (not with `settings.preload.strategy: "none"`, not for a panel
+    the paywall locks); a sound timed later than its panel is fetched when
+    the panel is entered (`AudioEngineService.prepare`). While the reader
+    has sound effects or everything muted, their sounds are neither fetched
+    nor started.
+  - Exports: `SfxLayerComponent` (the host element), `loadSfxEngine()` for
+    the engine (`resolveSfxStyle`, `layoutSfx`, `sfxPaintToSvg`, … — it
+    loads the chunk), `sfx-utils`, `seedHash` / `seededRandom`, the types
+    `SfxLayer`, `SfxStyle`, `SfxEngine`, `AssetAttribution`. Demo work
+    **Sound Effects**.
+- **Sound credits (format 1.18).** An audio catalog item may say where its
+  sound comes from (`AssetCommon.attribution`: title, author, source,
+  licence, licence address, changes, `required`). `required: true` means the
+  licence demands the credit (CC BY): whoever plays the sound must make it
+  reachable for the audience. The player does that with a **Sound credits**
+  sheet (`pw-sound-credits`).
+  - **What it lists:** every audio item whose attribution names a title, an
+    author, a source or a licence — title and author, the licence
+    (`CC-BY-4.0` reads "CC BY 4.0") and the source as links, the note on
+    changes. Required credits come first, each group by title: the order of
+    the CMS exports (`CREDITS-sounds.txt` of a package, the credits card of
+    a video).
+  - **Where:** an entry in the settings sheet (under Audio) and at the foot
+    of the contents overlay — only for a work that has such sounds.
+  - **Links:** only `http(s)` addresses become links; they open in a new tab
+    with `rel="noopener noreferrer"`. Any other source is shown as text, any
+    other licence address is left out.
+  - **Dialog:** Esc, the close button or a press on the backdrop closes it.
+    It lies over the sheet it was opened from, which keeps its state
+    (unsaved settings survive the visit): Tab stays inside, no key reaches
+    the sheet below or the story, the focus returns to the entry, and a long
+    list scrolls with the keyboard.
+  - **Hosts:** the new input `showSoundCredits` (default `true`) switches
+    the two entries off for a host that prints the credits itself;
+    `openSoundCredits()` / `closeSoundCredits()` on the shell open the sheet
+    from a host's own menu. `loadSoundCredits()` gives the list the sheet
+    shows (`soundCredits(manifest)`: `SoundCredit[]`), `licenseLabel` and
+    the sheet's component; `manifestHasSoundCredits(manifest)` and
+    `isCreditedSound(item)` answer without loading anything.
+  - **Loaded on demand.** The sheet and its list are a chunk of their own
+    (`fesm2022/panelwave-player-sound-credits-sheet-<hash>.mjs`, 3.0 KB
+    minified + gzipped), fetched when a reader opens the sheet. A work
+    without attributions never asks for it; the standalone package carries
+    it inside `main.js`. The entries, the loader and the outlet cost the
+    entry file 1.1 KB.
+  - **Texts:** `sound_credits.*` in `assets/i18n/en.json` and `de.json`;
+    English is built into the chunk for hosts whose copy of these files is
+    older.
+  - **Reader app:** leaves the entries on. Its page is the player and
+    nothing around it — no creators, no imprint — so the sheet is where a
+    reader finds the credits.
+  - Demo work **Sound Effects** names its three sounds; the demo app's
+    `?soundCredits=0` shows a host that switched the entries off. E2E
+    `sound-credits.spec.ts` (also from disk in the standalone package); the
+    consumer smoke checks that the chunk stays lazy in a host's build
+    (Angular 21 and 22).
+
 - **Panel footnotes and sources (format 1.17).** `Panel.footnotes` holds
   notes and source references; the top-level `sources` list holds sources
   that footnotes cite with a place (`locator`, e.g. "p. 45").
@@ -77,6 +174,25 @@ semver. The reader-facing product changelog lives on the docs site
   circles scale with it, as in the editor.
 
 ### Fixed
+- **Licence of four bundled balloon fonts.** Coming Soon, Luckiest Guy,
+  Permanent Marker and Rock Salt are under the Apache License 2.0, not the
+  SIL OFL 1.1 that `LICENSES.md`, both READMEs, the standalone docs and the
+  font stylesheet named for all fourteen families (the font files say so
+  themselves; the other ten are OFL 1.1). `LICENSES.md` now gives the licence
+  and the copyright notice of every family as its files state them. The
+  Apache License asks that a copy of its text goes with every copy of the
+  fonts, and the folder shipped no licence text at all — the OFL was a link:
+  `src/assets/fonts/balloon/LICENSE-Apache-2.0.txt` is new and part of the
+  npm package. The standalone package and the demo and reader builds copy
+  `LICENSES.md` and that text into `media/`, next to the font files
+  (`angular.json`); `build:standalone` fails when they are missing. Hosts
+  that build the fonts into their own app copy the two files the same way
+  (README → Balloon Fonts).
+- **Layer rotation.** A layer's static `rotation` (degrees, about the centre
+  of its box) is applied for every layer kind. Manifests have carried the
+  field since 1.0 and the CMS editor lets authors turn layers, but the
+  player drew them unturned. The background layer stays as it is; a
+  keyframed rotation adds to the static one.
 - **Page view: video panels whose layers share an id play again.** Layer ids
   are only unique within their panel, and a video import names every
   panel's video layer `layer-video`. The video sequencer and the video

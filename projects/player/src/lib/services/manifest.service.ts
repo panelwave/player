@@ -15,6 +15,8 @@ import type {
   LocaleCode,
 } from '../types';
 import { localizeVariants } from '../utils/image-variant-utils';
+import { preloadSfxRuntime } from '../utils/sfx-loader';
+import { isSfxLayer } from '../utils/sfx-utils';
 
 /**
  * Manifest indexes for fast lookups
@@ -23,6 +25,8 @@ interface ManifestIndexes {
   panels: Map<string, { panel: Panel; chapterId: string }>;
   chapters: Map<string, Chapter>;
   assets: Map<string, AssetCatalogItem>;
+  /** Whether any panel has a sound effect (a `kind: "sfx"` layer, format 1.18). */
+  sfx: boolean;
 }
 
 /**
@@ -86,6 +90,9 @@ export class ManifestService {
     this.manifest = manifest;
     this.indexes = this.buildIndexes(manifest);
     this.localizedAssets.clear();
+    // Sound effects are drawn by a chunk of their own: ask for it now, so it
+    // is there before the first one is shown. A work without any never does.
+    if (this.indexes.sfx) preloadSfxRuntime();
   }
 
   /**
@@ -109,6 +116,11 @@ export class ManifestService {
    */
   hasManifest(): boolean {
     return this.manifest !== null;
+  }
+
+  /** Whether the loaded manifest has a sound effect (a `kind: "sfx"` layer, format 1.18) on any panel. */
+  usesSfx(): boolean {
+    return this.indexes?.sfx ?? false;
   }
 
   /**
@@ -201,6 +213,7 @@ export class ManifestService {
     const panels = new Map<string, { panel: Panel; chapterId: string }>();
     const chapters = new Map<string, Chapter>();
     const assets = new Map<string, AssetCatalogItem>();
+    let sfx = false;
 
     // Index chapters and panels
     manifest.chapters.forEach((chapter) => {
@@ -208,6 +221,7 @@ export class ManifestService {
 
       Object.entries(chapter.panels).forEach(([panelId, panel]) => {
         panels.set(panelId, { panel, chapterId: chapter.id });
+        sfx ||= !!panel?.layers?.some(isSfxLayer);
       });
     });
 
@@ -218,7 +232,7 @@ export class ManifestService {
       });
     }
 
-    return { panels, chapters, assets };
+    return { panels, chapters, assets, sfx };
   }
 
   /**
