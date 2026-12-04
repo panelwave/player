@@ -943,7 +943,7 @@ chore: Build/tooling changes
 
 | Metric | Target | Guarded by | Last measured |
 |--------|--------|------------|---------------|
-| Bundle size (minified + gzipped) | ≤195KB | `size-limit` workflow on every PR (fails above budget) | 194KB entry file, plus 7.5KB loaded only by works with sound effects (2026-12-04) |
+| Bundle size (minified + gzipped) | ≤195KB | `size-limit` workflow on every PR (fails above budget) | 193KB entry file, plus 7.5KB loaded only by works with sound effects (2026-12-04) |
 | Lighthouse Performance | >85 | manual run | desktop ✓; mobile 74, accepted for 1.0 (2026-09-26) |
 | Accessibility | no serious/critical axe violations | `e2e/accessibility.spec.ts` (every modal, overlay and view) | ✓ in CI |
 | Test Coverage | >80% statements | coverage report uploaded by CI | 80.4% (2026-09-27); 2154 unit specs (2026-10-28) |

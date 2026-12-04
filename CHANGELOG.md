@@ -35,8 +35,9 @@ semver. The reader-facing product changelog lives on the docs site
     minified + gzipped): a work without sound effects never downloads it.
     The chunk is asked for as soon as a manifest with a `sfx` layer is
     loaded (`ManifestService.usesSfx()`), print renders wait for it, and the
-    standalone package carries it inside `main.js`. The main bundle is
-    194 KB with sound effects (192 KB before them, budget 195 KB).
+    standalone package carries it inside `main.js`. The entry file measures
+    193 KB in the size check (199 KB with the lettering inside it, 191 KB
+    before sound effects; budget 195 KB).
   - **Cheap to show.** A sound effect is laid out when its word, style, box,
     language or font changes — not for a clock transition, a zoom or a
     change detection that changed nothing — and only once its panel is
