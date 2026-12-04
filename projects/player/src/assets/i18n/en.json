@@ -296,5 +296,14 @@
     "overview_open": "Open notes & sources",
     "show_marks": "Show footnote marks",
     "go_to_panel": "Go to the panel"
+  },
+  "sound_credits": {
+    "title": "Sound credits",
+    "close": "Close",
+    "by": "by {{author}}",
+    "license": "Licence",
+    "source": "Source",
+    "changes": "Changes",
+    "untitled": "Untitled sound"
   }
 }

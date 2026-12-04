@@ -92,6 +92,12 @@ export class TocOverlayComponent implements OnInit, OnChanges {
   /** The cover is on screen. */
   @Input() coverCurrent = false;
 
+  /** The work has sounds with an attribution (format 1.18): show "Sound credits" at the foot. */
+  @Input() showSoundCredits = false;
+
+  /** The reader chose "Sound credits". */
+  @Output() openSoundCredits = new EventEmitter<void>();
+
   /**
    * Visible state
    */

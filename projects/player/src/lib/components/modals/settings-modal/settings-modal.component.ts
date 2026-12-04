@@ -75,6 +75,9 @@ export class SettingsModalComponent implements OnInit, OnChanges {
   /** The work has footnotes and lets readers switch their marks (format 1.17): show the switch. */
   @Input() showFootnotes = false;
 
+  /** The work has sounds with an attribution (format 1.18): show the "Sound credits" entry. */
+  @Input() showSoundCredits = false;
+
   /**
    * Available locales
    */
@@ -119,6 +122,9 @@ export class SettingsModalComponent implements OnInit, OnChanges {
    * Close modal
    */
   @Output() close = new EventEmitter<void>();
+
+  /** The reader chose "Sound credits". */
+  @Output() openSoundCredits = new EventEmitter<void>();
 
   /**
    * Active tab

@@ -153,6 +153,11 @@
 
       <!-- Footer -->
       <div class="toc-footer">
+        @if (showSoundCredits) {
+          <button class="credits-btn" type="button" (click)="openSoundCredits.emit()">
+            {{ 'sound_credits.title' | translate }}
+          </button>
+        }
         <p class="footer-hint">
           <kbd>↑</kbd> <kbd>↓</kbd> {{ 'toc.keyboard_hint_nav' | translate }}
           <kbd>Enter</kbd> {{ 'toc.keyboard_hint_select' | translate }}

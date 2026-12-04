@@ -403,6 +403,25 @@
   border-radius: 4px;
 }
 
+/* "Sound credits" entry */
+.credits-btn {
+  display: block;
+  min-height: 32px;
+  margin: -6px auto 6px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.8);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.credits-btn:hover {
+  color: #fff;
+}
+
 /* Responsive mobile */
 @media (max-width: 768px) {
   .toc-container {
@@ -491,6 +510,7 @@
 
 /* Focus styles */
 .close-btn:focus-visible,
+.credits-btn:focus-visible,
 .search-input:focus-visible,
 .panel-card:focus-visible {
   outline: 2px solid rgba(0, 120, 215, 0.8);

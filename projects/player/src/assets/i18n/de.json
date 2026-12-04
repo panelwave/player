@@ -296,5 +296,14 @@
     "overview_open": "Anmerkungen & Quellen öffnen",
     "show_marks": "Fußnoten-Markierungen anzeigen",
     "go_to_panel": "Zum Panel"
+  },
+  "sound_credits": {
+    "title": "Sound-Nachweise",
+    "close": "Schließen",
+    "by": "von {{author}}",
+    "license": "Lizenz",
+    "source": "Quelle",
+    "changes": "Änderungen",
+    "untitled": "Sound ohne Titel"
   }
 }

@@ -194,6 +194,14 @@ export {
   SFX_LATE_SOUND_MS,
   SFX_FONT_WAIT_MS,
 } from './lib/utils/sfx-utils';
+// Sound credits (schema 1.18 `attribution` on audio catalog items). The
+// "Sound credits" sheet and its list are a chunk of their own that only a
+// reader who opens them downloads; `loadSoundCredits()` gives both to hosts
+// that print the credits themselves. (The sheet's class is reached through
+// that kit only: a class exported here by name, even as a type, is listed by
+// the typings as a value — one the main bundle does not have.)
+export { isCreditedSound, manifestHasSoundCredits, loadSoundCredits, type SoundCreditsKit } from './lib/utils/sound-credits';
+export type { SoundCredit } from './lib/components/modals/sound-credits/sound-credits-sheet';
 export { HotspotsOverlayComponent } from './lib/components/overlays/hotspots-overlay/hotspots-overlay.component';
 export { ActionModalComponent } from './lib/components/modals/action-modal/action-modal.component';
 export { BranchChooserComponent, type BranchChoice } from './lib/components/modals/branch-chooser/branch-chooser.component';

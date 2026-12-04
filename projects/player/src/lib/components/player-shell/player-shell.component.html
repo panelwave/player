@@ -236,6 +236,8 @@
           [coverThumbnail]="coverEntryThumbUrl"
           [coverCurrent]="coverVisible"
           [locale]="locale"
+          [showSoundCredits]="soundCreditsOffered"
+          (openSoundCredits)="openSoundCredits()"
           (navigate)="onTocNavigate($event)"
           (close)="tocVisible = false">
         </pw-toc-overlay>
@@ -250,6 +252,8 @@
           [locale]="locale"
           [preferences]="settingsPreferences"
           [showFootnotes]="footnotesToggleOffered"
+          [showSoundCredits]="soundCreditsOffered"
+          (openSoundCredits)="openSoundCredits()"
           (preferencesChange)="onPreferencesChange($event)"
           (variableChange)="onSettingsVariableChange($event)"
           (close)="settingsVisible = false">
@@ -343,6 +347,10 @@
           (close)="commentsVisible = false">
         </pw-comments-drawer>
       }
+
+      <!-- "Sound credits" sheet (a chunk of its own, created when opened) -->
+      <ng-container #soundCreditsOutlet />
+
     </div>
   }
 </div>

@@ -169,6 +169,26 @@ describe('SettingsModalComponent', () => {
       expect(component.preferences.footnotes).toBeFalse();
     });
 
+    it('offers "Sound credits" only for works whose sounds carry an attribution (format 1.18)', async () => {
+      expect(q('.credits-btn')).toBeNull();
+      fixture.componentRef.setInput('showSoundCredits', true);
+      await render();
+      const entry = q<HTMLButtonElement>('.credits-btn');
+      expect(entry?.textContent?.trim()).toBe('sound_credits.title');
+      expect(entry?.getAttribute('type')).toBe('button');
+
+      let opened = 0;
+      component.openSoundCredits.subscribe(() => opened++);
+      const sfx = component.preferences.sfx;
+      component.updatePreference('sfx', !sfx);
+      entry!.click();
+      // the sheet opens over Settings: nothing is saved, discarded or closed
+      expect(opened).toBe(1);
+      expect(closed).toBe(0);
+      expect(prefsOut).toEqual([]);
+      expect(component.preferences.sfx).toBe(!sfx);
+    });
+
     it('reset defaults restores the default preferences', async () => {
       fixture.componentRef.setInput('preferences', {
         ...basePrefs(),
