@@ -295,6 +295,52 @@ describe('ReaderComponent', () => {
     });
   });
 
+  describe('sound credits', () => {
+    /** A work with one sound whose licence demands a credit (format 1.18 `attribution`). */
+    const creditedManifest = () => ({
+      ...validManifest(),
+      assets: {
+        catalog: [
+          {
+            id: 'aud-zap',
+            category: 'audio',
+            role: 'sfx',
+            attribution: { title: 'Zap', author: 'Jane Doe', source: 'https://sounds.example.org/zap', license: 'CC-BY-4.0', required: true },
+            variants: [{ src: 'zap.mp3', mime: 'audio/mpeg' }],
+          },
+        ],
+      },
+    });
+
+    async function loaded(boot: Record<string, unknown>, manifest: object) {
+      const fixture = setup({ manifestUrl: 'https://x/m.json', ...boot });
+      http.expectOne('https://x/m.json').flush(manifest);
+      fixture.detectChanges();
+      // The shell initialises asynchronously (manifest, paywall, first panel).
+      await new Promise((resolve) => setTimeout(resolve));
+      await new Promise((resolve) => setTimeout(resolve));
+      return shellOf(fixture);
+    }
+
+    // The page shows no creators or credits of its own: the player's sheet is the only place.
+    it('leaves the "Sound credits" entries of the player on', async () => {
+      const shell = await loaded({ embed: false }, creditedManifest());
+      expect(shell.showSoundCredits).toBeTrue();
+      expect(shell.soundCreditsOffered).toBeTrue();
+    });
+
+    it('leaves them on in an embed and in a chapter embed', async () => {
+      const shell = await loaded({ embed: true, chapter: 'c', showToolbar: false }, creditedManifest());
+      expect(shell.showSoundCredits).toBeTrue();
+      expect(shell.soundCreditsOffered).toBeTrue();
+    });
+
+    it('offers nothing for a work whose sounds name no origin', async () => {
+      const shell = await loaded({ embed: false }, validManifest());
+      expect(shell.soundCreditsOffered).toBeFalse();
+    });
+  });
+
   it('shows "Nothing to read here." without a manifest URL', () => {
     const fixture = setup(undefined);
     expect(fixture.nativeElement.textContent).toContain('Nothing to read here.');

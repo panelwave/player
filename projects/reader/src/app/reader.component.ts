@@ -50,6 +50,14 @@ function referrerOrigin(): string | undefined {
  * Embedded (`embed`), it speaks the embed protocol with the framing page
  * (`PlayerEmbedBridge`) and leaves the address bar alone; a `chapter` locks
  * it to one chapter — the chapter embeds of docs/MULTI_CHAPTER_EMBED.md.
+ *
+ * Sound credits: the page is the player and nothing around it — it shows no
+ * creators and no imprint of its own, here or in the HTML the reader server
+ * renders (title and link-preview tags only). So the credits of a work's
+ * sounds (format 1.18 `attribution`) are the player's own "Sound credits"
+ * sheet, reached from Contents and Settings, and `showSoundCredits` stays
+ * at its default: switching it off would leave a credit the licence demands
+ * (CC BY) with no place a reader can reach.
  */
 @Component({
   selector: 'pwr-root',
