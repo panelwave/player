@@ -74,6 +74,7 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               "projects/demo/src/favicon.ico",
+              { "glob": "LICENSE*", "input": "projects/player/src/assets/fonts/balloon", "output": "media" },
               { "glob": "**/*", "input": "projects/demo/src/assets", "output": "assets", "ignore": ["fonts/**/*.woff2"] },
               {
                 "glob": "*.json",
@@ -190,6 +191,7 @@
             "inlineStyleLanguage": "scss",
             "assets": [
               "projects/reader/src/favicon.ico",
+              { "glob": "LICENSE*", "input": "projects/player/src/assets/fonts/balloon", "output": "media" },
               {
                 "glob": "**/*",
                 "input": "projects/reader/src/assets",
@@ -320,7 +322,9 @@
             ],
             "tsConfig": "projects/standalone/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "assets": [],
+            "assets": [
+              { "glob": "LICENSE*", "input": "projects/player/src/assets/fonts/balloon", "output": "media" }
+            ],
             "styles": [
               "projects/standalone/src/styles.scss"
             ],

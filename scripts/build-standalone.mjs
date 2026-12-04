@@ -5,7 +5,8 @@
  *   dist/standalone-package/
  *   ├── index.html            loads panelwave.js, then player/polyfills.js + player/main.js
  *   └── player/
- *       ├── main.js, polyfills.js, styles.css, media/   (Angular build of projects/standalone)
+ *       ├── main.js, polyfills.js, styles.css, media/   (Angular build of projects/standalone; media/ holds the
+ *       │                                               fonts and, next to them, their licence files)
  *       ├── LICENSE                                     (MIT, from the repo root)
  *       ├── panelwave-embed.js                          (embed loader: one chapter per iframe on a course page)
  *       └── VERSION.json                                { playerVersion, loaderVersion, commit, builtAt }
@@ -85,6 +86,22 @@ export async function inlineChunks(dir, entry = 'main.js') {
   return result.outputFiles[0].text;
 }
 
+/** The licence files that travel with the balloon fonts (projects/player/src/assets/fonts/balloon). */
+export const FONT_LICENSE_FILES = ['LICENSES.md', 'LICENSE-Apache-2.0.txt'];
+
+/**
+ * The licence files a folder of fonts lacks (empty = fine, also for a folder
+ * without fonts). Four of the balloon fonts are under the Apache License 2.0,
+ * which asks that a copy of its text goes with every copy of the fonts; the
+ * standalone build copies the files into media/ (angular.json, its assets).
+ */
+export function missingFontLicenses(mediaDir) {
+  if (!existsSync(mediaDir)) return [];
+  const names = readdirSync(mediaDir);
+  if (!names.some((name) => /\.woff2?$/.test(name))) return [];
+  return FONT_LICENSE_FILES.filter((name) => !names.includes(name));
+}
+
 /**
  * A module bundle as a classic script with module-like scoping: its own
  * function scope (no globals leak) and strict mode (modules are strict).
@@ -139,6 +156,8 @@ async function main() {
     }
   }
   writeFileSync(join(outDir, 'index.html'), rewriteIndexHtml(readFileSync(join(buildDir, 'index.html'), 'utf8')));
+  const missingLicenses = missingFontLicenses(join(playerDir, 'media'));
+  if (missingLicenses.length) fail(`player/media has the fonts but not their licence files: ${missingLicenses.join(', ')}`);
   cpSync(join(root, 'LICENSE'), join(playerDir, 'LICENSE'));
   const loaderDir = join(root, 'dist', 'embed-loader');
   cpSync(join(loaderDir, 'panelwave-embed.js'), join(playerDir, 'panelwave-embed.js'));

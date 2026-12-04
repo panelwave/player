@@ -16,7 +16,7 @@ folder; you can also assemble one by hand.
 ```
 my-comic/
 ├── index.html            from the standalone build
-├── player/               from the standalone build (main.js, polyfills.js, styles.css, media/, LICENSE, VERSION.json)
+├── player/               from the standalone build (main.js, polyfills.js, styles.css, media/ with the fonts and their licence files, LICENSE, VERSION.json)
 ├── panelwave.js          the work: window.PANELWAVE_MANIFEST = {…}; window.PANELWAVE_CONFIG = {…};
 ├── panelwave.json        the same manifest as plain JSON (optional; used over http when panelwave.js is absent)
 ├── panelwave.config.json the same config as plain JSON (optional)
@@ -88,8 +88,11 @@ placeholder `PanelWave`, the tab is named after `meta.title`.
 - **No paywall, no analytics.** Everything in the package is readable; there
   is no server to check entitlements or receive events. The CMS export
   removes `paywall` and `tracking` from the manifest.
-- **No commercial fonts.** The 14 open-licensed balloon font families (SIL
-  OFL) are included. Ames Pro (Purastik Graphics) is not: it falls back to Comic Neue
+- **No commercial fonts.** The 14 open-licensed balloon font families (ten
+  under SIL OFL 1.1; Coming Soon, Luckiest Guy, Permanent Marker and Rock Salt
+  under Apache License 2.0) are included, in `player/media/` with
+  `LICENSES.md` and `LICENSE-Apache-2.0.txt` next to them — keep those two
+  files with the fonts. Ames Pro (Purastik Graphics) is not: it falls back to Comic Neue
   unless you license it and add `@font-face` rules in `fonts/custom-fonts.css`.
 
 ## Building

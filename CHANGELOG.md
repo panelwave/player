@@ -129,6 +129,20 @@ semver. The reader-facing product changelog lives on the docs site
   circles scale with it, as in the editor.
 
 ### Fixed
+- **Licence of four bundled balloon fonts.** Coming Soon, Luckiest Guy,
+  Permanent Marker and Rock Salt are under the Apache License 2.0, not the
+  SIL OFL 1.1 that `LICENSES.md`, both READMEs, the standalone docs and the
+  font stylesheet named for all fourteen families (the font files say so
+  themselves; the other ten are OFL 1.1). `LICENSES.md` now gives the licence
+  and the copyright notice of every family as its files state them. The
+  Apache License asks that a copy of its text goes with every copy of the
+  fonts, and the folder shipped no licence text at all — the OFL was a link:
+  `src/assets/fonts/balloon/LICENSE-Apache-2.0.txt` is new and part of the
+  npm package. The standalone package and the demo and reader builds copy
+  `LICENSES.md` and that text into `media/`, next to the font files
+  (`angular.json`); `build:standalone` fails when they are missing. Hosts
+  that build the fonts into their own app copy the two files the same way
+  (README → Balloon Fonts).
 - **Layer rotation.** A layer's static `rotation` (degrees, about the centre
   of its box) is applied for every layer kind. Manifests have carried the
   field since 1.0 and the CMS editor lets authors turn layers, but the

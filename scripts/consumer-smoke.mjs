@@ -24,7 +24,7 @@
  *
  * The app is set up exactly as the package README describes (providers via
  * provideTranslateService, which ngx-translate 17 and 18 both have, i18n
- * assets, balloon fonts, allowedCommonJsDependencies), opens in panel view
+ * assets, balloon fonts with their licence files, allowedCommonJsDependencies), opens in panel view
  * (like the E2E suite; the default start is cover, then page view), with zoneless
  * change detection (the default for new Angular 21+ apps) unless --zone is
  * passed.
@@ -245,6 +245,8 @@ export class App {
   build.options.assets = [
     ...(build.options.assets ?? []),
     { glob: '*.json', input: 'node_modules/@panelwave/player/src/assets/i18n', output: 'assets/i18n' },
+    // The licence files of the balloon fonts, next to the font files the build puts into media/.
+    { glob: 'LICENSE*', input: 'node_modules/@panelwave/player/src/assets/fonts/balloon', output: 'media' },
   ];
   build.options.styles = ['node_modules/@panelwave/player/src/assets/fonts/balloon/balloon-fonts.css', ...(build.options.styles ?? [])];
   build.options.allowedCommonJsDependencies = [...(build.options.allowedCommonJsDependencies ?? []), 'json-logic-js'];
@@ -258,6 +260,10 @@ export class App {
   // With the README setup the build must be clean: any warning (linker, CommonJS, ...) fails.
   if (/WARNING|linker|ɵɵngDeclare/i.test(buildLog)) throw new Error('the build log has warnings; inspect the output above');
   const browserDir = join(appDir, 'dist', appName, 'browser');
+  // Four of the balloon fonts are under the Apache License: its text and the table of licences came along.
+  for (const licenceFile of ['LICENSES.md', 'LICENSE-Apache-2.0.txt']) {
+    if (!existsSync(join(browserDir, 'media', licenceFile))) throw new Error(`media/${licenceFile} is missing: the package does not ship it, or the README's assets entry no longer copies it`);
+  }
   const jsBytes = readdirSync(browserDir).filter((f) => f.endsWith('.js')).reduce((n, f) => n + statSync(join(browserDir, f)).size, 0);
 
   // 5b. The sound-effect lettering must be a lazy chunk of the host's build.

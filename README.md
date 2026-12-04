@@ -309,9 +309,12 @@ All UI-chrome icons render through a tiny, **dependency-free** inline-SVG compon
 ## 🔤 Balloon Fonts
 
 Speech balloons render with real comic lettering fonts. The **open-licensed set**
-(SIL OFL 1.1, from Google Fonts — Bangers, Comic Neue, Caveat, Anton, and 10 more
-families) ships with the package under `assets/fonts/balloon/`. Include the
-`@font-face` declarations once in your application:
+(from Google Fonts: ten families under SIL OFL 1.1 — Bangers, Comic Neue, Caveat,
+Anton and six more — and four under Apache License 2.0: Coming Soon, Luckiest Guy,
+Permanent Marker, Rock Salt) ships with the package under `assets/fonts/balloon/`,
+together with `LICENSES.md` (who licenses what) and the Apache licence text
+(`LICENSE-Apache-2.0.txt`). Include the `@font-face` declarations once in your
+application:
 
 ```json
 // angular.json → build options
@@ -323,6 +326,15 @@ families) ships with the package under `assets/fonts/balloon/`. Include the
 
 (or `@import` the file from your global stylesheet — the font URLs are relative
 to the css file, so both work).
+
+The Apache License asks that a copy of its text goes with every copy of the
+fonts. An Angular build puts the font files into `media/` and leaves the two
+licence files behind, so copy them along — this repository's own apps (demo,
+reader, standalone package) do it with one more entry in `assets`:
+
+```json
+{ "glob": "LICENSE*", "input": "node_modules/@panelwave/player/src/assets/fonts/balloon", "output": "media" }
+```
 
 **Ames Pro** (Purastik Graphics) is a **commercial** font and is *not* included in this
 MIT package, nor in works exported from the PanelWave CMS. PanelWave's own

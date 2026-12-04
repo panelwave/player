@@ -143,8 +143,18 @@ and include the balloon lettering fonts:
 ]
 ```
 
-The bundled fonts are open-licensed (SIL OFL 1.1: Bangers, Comic Neue,
-Caveat, Anton and 10 more). The commercial font **Ames Pro** (Purastik Graphics) is not
+The bundled fonts are open-licensed: SIL OFL 1.1 (Bangers, Comic Neue,
+Caveat, Anton and six more) and Apache License 2.0 (Coming Soon, Luckiest
+Guy, Permanent Marker, Rock Salt). `LICENSES.md` and the Apache licence text
+(`LICENSE-Apache-2.0.txt`) are in the same folder. The Apache License asks
+that a copy of its text goes with every copy of the fonts, and your build
+copies the font files only — add the two licence files to `assets`:
+
+```json
+{ "glob": "LICENSE*", "input": "node_modules/@panelwave/player/src/assets/fonts/balloon", "output": "media" }
+```
+
+The commercial font **Ames Pro** (Purastik Graphics) is not
 included. If your works use it, license it (web-font license) from [Fontspring](https://www.fontspring.com/fonts/purastik-graphics/ames-pro)
 and add your own `@font-face`. Otherwise balloons fall back to Comic Neue.
 
@@ -314,5 +324,7 @@ Android Chrome 120+.
 ## License
 
 [MIT](https://github.com/panelwave/player/blob/master/LICENSE). The bundled
-balloon fonts are under SIL OFL 1.1 (see `src/assets/fonts/balloon/LICENSES.md`),
+balloon fonts are under SIL OFL 1.1 — four of them (Coming Soon, Luckiest Guy,
+Permanent Marker, Rock Salt) under Apache License 2.0 — see
+`src/assets/fonts/balloon/LICENSES.md`,
 and the UI icons are from [Lucide](https://lucide.dev) (ISC).

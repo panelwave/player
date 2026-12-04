@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inlineChunks, moduleSyntaxProblems, rewriteIndexHtml, wrapAsClassicScript } from './build-standalone.mjs';
+import { FONT_LICENSE_FILES, inlineChunks, missingFontLicenses, moduleSyntaxProblems, rewriteIndexHtml, wrapAsClassicScript } from './build-standalone.mjs';
 
 test('a classic bundle passes', () => {
   assert.deepEqual(moduleSyntaxProblems('var a=1;(()=>{const importer=2;console.log("import x")})();'), []);
@@ -54,6 +54,27 @@ test('chunk files are bundled into main.js: one classic script, the dynamic impo
     assert.equal(await context.ready, 'BOOM2');
     assert.equal(await context.again, 'BOOM3');
     assert.equal(context.lazyRan, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('fonts in the package come with their licence files: the table and the Apache License text', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pw-standalone-media-'));
+  try {
+    assert.deepEqual(FONT_LICENSE_FILES, ['LICENSES.md', 'LICENSE-Apache-2.0.txt']);
+    // no folder, or one without fonts: nothing to license
+    assert.deepEqual(missingFontLicenses(join(dir, 'none')), []);
+    writeFileSync(join(dir, 'poster.jpg'), '');
+    assert.deepEqual(missingFontLicenses(dir), []);
+    // fonts without their licence files
+    writeFileSync(join(dir, 'RockSalt-Regular.woff2'), '');
+    writeFileSync(join(dir, 'RockSalt-Regular.woff'), '');
+    assert.deepEqual(missingFontLicenses(dir), ['LICENSES.md', 'LICENSE-Apache-2.0.txt']);
+    writeFileSync(join(dir, 'LICENSES.md'), '');
+    assert.deepEqual(missingFontLicenses(dir), ['LICENSE-Apache-2.0.txt']);
+    writeFileSync(join(dir, 'LICENSE-Apache-2.0.txt'), '');
+    assert.deepEqual(missingFontLicenses(dir), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
