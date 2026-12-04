@@ -57,7 +57,7 @@
         "category": "audio",
         "role": "sfx",
         "durationMs": 700,
-        "attribution": { "title": "Door slam", "author": "PanelWave (synthesised)", "license": "CC0-1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/" },
+        "attribution": { "title": "Door slam", "author": "PanelWave (synthesised)", "source": "https://github.com/panelwave/player", "license": "CC0-1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "changes": "None: synthesised for this demo" },
         "variants": [{ "src": "assets/sfx/door-slam.wav", "mime": "audio/wav" }]
       },
       {

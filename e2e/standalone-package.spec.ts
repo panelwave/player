@@ -80,6 +80,28 @@ const sfxManifest = {
   ],
 };
 
+/**
+ * The same work with a sound that names its origin (format 1.18
+ * `attribution`). The "Sound credits" sheet is loaded with a dynamic import()
+ * as well, and is part of main.js in the package for the same reason.
+ */
+const creditsManifest = {
+  ...manifest,
+  panelwave: { version: '1.18.0', generator: 'panelwave-e2e/standalone' },
+  assets: {
+    catalog: [
+      ...manifest.assets.catalog,
+      {
+        id: 'aud-zap',
+        category: 'audio',
+        role: 'sfx',
+        attribution: { title: 'Zap', author: 'Jane Doe', source: 'https://sounds.example.org/zap', license: 'CC-BY-4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/', required: true },
+        variants: [{ src: 'assets/zap.mp3', mime: 'audio/mpeg' }],
+      },
+    ],
+  },
+};
+
 /** Build one package into a fresh temp dir (inside a sub-directory, like a web space folder). */
 function buildPackage(opts: PackageOptions = {}): { dir: string; base: string } {
   const base = mkdtempSync(join(tmpdir(), 'pw-standalone-'));
@@ -218,6 +240,29 @@ test.describe('standalone player package', () => {
     // not due for a minute: the lettering code is there and holds it back
     const lettering = page.locator('[data-layer-id="sfx-late"] pw-sfx-layer');
     await expect(lettering).toHaveClass(/pw-sfx-hidden/);
+    expect([...scripts].sort()).toEqual(['main.js', 'panelwave.js', 'polyfills.js']);
+    expect(errors).toEqual([]);
+  });
+
+  test('the sound credits open from disk: the sheet is in main.js, no chunk file is asked for', async ({ page }) => {
+    const errors: string[] = [];
+    const scripts: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('request', (request) => {
+      if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname.split('/').pop() ?? '');
+    });
+    const { dir, base } = buildPackage({ work: creditsManifest });
+    cleanup.push(base);
+
+    await page.goto(pathToFileURL(join(dir, 'index.html')).href);
+    await expectPanelImageLoaded(page, 'ly-pA-bg');
+    await page.getByRole('button', { name: /^open table of contents$/i }).click();
+    await page.locator('pw-toc-overlay').getByRole('button', { name: 'Sound credits' }).click();
+
+    const sheet = page.locator('pw-sound-credits [role="dialog"]');
+    await expect(sheet.getByRole('heading', { name: 'Sound credits' })).toBeVisible();
+    await expect(sheet.locator('li')).toContainText(['Zap']);
+    await expect(sheet.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
     expect([...scripts].sort()).toEqual(['main.js', 'panelwave.js', 'polyfills.js']);
     expect(errors).toEqual([]);
   });
