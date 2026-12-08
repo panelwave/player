@@ -1,0 +1,51 @@
+<div
+  class="pw-stage"
+  [class.is-ended]="ended"
+  role="region"
+  [attr.aria-label]="t('stage_label')"
+  (pointerdown)="onPointerDown($event)"
+  (pointerup)="onPointerUp($event)"
+  (contextmenu)="onContextMenu($event)">
+  <pw-player-shell
+    [manifest]="manifest"
+    [manifestUrl]="manifestUrl"
+    [locale]="locale"
+    [stage]="shellStage"
+    [pageFormat]="context.settings?.pageFormat ?? 'auto'"
+    [showCover]="false"
+    [entitlementAdapter]="entitlementAdapter"
+    [entitlementSnapshot]="entitlementSnapshot"
+    [entitlementEndpoint]="entitlementEndpoint"
+    [readerToken]="readerToken"
+    [initialChapterId]="initialChapterId"
+    [initialPanelId]="initialPanelId"
+    [initialPageId]="initialPageId"
+    [chapterScope]="chapterScope"
+    [imageCacheBudgetMb]="imageCacheBudgetMb"
+    [themeOverride]="themeOverride"
+    (ready)="onShellReady()"
+    (locationChange)="onShellMoved()"
+    (error)="error.emit($event)">
+  </pw-player-shell>
+
+  <!-- Curtain: black, music ducked (B / .); any key or click lifts it. -->
+  <div class="pw-stage-curtain" [class.is-down]="context.live.curtain" aria-hidden="true"></div>
+
+  <!-- End card (the range is over); previous goes back into the story. -->
+  @if (ended) {
+    <div class="pw-stage-end" role="status">
+      <p class="pw-stage-end-label">{{ t('the_end') }}</p>
+      @if (workTitle) {
+        <h1 class="pw-stage-end-title">{{ workTitle }}</h1>
+      }
+      <p class="pw-stage-end-made">{{ t('made_with') }}</p>
+    </div>
+  }
+
+  <!-- Page number being typed (digits, then Enter). -->
+  @if (controller.pendingDigits) {
+    <div class="pw-stage-digits" aria-hidden="true">{{ t('page_jump', { n: controller.pendingDigits }) }}</div>
+  }
+
+  <div class="pw-stage-live" aria-live="polite">{{ announcement }}</div>
+</div>

@@ -44,6 +44,7 @@ import type {
   ViewMode,
   BalloonConfig,
   Hotspot,
+  HotspotGoToAction,
   VariableContext,
   VariableDefinition,
   LocalizedString,
@@ -131,7 +132,9 @@ import { PrintContextService } from '../../services/print-context.service';
 import type { ResolvedFootnote } from '../../utils/footnote-marks';
 import { StageContextService, provideStageContext } from '../../services/stage-context.service';
 import { normalizeStageOptions, stageTransitionFor } from '../../utils/stage-options';
-import type { StageLiveState, StageOptions } from '../../types/stage.types';
+import type { StageLiveState, StageOptions, StageRef, StageStepMode } from '../../types/stage.types';
+import { buildStageSteps, resolveStageRef, type ResolvedStageRef, type StageStep } from '../../utils/stage-steps';
+import { stageHotspotChoices, stageSkippedInteractions } from '../../utils/stage-interactions';
 
 /** Stage mode: the mouse pointer hides after this long without movement. */
 export const STAGE_CURSOR_IDLE_MS = 2000;
@@ -990,6 +993,145 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.trackingService.setSuppressed(false, { dropHeld: true });
   }
 
+  // Stage navigation API: the primitives StageController steps with. Public
+  // for hosts that bring their own stage chrome (docs/STAGE_MODE.md).
+
+  /** The current position as a stage step (page view: a page step). */
+  get stagePosition(): StageStep | null {
+    const chapterId = this.currentChapter?.id;
+    const panelId = this.getCurrentPanelId();
+    if (!chapterId || !panelId) return null;
+    if (this.viewMode === 'page' && this.currentPage) {
+      return { kind: 'page', chapterId, panelId, pageId: this.currentPage.id };
+    }
+    const pageId = this.findPageContainingPanel(panelId)?.id;
+    return { kind: 'panel', chapterId, panelId, ...(pageId ? { pageId } : {}) };
+  }
+
+  /** A panel / page transition or a canvas camera flight is running. */
+  get transitionRunning(): boolean {
+    if (this.viewMode === 'canvas') return this.canvasCamera.isAnimating;
+    return !!this.viewportComponent?.transitioning;
+  }
+
+  /**
+   * Finish a running transition or camera flight at once: the incoming
+   * panel / page stands. Returns whether one was running.
+   */
+  finishTransitionNow(): boolean {
+    const done =
+      this.viewMode === 'canvas' ? this.canvasCamera.finish() : (this.viewportComponent?.finishTransitionNow() ?? false);
+    if (done) this.cdr.markForCheck();
+    return done;
+  }
+
+  /** Switch between page and panel view. False when the view is not available here. */
+  showView(mode: 'page' | 'panel'): boolean {
+    if (this.viewMode === mode) return true;
+    if (mode === 'page' && !this.findPageContainingPanel()) return false;
+    this.setViewMode(mode);
+    this.cdr.markForCheck();
+    return this.viewMode === mode;
+  }
+
+  /** The page of the active format that shows a panel (default: the current one). */
+  pageOfPanel(panelId?: string, chapterId?: string): Page | undefined {
+    const id = panelId ?? this.getCurrentPanelId();
+    const chapter = chapterId
+      ? this.manifestService.getChapter(chapterId)
+      : (id && this.findChapterOfPanel(id)) || this.currentChapter;
+    return this.findPageContainingPanel(id, chapter ?? undefined);
+  }
+
+  /**
+   * Where *next* goes from the current panel, without moving: the next panel
+   * (into the next chapter at a chapter end), `'decision'` where the reader
+   * chooses, null at the end of the work or of the chapter scope.
+   */
+  peekNextPanel(): Pick<StageStep, 'chapterId' | 'panelId' | 'pageId'> | 'decision' | null {
+    const chapter = this.currentChapter;
+    const panelId = this.getCurrentPanelId();
+    if (!chapter || !panelId) return null;
+    if (this.isDecisionAhead()) return 'decision';
+    const settings = this.manifestService.getManifest()?.settings;
+    const result = this.flowEngine.getNextInChapter(
+      chapter,
+      panelId,
+      this.variableStore.createContext(chapter.id),
+      this.flowEngine.getDefaultTransition(settings)
+    );
+    let target: { chapterId: string; panelId: string } | null = null;
+    if (result.nextPanelId) {
+      const chapterId = this.manifestService.getPanel(result.nextPanelId)?.chapterId ?? chapter.id;
+      target = this.inScope(chapterId) ? { chapterId, panelId: result.nextPanelId } : null;
+    } else if (isChapterEndPanel(chapter, panelId)) {
+      const next = this.adjacentChapter(1);
+      const entry = next ? this.flowEngine.getEntry(next.graph) : undefined;
+      const first = typeof entry === 'string' ? entry : entry?.[0];
+      if (next && first) target = { chapterId: next.id, panelId: first };
+    }
+    if (!target) return null;
+    const pageId = this.pageOfPanel(target.panelId, target.chapterId)?.id;
+    return { ...target, ...(pageId ? { pageId } : {}) };
+  }
+
+  /** Where *next page* goes from the current page (page view), without moving. */
+  peekNextPage(): Pick<StageStep, 'chapterId' | 'panelId' | 'pageId'> | 'decision' | null {
+    const chapter = this.currentChapter;
+    const page = this.currentPage;
+    if (!chapter || !page) return null;
+    if (this.pendingDecisionOnPage()) return 'decision';
+    const pages = this.chapterPages(chapter);
+    const index = pages.findIndex((candidate) => candidate.id === page.id);
+    let next = index >= 0 ? pages.slice(index + 1).find((candidate) => !this.isPageOffPath(candidate)) : undefined;
+    let nextChapter: Chapter = chapter;
+    if (!next) {
+      const adjacent = this.adjacentChapter(1);
+      next = this.chapterPages(adjacent).find((candidate) => !this.isPageOffPath(candidate));
+      if (adjacent) nextChapter = adjacent;
+    }
+    const panelId = next ? this.firstPanelOf(next) : undefined;
+    return next && panelId ? { chapterId: nextChapter.id, panelId, pageId: next.id } : null;
+  }
+
+  /**
+   * Go to a stage step: its panel full screen, or its page as a whole. A
+   * jump, not a step — it plays the stage transition (a cross-fade).
+   */
+  async goToStageStep(step: Pick<StageStep, 'kind' | 'chapterId' | 'panelId' | 'pageId'>): Promise<void> {
+    if (step.panelId !== this.getCurrentPanelId() || step.chapterId !== this.currentChapter?.id) {
+      await this.navigateToPanel(step.chapterId, step.panelId);
+    }
+    if (step.kind === 'page') {
+      this.showView('page');
+      const page = step.pageId ? this.chapterPages(this.currentChapter).find((p) => p.id === step.pageId) : undefined;
+      if (page && page !== this.currentPage && this.viewMode === 'page') this.showPage(page);
+    } else {
+      this.showView('panel');
+    }
+    this.cdr.markForCheck();
+  }
+
+  /** Close the branch chooser without choosing (stage: *previous* at a decision). */
+  dismissBranchChooser(): void {
+    this.branchChooserVisible = false;
+    this.cdr.markForCheck();
+  }
+
+  /** Every step of the reading in a step mode (chapter scope and active page format applied). */
+  stageSteps(mode: StageStepMode): StageStep[] {
+    return buildStageSteps(this.manifestService.getManifest(), {
+      mode,
+      pageFormat: this.activePageFormat,
+      ...(this.scopedChapterId ? { chapterIds: [this.scopedChapterId] } : {}),
+    });
+  }
+
+  /** A stage reference (range start / end) resolved against the loaded work. */
+  resolveStageRef(ref: StageRef | null | undefined): ResolvedStageRef | null {
+    return resolveStageRef(this.manifestService.getManifest(), ref, this.activePageFormat);
+  }
+
   /** A live toggle changed (balloons, lettering, descriptions, sound): mixer and view follow. */
   private onStageLiveChange(): void {
     this.applyAudioPreferences();
@@ -1171,6 +1313,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Where the sheet is created: after the other sheets, so it lies over the one it was opened from. */
   @ViewChild('soundCreditsOutlet', { read: ViewContainerRef }) private soundCreditsOutlet?: ViewContainerRef;
+  /** The panel / page viewport (absent in canvas view and behind the cover). */
+  @ViewChild(ViewportComponent) private viewportComponent?: ViewportComponent;
   private soundCreditsRef: ComponentRef<SoundCreditsComponent> | null = null;
   /** The reader asked for the sheet and its chunk is on the way. */
   private soundCreditsWanted = false;
@@ -4091,7 +4235,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * the cover is left.
    */
   private enterInitialView(fallback: 'page' | 'panel', page?: Page): void {
-    const wanted = this.initialViewMode ?? fallback;
+    // On stage the step mode decides: panel steps start in panel view.
+    const stageSteps = this.stageContext.settings?.steps;
+    const wanted = stageSteps ? (stageSteps === 'panels' ? 'panel' : 'page') : (this.initialViewMode ?? fallback);
     if (wanted !== 'page' || this.viewModeOverride !== 'auto' || this.viewMode !== 'panel') {
       return;
     }
@@ -5092,7 +5238,37 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * choice label. "Next" then asks the reader instead of following one of them.
    */
   private isDecisionAhead(panelId?: string): boolean {
+    return this.isEdgeDecision(panelId) || this.stageHotspotChoices(panelId).length > 0;
+  }
+
+  private isEdgeDecision(panelId?: string): boolean {
     return this.openEdges(panelId).filter((edge) => !!this.localizedText(authoredEdgeLabel(edge))).length > 1;
+  }
+
+  /**
+   * Stage mode: the hotspot choice of a panel (its visible `goTo` hotspots
+   * leading to two or more panels). Hotspots are not shown on stage, so the
+   * stage chooser offers them; off stage the overlay does. Empty off stage.
+   */
+  private stageHotspotChoices(panelId?: string): Hotspot[] {
+    if (!this.stageActive) {
+      return [];
+    }
+    const id = panelId ?? this.getCurrentPanelId();
+    if (!id) {
+      return [];
+    }
+    const panel = id === this.getCurrentPanelId() ? (this.effectivePanel ?? this.currentPanel) : this.manifestService.getPanel(id)?.panel;
+    if (!panel?.hotspots?.length) {
+      return [];
+    }
+    const context = this.variableStore.createContext(this.currentChapter?.id);
+    return stageHotspotChoices(panel.hotspots, (hotspot) => !hotspot.visibleIf || evaluateJsonLogic(hotspot.visibleIf, context));
+  }
+
+  /** How many hotspots of the loaded work do not run in a live reading (the start screen names them). */
+  stageSkippedInteractions(): number {
+    return stageSkippedInteractions(this.manifestService.getManifest());
   }
 
   /**
@@ -5112,9 +5288,20 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** Open outgoing edges with reader-facing labels. */
   private computeBranchChoices(panelId?: string): BranchChoice[] {
     const chapter = this.currentChapter;
-    return chapter
-      ? this.openEdges(panelId).map((edge, index) => ({ edge, index, label: this.branchLabel(edge, chapter) }))
-      : [];
+    if (!chapter) {
+      return [];
+    }
+    const hotspots = this.isEdgeDecision(panelId) ? [] : this.stageHotspotChoices(panelId);
+    const from = panelId ?? this.getCurrentPanelId();
+    if (hotspots.length && from) {
+      // Stage: a hotspot choice, offered in the chooser (the hotspots are hidden).
+      return hotspots.map((hotspot, index) => {
+        const to = (hotspot.action as HotspotGoToAction).to;
+        const label = this.localizedText(hotspot.label) || this.localizedText(this.manifestService.getPanel(to)?.panel.title);
+        return { edge: { from, to }, index, label, hotspot };
+      });
+    }
+    return this.openEdges(panelId).map((edge, index) => ({ edge, index, label: this.branchLabel(edge, chapter) }));
   }
 
   private branchLabel(edge: Edge, chapter: Chapter): string {
@@ -5143,6 +5330,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (!chapter) {
       return;
     }
+    if (choice.hotspot) {
+      await this.runHotspotChoice(chapter, choice);
+      return;
+    }
     const settings = this.manifestService.getManifest()?.settings;
     this.trackDecision(chapter.id, choice.edge.from, choice.edge.to, {
       choiceId: `${choice.edge.from}->${choice.edge.to}`,
@@ -5160,6 +5351,29 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       choice.edge.cameraMove ?? this.flowEngine.getDefaultCameraMove(settings),
       choice.edge.action
     );
+  }
+
+  /**
+   * Stage: run a hotspot choice picked in the stage chooser, like a click on
+   * the hotspot (its mutations apply, its transition plays), and wait for the
+   * move so the stage reports the new position.
+   */
+  private async runHotspotChoice(chapter: Chapter, choice: BranchChoice): Promise<void> {
+    const hotspot = choice.hotspot!;
+    this.trackDecision(chapter.id, choice.edge.from, choice.edge.to, {
+      choiceId: hotspot.id,
+      choiceLabel: choice.label,
+      source: 'hotspot',
+      index: choice.index,
+    });
+    const effect = this.hotspotAction.execute(hotspot.action, { chapterId: chapter.id });
+    this.refreshVariableContext();
+    if (effect.kind !== 'navigate') {
+      return;
+    }
+    this.madeChoices.set(choice.edge.from, effect.to);
+    this.refreshBranchVisibility();
+    await this.navigateToPanel(chapter.id, effect.to, effect.transition);
   }
 }
 

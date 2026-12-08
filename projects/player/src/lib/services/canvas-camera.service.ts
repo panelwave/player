@@ -100,6 +100,8 @@ export class CanvasCameraService {
 
   private animationFrame: number | null = null;
   private animationResolve: (() => void) | null = null;
+  /** Where the running flight ends (for {@link finish}). */
+  private animationTarget: CameraState | null = null;
 
   /** Camera state saved when entering overview, restored on exit. */
   private preOverviewState: CameraState | null = null;
@@ -275,6 +277,7 @@ export class CanvasCameraService {
 
     const from = this.state;
     const to = this.clampState(target);
+    this.animationTarget = to;
     const path = move?.path ?? DEFAULT_MOVE.path;
     const zoomProfile = move?.zoomProfile ?? DEFAULT_MOVE.zoomProfile;
     const easing = EASINGS[move?.easing ?? DEFAULT_MOVE.easing] ?? EASINGS['ease-in-out'];
@@ -312,6 +315,7 @@ export class CanvasCameraService {
           this.stateSubject.next(to);
           this.animationFrame = null;
           this.animationResolve = null;
+          this.animationTarget = null;
           resolve();
           return;
         }
@@ -330,11 +334,24 @@ export class CanvasCameraService {
       cancelAnimationFrame(this.animationFrame);
     }
     this.animationFrame = null;
+    this.animationTarget = null;
     if (this.animationResolve) {
       const resolve = this.animationResolve;
       this.animationResolve = null;
       resolve();
     }
+  }
+
+  /**
+   * Land a running flight at its target at once (stage mode: a click during
+   * a camera flight completes it). Returns whether a flight was running.
+   */
+  finish(): boolean {
+    const target = this.animationTarget;
+    if (!target) return false;
+    this.cancel();
+    this.stateSubject.next(target);
+    return true;
   }
 
   // --------------------------------------------------------------------------

@@ -4,13 +4,15 @@ import {
   EmbedStateService,
   ManifestService,
   PlayerShellComponent,
+  StageComponent,
   UserGestureService,
   locationUrl,
   parseChapterRef,
   parseLocationSearch,
+  parseStageOptions,
 } from 'player';
 import { DevToolsComponent, type DevToolsEvent } from './dev-tools/dev-tools.component';
-import type { Chapter, EntitlementSnapshot, PanelWaveManifest, PlayerLocation, PlayerPanelChangeEvent, UITheme } from 'player';
+import type { Chapter, EntitlementSnapshot, PanelWaveManifest, PlayerLocation, PlayerPanelChangeEvent, StageOptions, UITheme } from 'player';
 import { snapshotFromEntitlements } from './entitlements';
 import {
   EMBED_ERROR_LIMIT,
@@ -31,7 +33,7 @@ const STATE_DEBOUNCE_MS = 100;
 
 @Component({
     selector: 'app-root',
-    imports: [PlayerShellComponent, DevToolsComponent],
+    imports: [PlayerShellComponent, StageComponent, DevToolsComponent],
     templateUrl: './app.component.html',
     styleUrl: './app.component.scss'
 })
@@ -71,6 +73,13 @@ export class AppComponent implements OnInit, OnDestroy {
 
   /** Chapter embed: play only this chapter (`?chapter=<id or uuid>`, or the embed config's `chapterScope`). */
   chapterScope?: string = parseChapterRef(new URLSearchParams(window.location.search).get('chapter'));
+
+  /**
+   * Stage mode (live readings): `?stage=1` (with `steps=`, `to=`, `motion=`,
+   * `loop=`) shows the work with `pw-stage` instead of the reader — used by
+   * the E2E suite. `Escape` leaves the stage for the reader.
+   */
+  stage: StageOptions | null = parseStageOptions(window.location.search);
 
   /** Toolbar in embed mode (protocol v2 `showToolbar`); the demo itself always shows it. */
   embedShowToolbar = false;
@@ -791,6 +800,12 @@ export class AppComponent implements OnInit, OnDestroy {
     if (name !== 'cameraChange') {
       this.scheduleState();
     }
+  }
+
+  /** `Escape` on stage: back to the reader. */
+  onStageExit(): void {
+    this.log('stageExit', {});
+    this.stage = null;
   }
 
   onError(error: Error) {

@@ -309,5 +309,13 @@
     "changes": "Änderungen",
     "untitled": "Sound ohne Titel",
     "voice": "Stimme"
+  },
+  "stage": {
+    "the_end": "Ende",
+    "made_with": "Gemacht mit PanelWave",
+    "page_jump": "Seite {{n}}",
+    "stage_label": "Live-Lesung",
+    "step_panel": "Panel {{n}} von {{total}}",
+    "step_page": "Seite {{n}} von {{total}}"
   }
 }

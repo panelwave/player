@@ -82,6 +82,16 @@ export class StageContextService {
     this.state$.next(live);
   }
 
+  /**
+   * Change settings of the running reading from the stage itself (the
+   * presenter's `V` step-mode cycle). Live toggles stay as they are.
+   */
+  updateSettings(patch: Partial<StageSettings>): void {
+    if (!this.current) return;
+    this.current = { ...this.current, ...patch };
+    this.state$.next({ ...this.state$.value });
+  }
+
   /** Stage mode is on. */
   get active(): boolean {
     return this.current !== null;

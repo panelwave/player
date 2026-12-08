@@ -228,6 +228,7 @@
       @if (branchChooserVisible) {
         <pw-branch-chooser
           [visible]="branchChooserVisible"
+          [stage]="stageActive"
           [locale]="locale"
           [choices]="branchChoices"
           (choose)="onBranchChosen($event)"

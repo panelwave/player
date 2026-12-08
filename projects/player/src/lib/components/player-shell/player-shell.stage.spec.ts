@@ -56,6 +56,21 @@ const buildManifest = (): PanelWaveManifest =>
     ],
   }) as unknown as PanelWaveManifest;
 
+/** p2 offers a hotspot choice (back to p1 / on to p3) next to a variable hotspot; p1 keeps its single jump. */
+const hotspotChoiceManifest = (): PanelWaveManifest => {
+  const manifest = buildManifest() as unknown as { chapters: { panels: Record<string, Record<string, unknown>> }[] };
+  const rect = { type: 'rect', x: 0.1, y: 0.1, w: 0.2, h: 0.2 };
+  manifest.chapters[0].panels['p2'] = {
+    layers: [],
+    hotspots: [
+      { id: 'back', shape: rect, label: { 'en-US': 'Go back' }, action: { type: 'goTo', to: 'p1' } },
+      { id: 'lamp', shape: rect, label: { 'en-US': 'Lamp' }, action: { type: 'setVariables', mutations: [] } },
+      { id: 'on', shape: rect, label: { 'en-US': 'Go on' }, action: { type: 'goTo', to: 'p3' } },
+    ],
+  };
+  return manifest as unknown as PanelWaveManifest;
+};
+
 /** Tracking stand-in with the real suppression contract (held session_start). */
 class FakeTracking {
   suppressed = false;
@@ -200,6 +215,32 @@ describe('PlayerShellComponent stage mode', () => {
 
       shell.stageContext.toggle('balloons'); // `L`
       expect(shell.shownSpeech).toBeTrue();
+    });
+
+    it('a hotspot choice is a decision on stage: the stage chooser offers it, choosing runs the hotspot', async () => {
+      shell.manifest = hotspotChoiceManifest();
+      await init(true);
+      expect(shell.stageSkippedInteractions()).toBe(2); // p1's single jump, p2's variable hotspot
+      await shell.navigateToPanel('c1', 'p2');
+      expect(shell.peekNextPanel()).toBe('decision');
+      shell.onShowBranches();
+      expect(shell.branchChooserVisible).toBeTrue();
+      expect(shell.branchChoices.map((c) => [c.label, c.edge.to, c.hotspot?.id])).toEqual([
+        ['Go back', 'p1', 'back'],
+        ['Go on', 'p3', 'on'],
+      ]);
+      await shell.onBranchChosen(shell.branchChoices[1]);
+      expect(shell.branchChooserVisible).toBeFalse();
+      expect(shell.stagePosition?.panelId).toBe('p3');
+    });
+
+    it('off stage the hotspots stay with the reader: no decision, the chooser lists edges', async () => {
+      shell.manifest = hotspotChoiceManifest();
+      await init(null);
+      await shell.navigateToPanel('c1', 'p2');
+      expect(shell.peekNextPanel()).toEqual(jasmine.objectContaining({ panelId: 'p3' }));
+      shell.onShowBranches();
+      expect(shell.branchChoices.map((c) => c.hotspot)).toEqual([undefined]);
     });
 
     it('never writes the reader preferences (pw-preferences)', async () => {

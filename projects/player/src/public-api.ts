@@ -259,6 +259,25 @@ export {
   normalizeStageOptions,
   stageTransitionFor,
 } from './lib/utils/stage-options';
+export {
+  buildStageSteps,
+  resolveStageRef,
+  reachedRangeEnd,
+  stageStepIndex,
+  pageReadingOrder,
+  type StageStep,
+  type ResolvedStageRef,
+} from './lib/utils/stage-steps';
+export { stageHotspotChoices, stageSkippedInteractions } from './lib/utils/stage-interactions';
+export {
+  StageController,
+  STAGE_BOUNCE_MS,
+  STAGE_DIGIT_TIMEOUT_MS,
+  STAGE_SWIPE_PX,
+  type StageHost,
+  type StageEvent,
+} from './lib/services/stage-controller.service';
+export { StageComponent, type StageStepEvent } from './lib/components/stage/stage.component';
 // Panel footnotes (format 1.17)
 export {
   footnoteStartNumbers,

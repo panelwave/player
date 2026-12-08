@@ -857,6 +857,25 @@ export class ViewportComponent implements OnChanges, OnDestroy {
     }
   }
 
+  /** A panel or page transition is playing (its leave frame is still up). */
+  get transitioning(): boolean {
+    return this.leavingPanel !== null || this.leavingPage !== null;
+  }
+
+  /**
+   * Finish a running panel / page transition at once: the incoming panel or
+   * page stands, the outgoing one is gone. Stage mode's click discipline — a
+   * click during a transition completes it instead of skipping a panel.
+   * Returns whether one was running.
+   */
+  finishTransitionNow(): boolean {
+    if (!this.transitioning) return false;
+    this.endPanelTransition();
+    this.endPageTransition();
+    this.cdr.markForCheck();
+    return true;
+  }
+
   /**
    * Start rendering the outgoing panel in the leave frame and arm the
    * cleanup timer for the transition duration.

@@ -309,5 +309,13 @@
     "changes": "Changes",
     "untitled": "Untitled sound",
     "voice": "Voice"
+  },
+  "stage": {
+    "the_end": "The end",
+    "made_with": "Made with PanelWave",
+    "page_jump": "Page {{n}}",
+    "stage_label": "Live reading",
+    "step_panel": "Panel {{n}} of {{total}}",
+    "step_page": "Page {{n}} of {{total}}"
   }
 }

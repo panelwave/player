@@ -18,7 +18,7 @@ import {
 
 import { TranslateService } from '@ngx-translate/core';
 import { PwIconComponent } from '../../icon/pw-icon.component';
-import type { Edge } from '../../../types';
+import type { Edge, Hotspot } from '../../../types';
 import { uiText } from '../../../utils/ui-text';
 
 /** English fallback for the `branch_chooser.*` keys (see assets/i18n/en.json). */
@@ -39,6 +39,12 @@ export interface BranchChoice {
   label: string;
   /** Position in the offered list (0-based), stable for tracking. */
   index: number;
+  /**
+   * Stage mode: the hotspot this option stands for (a hotspot choice; the
+   * hotspots themselves are not shown on stage). Choosing runs its action;
+   * `edge` then only names the way (`from` → `to`).
+   */
+  hotspot?: Hotspot;
 }
 
 @Component({
@@ -58,6 +64,12 @@ export class BranchChooserComponent {
 
   /** Visible state */
   @Input() visible = false;
+
+  /**
+   * Stage mode (live readings): drawn large over the picture so the audience
+   * can call out a number; the presenter presses it (or clicks the option).
+   */
+  @Input() stage = false;
 
   /** Current locale (labels are already resolved by the shell). */
   @Input() locale = 'en-US';
