@@ -1,5 +1,19 @@
+<!-- Presenter console (two windows): no shell in this window, the stage window plays. -->
+@if (role === 'presenter') {
+  <pw-stage-presenter
+    [state]="linkState"
+    [status]="linkStatus"
+    [placement]="placement"
+    [popupBlocked]="popupBlocked"
+    [locale]="locale"
+    [workTitle]="consoleTitle"
+    (command)="sendCommand($event)"
+    (reopen)="reopenStage()">
+  </pw-stage-presenter>
+} @else {
 <div
   class="pw-stage"
+  [attr.data-stage-role]="role"
   [class.is-ended]="ended"
   [class.is-waiting]="context.waiting"
   role="region"
@@ -47,6 +61,9 @@
       [fullscreenAvailable]="fullscreenAvailable"
       [soundTesting]="soundTesting"
       [level]="level"
+      [presenterAvailable]="presenterAvailable"
+      [presenterNote]="presenterNote"
+      (presenter)="openPresenter()"
       (start)="start()"
       (choose)="onChoose($event)"
       (startAt)="onStartAt($event)"
@@ -65,6 +82,9 @@
         <img [src]="coverUrl" alt="" />
       } @else {
         <h1 class="pw-stage-cover-title">{{ workTitle }}</h1>
+      }
+      @if (stageArmHint) {
+        <p class="pw-stage-arm-hint" data-stage-arm-hint>{{ t('arm_hint') }}</p>
       }
     </div>
   }
@@ -99,3 +119,4 @@
 
   <div class="pw-stage-live" aria-live="polite">{{ announcement }}</div>
 </div>
+}

@@ -77,6 +77,10 @@ export class StageStartComponent implements AfterViewInit, OnChanges, OnDestroy 
   @Input() soundTesting = false;
   /** The output level, 0–1, for the meter. */
   @Input() level: (() => number) | null = null;
+  /** *Open presenter window* is offered (two windows: console here, stage on the projector). */
+  @Input() presenterAvailable = false;
+  /** Why the presenter window is not offered, or what went wrong opening it ('' = nothing to say). */
+  @Input() presenterNote = '';
 
   /** Start the reading. */
   @Output() start = new EventEmitter<void>();
@@ -90,6 +94,8 @@ export class StageStartComponent implements AfterViewInit, OnChanges, OnDestroy 
   @Output() soundTest = new EventEmitter<void>();
   /** Show the cover only (the room fills). */
   @Output() coverOnly = new EventEmitter<void>();
+  /** Open the presenter window (this window becomes the console). */
+  @Output() presenter = new EventEmitter<void>();
   /** Answer the age check. */
   @Output() ageCheck = new EventEmitter<void>();
   /** Load the failed files again. */

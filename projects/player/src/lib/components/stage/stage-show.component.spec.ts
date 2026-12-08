@@ -21,6 +21,8 @@ import { PlayerShellComponent } from '../player-shell/player-shell.component';
 import { STAGE_SOUND_TEST_ID } from '../../services/stage-sound-test.service';
 import { STAGE_MEMORY_PREFIX, loadStageMemory } from '../../utils/stage-memory';
 import { STAGE_END_MUSIC_FADE_MS } from '../../utils/stage-options';
+import { STAGE_LINK_WINDOW } from '../../services/stage-link.service';
+import type { StageLinkState } from '../../utils/stage-link';
 import type { PanelWaveManifest } from '../../types';
 import type { StageOptions } from '../../types/stage.types';
 
@@ -71,6 +73,51 @@ const engine = (): jasmine.SpyObj<AudioEngineService> => {
   return spy;
 };
 
+/** The other window of a two-window reading, as the link sees it. */
+class LinkPartner {
+  closed = false;
+  readonly sent: Record<string, unknown>[] = [];
+  postMessage(message: Record<string, unknown>): void {
+    this.sent.push(message);
+  }
+  readonly placed: string[] = [];
+  moveTo(): void {
+    this.placed.push('move');
+  }
+  resizeTo(): void {
+    this.placed.push('resize');
+  }
+}
+
+/** This window, as the link sees it: a window of its own that can open others. */
+class FakeLinkWindow {
+  readonly self = this;
+  readonly top = this;
+  opener: LinkPartner | null = null;
+  readonly location = { href: 'https://read.test/work?stage=1', protocol: 'https:', origin: 'https://read.test' };
+  /** What `open` returns (null: the pop-up blocker). */
+  popup: LinkPartner | null = new LinkPartner();
+  readonly opened: { url: string; name: string; features: string }[] = [];
+  private readonly listeners = new Set<(event: MessageEvent) => void>();
+
+  open(url: string, name: string, features: string): LinkPartner | null {
+    this.opened.push({ url, name, features });
+    return this.popup;
+  }
+  addEventListener(type: string, listener: (event: MessageEvent) => void): void {
+    if (type === 'message') this.listeners.add(listener);
+  }
+  removeEventListener(type: string, listener: (event: MessageEvent) => void): void {
+    this.listeners.delete(listener);
+  }
+  deliver(data: Record<string, unknown>, source: LinkPartner): void {
+    for (const listener of [...this.listeners]) listener({ data, source, origin: this.location.origin } as unknown as MessageEvent);
+  }
+}
+
+/** The window the stage link of the next mount gets (null: a frame, no second window). */
+let linkWindow: FakeLinkWindow | null = null;
+
 describe('StageShowComponent (pw-stage-show)', () => {
   let fixture: ComponentFixture<StageShowComponent>;
   let stage: StageShowComponent;
@@ -84,21 +131,23 @@ describe('StageShowComponent (pw-stage-show)', () => {
     await settle();
   };
   /** Let the step finish and render, then let its transition run out (a click would only finish it). */
-  const settle = async (): Promise<void> => {
+  const settle = async (onStage = true): Promise<void> => {
     await flush();
     fixture.detectChanges();
-    shell().finishTransitionNow();
+    if (onStage) shell().finishTransitionNow();
     fixture.detectChanges();
   };
 
   beforeEach(async () => {
     localStorage.removeItem(STAGE_MEMORY_PREFIX + 'work-stage');
+    linkWindow = null;
     await TestBed.configureTestingModule({
       imports: [StageShowComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideTranslateService(),
+        { provide: STAGE_LINK_WINDOW, useFactory: () => linkWindow as unknown as Window | null },
         {
           provide: TrackingService,
           useValue: jasmine.createSpyObj('TrackingService', ['configure', 'setConsent', 'setChapterUuids', 'setSessionId', 'flushSync', 'isSuppressed', 'setSuppressed', 'track']),
@@ -144,7 +193,8 @@ describe('StageShowComponent (pw-stage-show)', () => {
   };
 
   afterEach(() => {
-    shell().autoplayEnabled = false;
+    const onStage = fixture.debugElement.query(By.directive(PlayerShellComponent));
+    if (onStage) (onStage.componentInstance as PlayerShellComponent).autoplayEnabled = false; // the console has no shell
     fixture.destroy();
     localStorage.removeItem(STAGE_MEMORY_PREFIX + 'work-stage');
   });
@@ -325,5 +375,184 @@ describe('StageShowComponent (pw-stage-show)', () => {
     await click(2);
     expect(shell().stagePosition?.panelId).toBe('p1');
   });
+  });
+
+  describe('two windows', () => {
+    const workId = 'work-stage';
+    let seq = 0;
+    /** A message from the other window, as the link's protocol sends it. */
+    const from = (win: FakeLinkWindow, source: LinkPartner, body: Record<string, unknown>): void => {
+      win.deliver({ v: 1, from: 'other-window', seq: ++seq, workId, ...body }, source);
+    };
+    const commandsTo = (partner: LinkPartner): unknown[] =>
+      partner.sent.filter((m) => m['t'] === 'cmd').map((m) => m['command']);
+    const statesTo = (partner: LinkPartner): StageLinkState[] =>
+      partner.sent.filter((m) => m['t'] === 'state').map((m) => m['state'] as StageLinkState);
+    const lastState = (partner: LinkPartner): StageLinkState => statesTo(partner).slice(-1)[0];
+
+    beforeEach(() => (seq = 0));
+
+    it('Open presenter window: the stage window opens in the stage role, this window becomes its console', async () => {
+      const win = (linkWindow = new FakeLinkWindow());
+      await mount(true);
+      const button = host.querySelector('pw-stage-start [data-stage-presenter]') as HTMLButtonElement;
+      expect(button).not.toBeNull();
+      button.click();
+      await settle(false);
+
+      expect(win.opened.length).toBe(1);
+      expect(win.opened[0].name).toBe('pw-stage');
+      expect(win.opened[0].url).toContain('role=stage');
+      expect(stage.role).toBe('presenter');
+      expect(host.querySelector('pw-player-shell')).toBeNull(); // the console runs no player
+      expect(host.querySelector('pw-stage-presenter')).not.toBeNull();
+      expect(host.querySelector('[data-presenter-location]')?.textContent).toContain('Night Shift');
+      const stageWindow = win.popup!;
+      expect(stageWindow.sent[0]).toEqual(jasmine.objectContaining({ t: 'hello', role: 'presenter', workId }));
+
+      // The stage window answers: the start screen's choices go over once.
+      from(win, stageWindow, { t: 'hello', role: 'stage' });
+      await settle(false);
+      expect(commandsTo(stageWindow)).toEqual([jasmine.objectContaining({ cmd: 'configure', choices: jasmine.any(Object) })]);
+
+      // Its state shows; Start on the console is a command for it.
+      const step = { kind: 'panel', chapterId: 'c1', panelId: 'p1' };
+      from(win, stageWindow, {
+        t: 'state',
+        state: {
+          phase: 'waiting',
+          steps: [step, { ...step, panelId: 'p2' }],
+          mode: 'panels',
+          index: 0,
+          position: step,
+          live: { ...stage.context.live },
+          audio: 'armed',
+          progress: null,
+          choices: [],
+          blocked: false,
+          fullscreen: true,
+          startedAt: null,
+        },
+      });
+      await settle(false);
+      expect(host.querySelector('[data-presenter-counter]')?.textContent?.trim()).toBe('1 / 2');
+      (host.querySelector('[data-presenter-start]') as HTMLButtonElement).click();
+      expect(commandsTo(stageWindow).slice(-1)).toEqual([{ cmd: 'start' }]);
+    });
+
+    it('a pop-up blocker keeps the window as it is and says so', async () => {
+      const win = (linkWindow = new FakeLinkWindow());
+      win.popup = null;
+      await mount(true);
+      (host.querySelector('pw-stage-start [data-stage-presenter]') as HTMLButtonElement).click();
+      await settle();
+      expect(stage.role).toBe('single');
+      expect(host.querySelector('[data-stage-presenter-note]')?.textContent).toContain('blocked the stage window');
+    });
+
+    it('in a frame (the CMS preview) there is no presenter window, and the start screen says why', async () => {
+      await mount(true); // no window to open others from
+      expect(host.querySelector('pw-stage-start [data-stage-presenter]')).toBeNull();
+      expect(host.querySelector('[data-stage-presenter-note]')?.textContent).toContain('browser window of its own');
+    });
+
+    describe('the stage window', () => {
+      let win: FakeLinkWindow;
+      let consoleWindow: LinkPartner;
+
+      beforeEach(async () => {
+        win = linkWindow = new FakeLinkWindow();
+        consoleWindow = win.opener = new LinkPartner();
+        await mount({ role: 'stage' });
+        await flush();
+      });
+
+      it('says hello to its console, shows the cover until the console starts, and reports its state', async () => {
+        expect(stage.role).toBe('stage');
+        expect(consoleWindow.sent[0]).toEqual(jasmine.objectContaining({ t: 'hello', role: 'stage', workId }));
+        expect(stage.context.live.cover).toBeTrue();
+        expect(host.querySelector('.pw-stage-cover')).not.toBeNull();
+        expect(host.querySelector('[data-stage-arm-hint]')).not.toBeNull();
+        expect(lastState(consoleWindow)).toEqual(
+          jasmine.objectContaining({ phase: 'waiting', index: 0, position: jasmine.objectContaining({ panelId: 'p1' }), startedAt: null })
+        );
+        expect(lastState(consoleWindow).steps.length).toBe(3);
+
+        // A key on the stage window does not start it: the console does.
+        await press('x');
+        expect(stage.context.waiting).toBeTrue();
+        expect(stage.context.live.cover).toBeTrue();
+      });
+
+      it('runs the console commands as its own input: nothing moves the story before Start', async () => {
+        from(win, consoleWindow, { t: 'hello', role: 'presenter' });
+        from(win, consoleWindow, { t: 'cmd', command: { cmd: 'next' } });
+        from(win, consoleWindow, { t: 'cmd', command: { cmd: 'toggle', key: 'curtain' } });
+        await settle();
+        expect(stage.context.waiting).toBeTrue();
+        expect(stage.context.live.curtain).toBeFalse();
+        from(win, consoleWindow, { t: 'cmd', command: { cmd: 'volume', music: 0.3 } });
+        expect(stage.context.live.musicVolume).toBe(0.3);
+
+        from(win, consoleWindow, { t: 'cmd', command: { cmd: 'start' } });
+        await settle();
+        expect(stage.context.waiting).toBeFalse();
+        expect(shell().stagePosition?.panelId).toBe('p1');
+        clock += 1000;
+        from(win, consoleWindow, { t: 'cmd', command: { cmd: 'next' } });
+        await settle();
+        expect(shell().stagePosition?.panelId).toBe('p2');
+        clock += 1000;
+        from(win, consoleWindow, { t: 'cmd', command: { cmd: 'step', index: 2 } });
+        await settle();
+        expect(shell().stagePosition?.panelId).toBe('p3');
+        from(win, consoleWindow, { t: 'cmd', command: { cmd: 'toggle', key: 'curtain' } });
+        await settle();
+        expect(stage.context.live.curtain).toBeTrue();
+
+        const state = lastState(consoleWindow);
+        expect(state).toEqual(jasmine.objectContaining({ phase: 'reading', index: 2, position: jasmine.objectContaining({ panelId: 'p3' }) }));
+        expect(state.live.curtain).toBeTrue();
+        expect(typeof state.startedAt).toBe('number');
+      });
+
+      it('a click on the cover arms the sound and goes fullscreen; it does not start the reading', async () => {
+        const audio = TestBed.inject(AudioEngineService) as jasmine.SpyObj<AudioEngineService>;
+        audio.resumeContext.calls.reset();
+        const box = host.querySelector('.pw-stage') as HTMLElement;
+        box.dispatchEvent(new PointerEvent('pointerup', { pointerId: 3, pointerType: 'mouse', button: 0, bubbles: true }));
+        await settle();
+        expect(audio.resumeContext).toHaveBeenCalled();
+        expect(stage.context.waiting).toBeTrue();
+      });
+
+      it('ignores messages from other windows and from other works', async () => {
+        const stranger = new LinkPartner();
+        from(win, stranger, { t: 'cmd', command: { cmd: 'start' } });
+        win.deliver({ v: 1, from: 'other-window', seq: ++seq, workId: 'another-work', t: 'cmd', command: { cmd: 'start' } }, consoleWindow);
+        await settle();
+        expect(stage.context.waiting).toBeTrue();
+      });
+    });
+
+    it('a stage window without its console (a bookmark, the console closed) reads alone', async () => {
+      linkWindow = new FakeLinkWindow(); // no opener
+      await mount({ role: 'stage' });
+      expect(stage.role).toBe('single');
+      expect(host.querySelector('pw-stage-start')).not.toBeNull();
+    });
+
+    it('a reloaded console: the stage window that still speaks to it makes it the console again', async () => {
+      const win = (linkWindow = new FakeLinkWindow());
+      await mount(true);
+      expect(stage.role).toBe('single');
+      const stageWindow = new LinkPartner();
+      from(win, stageWindow, { t: 'ping', role: 'stage' });
+      await settle(false);
+      expect(stage.role).toBe('presenter');
+      expect(host.querySelector('pw-stage-presenter')).not.toBeNull();
+      expect(stageWindow.sent).toEqual([jasmine.objectContaining({ t: 'hello', role: 'presenter' })]);
+      expect(commandsTo(stageWindow)).toEqual([]); // the stage keeps its own choices
+    });
   });
 });

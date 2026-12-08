@@ -65,8 +65,16 @@
           (click)="onStart()">
           {{ t('start') }}
         </button>
+        @if (presenterAvailable) {
+          <button type="button" class="pw-stage-start-secondary" data-stage-presenter (click)="presenter.emit()">
+            {{ t('open_presenter') }}
+          </button>
+        }
         <button type="button" class="pw-stage-start-secondary" (click)="coverOnly.emit()">{{ t('cover_only') }}</button>
       </div>
+      @if (presenterNote) {
+        <p class="pw-stage-start-note" role="status" data-stage-presenter-note>{{ presenterNote }}</p>
+      }
 
       <section class="pw-stage-start-keys" [attr.aria-label]="t('keys_title')">
         <h2>{{ t('keys_title') }}</h2>

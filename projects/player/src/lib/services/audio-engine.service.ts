@@ -222,6 +222,14 @@ export class AudioEngineService {
   }
 
   /**
+   * State of the audio context (`running`: sound plays; `suspended`: the
+   * browser waits for a gesture). Null before the first sound made it.
+   */
+  get contextState(): AudioContextState | null {
+    return this.audioContext?.state ?? null;
+  }
+
+  /**
    * Resume audio context (call on user interaction)
    */
   async resumeContext(): Promise<void> {

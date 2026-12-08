@@ -279,6 +279,37 @@ describe('StageController', () => {
       expect(host.branchChooserVisible).toBeFalse();
     });
 
+    it('the console chooses by number, only while the chooser is open', async () => {
+      await controller.chooseNumber(1); // no chooser: nothing
+      expect(host.chosen).toBeNull();
+      host.index = 1;
+      host.branchChooserVisible = true;
+      await controller.chooseNumber(3); // there is no third option
+      expect(host.chosen).toBeNull();
+      await controller.chooseNumber(2);
+      expect(host.chosen?.label).toBe('Right');
+      expect(host.panelId).toBe('d');
+    });
+
+    it('the console jumps to a step of its list, out of the end card too; not before Start', async () => {
+      host.index = 4;
+      await next();
+      expect(controller.ended).toBeTrue();
+      tick();
+      await controller.jumpToStep({ kind: 'panel', chapterId: 'c1', panelId: 'b', pageId: 'P1' });
+      expect(controller.ended).toBeFalse();
+      expect(host.panelId).toBe('b');
+      expect(host.calls.slice(-1)).toEqual(['goto:panel:b']);
+
+      context.configure(null);
+      context.configure(normalizeStageOptions({})); // a new reading: the start screen
+      controller.attach(host);
+      expect(context.waiting).toBeTrue();
+      tick();
+      await controller.jumpToStep({ kind: 'panel', chapterId: 'c1', panelId: 'd', pageId: 'P2' });
+      expect(host.panelId).toBe('b');
+    });
+
     it('Home and End go to the first and the last step', async () => {
       host.index = 2;
       press('End');

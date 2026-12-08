@@ -56,7 +56,7 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | und
 }
 
 /** A remembered (or given) choices record with everything unknown dropped. */
-function sanitizeChoices(value: unknown): StageChoices | undefined {
+export function sanitizeStageChoices(value: unknown): StageChoices | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const v = value as Record<string, unknown>;
   const out: StageChoices = {};
@@ -139,7 +139,7 @@ export function loadStageMemory(workId: string | null | undefined, storage: Stor
   try {
     const raw = JSON.parse(storage.getItem(STAGE_MEMORY_PREFIX + workId) ?? 'null') as Record<string, unknown> | null;
     const musicVolume = unit(raw?.['musicVolume']);
-    const choices = sanitizeChoices(raw?.['choices']);
+    const choices = sanitizeStageChoices(raw?.['choices']);
     return { ...(musicVolume === undefined ? {} : { musicVolume }), ...(choices ? { choices } : {}) };
   } catch {
     return {};
@@ -156,7 +156,7 @@ export function saveStageMemory(
   const next: StageMemory = { ...loadStageMemory(workId, storage) };
   const musicVolume = unit(patch.musicVolume);
   if (musicVolume !== undefined) next.musicVolume = musicVolume;
-  const choices = sanitizeChoices(patch.choices);
+  const choices = sanitizeStageChoices(patch.choices);
   if (choices) next.choices = choices;
   try {
     storage.setItem(STAGE_MEMORY_PREFIX + workId, JSON.stringify(next));

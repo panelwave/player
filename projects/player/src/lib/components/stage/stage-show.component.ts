@@ -13,6 +13,15 @@
  * events. Everything else is passed through to the shell. The music volume
  * and the start screen's choices are remembered per work on the device
  * (`utils/stage-memory.ts`). See docs/STAGE_MODE.md.
+ *
+ * Two windows (concept §9.4, §10.4): *Open presenter window* (or `S`) opens
+ * this page again in the stage role and turns this window into the
+ * presenter console (`pw-stage-presenter`, no shell). The stage window runs
+ * the reading and is the single executor: it runs the console's commands
+ * through the controller and reports its state after every change
+ * (`StageLink`). A stage window whose console is gone goes on alone; a
+ * reloaded console comes back as a single window and becomes the console
+ * again when its stage speaks to it.
  */
 import {
   ChangeDetectionStrategy,
@@ -23,6 +32,7 @@ import {
   EventEmitter,
   HostListener,
   Input,
+  OnInit,
   Output,
   ViewChild,
   inject,
@@ -32,24 +42,33 @@ import { TranslateService } from '@ngx-translate/core';
 import { PlayerShellComponent, type EntitlementAdapter } from '../player-shell/player-shell.component';
 import { StageStartComponent, type StageStartOption } from './stage-start.component';
 import { StageEndCardComponent } from './stage-end-card.component';
+import { StagePresenterComponent } from './stage-presenter.component';
 import { stageText } from './stage-text';
 import { StageContextService } from '../../services/stage-context.service';
 import { StageController, type StageEvent } from '../../services/stage-controller.service';
 import { StageSoundTestService } from '../../services/stage-sound-test.service';
 import { StageKeepAwake } from '../../services/stage-keep-awake.service';
 import { StagePreloader, type StagePreloadProgress } from '../../services/stage-preloader.service';
+import { StageLink, type StageWindowPlacement } from '../../services/stage-link.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { ManifestService } from '../../services/manifest.service';
 import { applyStageChoices, loadStageMemory, saveStageMemory, stageChoicesOf, type StageChoices } from '../../utils/stage-memory';
 import type { StageRangeReport } from '../../utils/stage-report';
+import type {
+  StageAudioState,
+  StageCommand,
+  StageLinkState,
+  StageLinkStatus,
+  StagePhase,
+} from '../../utils/stage-link';
 import { pageFormatsOf } from '../../utils/page-format-utils';
 import { resolveLocalizedString } from '../../utils/locale-utils';
 import { loadSoundCredits, manifestHasSoundCredits } from '../../utils/sound-credits';
 import type { LocaleCode, LocalizedString, PanelWaveManifest } from '../../types';
 import type { PlayerLocation } from '../../utils/player-location';
 import type { EntitlementSnapshot } from '../../entitlement/paywall-evaluator';
-import type { StageOptions, StageRef } from '../../types/stage.types';
-import type { StageStep } from '../../utils/stage-steps';
+import type { StageOptions, StageRef, StageRole } from '../../types/stage.types';
+import { stageRangeSteps, stageStepIndex, type StageStep } from '../../utils/stage-steps';
 import type { PwThemeOverride } from '../../services/theme.service';
 
 /** A step of the reading, as reported to the host. */
@@ -68,13 +87,13 @@ const NEXT_KEYS = new Set(['PageDown', 'ArrowRight', 'ArrowDown', ' ', 'Spacebar
 
 @Component({
   selector: 'pw-stage-show',
-  imports: [PlayerShellComponent, StageStartComponent, StageEndCardComponent],
-  providers: [StageContextService, StageController, StageSoundTestService, StageKeepAwake, StagePreloader],
+  imports: [PlayerShellComponent, StageStartComponent, StageEndCardComponent, StagePresenterComponent],
+  providers: [StageContextService, StageController, StageSoundTestService, StageKeepAwake, StagePreloader, StageLink],
   templateUrl: './stage-show.component.html',
   styleUrls: ['./stage-show.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class StageShowComponent {
+export class StageShowComponent implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly translate = inject(TranslateService, { optional: true });
@@ -86,6 +105,8 @@ export class StageShowComponent {
   private readonly preloader = inject(StagePreloader);
   private readonly engine = inject(AudioEngineService);
   private readonly manifestService = inject(ManifestService);
+  /** The channel to the other window of a two-window reading. */
+  readonly link = inject(StageLink);
 
   // ── Passed through to pw-player-shell ─────────────────────────────────────
   @Input() manifest?: PanelWaveManifest;
@@ -158,23 +179,54 @@ export class StageShowComponent {
   private soundTestPoll: ReturnType<typeof setInterval> | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
+  // ── Two windows ───────────────────────────────────────────────────────────
+  /** This window's part: the whole reading (`single`), the stage, or the presenter console. */
+  role: StageRole = 'single';
+  linkStatus: StageLinkStatus = 'off';
+  /** What the stage reports (console). */
+  linkState: StageLinkState | null = null;
+  /** Where the stage window went (console; null: not tried yet). */
+  placement: StageWindowPlacement | null = null;
+  /** The browser blocked the stage window (pop-ups). */
+  popupBlocked = false;
+  /** When Start was pressed (the console's clock). */
+  private startedAt: number | null = null;
+  /** The start screen's choices, for the stage window once it answers (console). */
+  private pendingConfigure: Extract<StageCommand, { cmd: 'configure' }> | null = null;
+  private publishQueued = false;
+  /** Sound and fullscreen as last reported: the heartbeat reports a change. */
+  private reportedAudio: StageAudioState | null = null;
+  private reportedFullscreen = false;
+  private lastConsoleLocation = '';
+
   constructor() {
     const destroyRef = inject(DestroyRef);
     this.progress = this.preloader.progress;
     this.controller.events$.pipe(takeUntilDestroyed(destroyRef)).subscribe((event) => this.onStageEvent(event));
     this.context.changes$.pipe(takeUntilDestroyed(destroyRef)).subscribe((live) => {
-      this.rememberVolume(live.musicVolume);
+      // Off stage (the shell left: the console, the show closing) the volume is no choice of the presenter's.
+      if (this.context.active) this.rememberVolume(live.musicVolume);
+      this.schedulePublish();
       this.cdr.markForCheck();
     });
     this.preloader.progress$.pipe(takeUntilDestroyed(destroyRef)).subscribe((progress) => {
       this.progress = progress;
+      this.schedulePublish();
       this.cdr.markForCheck();
     });
+    this.watchLink(destroyRef);
     destroyRef.onDestroy(() => {
       this.clearLeaveHint();
       this.stopSoundTestPoll();
       if (this.refreshTimer !== null) clearTimeout(this.refreshTimer);
     });
+  }
+
+  ngOnInit(): void {
+    const role = this.stage && typeof this.stage === 'object' ? this.stage.role ?? 'single' : 'single';
+    // A stage window without a console to talk to (opened from a bookmark, its opener gone) reads alone.
+    this.role = role === 'stage' && !this.link.opener ? 'single' : role;
+    if (this.role === 'presenter') this.loadConsoleManifest();
   }
 
   /** The shell's `stage` input: always on stage. Stable reference for OnPush. */
@@ -248,6 +300,14 @@ export class StageShowComponent {
     this.startValue = '';
     this.startOptions = this.buildStartOptions();
     this.loaded = true;
+    if (this.role === 'stage') {
+      // The console starts the reading: until then the room sees the cover.
+      this.link.connect('stage', this.workId ?? '', this.link.opener);
+      if (this.context.waiting) this.context.set({ cover: true });
+    } else if (this.role === 'single' && this.link.available) {
+      // A reloaded console comes back as a single window: its stage finds it.
+      this.link.watch(this.workId ?? '');
+    }
     if (this.context.waiting) {
       this.refreshRange();
     } else {
@@ -257,6 +317,7 @@ export class StageShowComponent {
       else this.refreshRange();
     }
     this.ready.emit();
+    this.publishNow();
     this.cdr.markForCheck();
   }
 
@@ -269,6 +330,7 @@ export class StageShowComponent {
     if (location) this.locationChange.emit(location);
     const position = this.shell?.stagePosition;
     if (position && !this.controller.ended) this.reportStep(position);
+    this.schedulePublish();
     this.cdr.markForCheck();
   }
 
@@ -280,6 +342,7 @@ export class StageShowComponent {
 
   @HostListener('window:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
+    if (this.role === 'presenter') return; // the console has keys of its own
     if (this.controller.handleKey(event) || this.startScreenKey(event)) {
       event.preventDefault();
       event.stopPropagation();
@@ -296,8 +359,10 @@ export class StageShowComponent {
     if (this.isChrome(event)) return;
     if (this.context.waiting) {
       // The cover card before the reading: a click starts, a right click goes back to the start screen.
+      // In the stage window the console starts: a click there arms the sound and goes fullscreen.
       if (this.coverUp) {
-        if (event.button === 2) this.context.set({ cover: false });
+        if (this.stageLinked) this.armStage();
+        else if (event.button === 2) this.context.set({ cover: false });
         else void this.start();
       }
       return;
@@ -319,8 +384,9 @@ export class StageShowComponent {
    */
   async start(): Promise<void> {
     if (!this.loaded || !this.context.waiting) return;
-    if (this.report && (this.report.locked > 0 || this.report.ageLocked.length > 0 || this.report.panels === 0)) {
+    if (this.startBlocked) {
       this.context.set({ cover: false }); // the start screen says why
+      this.schedulePublish();
       return;
     }
     this.enterFullscreen();
@@ -328,9 +394,17 @@ export class StageShowComponent {
     this.stopSoundTest();
     void this.engine.resumeContext().catch(() => undefined);
     this.lastStepKey = '';
+    this.startedAt = Date.now();
     await this.controller.begin();
     this.stageStart.emit();
+    this.schedulePublish();
     this.cdr.markForCheck();
+  }
+
+  /** Start would be refused: locked panels, an unanswered age check, an empty range. */
+  get startBlocked(): boolean {
+    const report = this.report;
+    return !!report && (report.locked > 0 || report.ageLocked.length > 0 || report.panels === 0);
   }
 
   /** *Show cover only*: the cover card while the room fills; a click or the next key starts. */
@@ -428,6 +502,347 @@ export class StageShowComponent {
     }
   }
 
+  // ── Two windows ───────────────────────────────────────────────────────────
+
+  /** *Open presenter window* can be offered: a window of its own that is not itself the stage window. */
+  get presenterAvailable(): boolean {
+    return this.role === 'single' && this.link.available;
+  }
+
+  /** Why the start screen offers no presenter window, or what went wrong opening it. */
+  get presenterNote(): string {
+    if (this.popupBlocked) return this.t('presenter_popup_blocked');
+    if (this.role === 'single' && !this.link.available) return this.t('presenter_unavailable');
+    return '';
+  }
+
+  /** This is the stage window and its console is there: the console starts the reading. */
+  get stageLinked(): boolean {
+    return this.role === 'stage' && (this.linkStatus === 'connected' || this.linkStatus === 'waiting');
+  }
+
+  /** The stage window waits for its click (sound, fullscreen): a quiet line on the cover card. */
+  get stageArmHint(): boolean {
+    return this.stageLinked && this.coverUp && this.context.waiting && (this.audioState() !== 'armed' || !this.fullscreen);
+  }
+
+  /** The work's title for the console (which has no shell to ask). */
+  get consoleTitle(): string {
+    const title = this.manifestService.getManifest()?.meta?.title;
+    return title ? this.localized(title) : '';
+  }
+
+  private get fullscreen(): boolean {
+    return typeof document !== 'undefined' && !!document.fullscreenElement;
+  }
+
+  /**
+   * Open the stage window and become its console (*Open presenter window*,
+   * `S`). Runs in the click or key press that asks for it: browsers allow a
+   * pop-up only then.
+   */
+  openPresenter(): void {
+    if (!this.presenterAvailable || !this.loaded) return;
+    const stageWindow = this.link.openStage();
+    this.popupBlocked = !stageWindow;
+    if (stageWindow) {
+      this.becomePresenter();
+      this.link.connect('presenter', this.workId ?? '', stageWindow);
+      this.placeStage(stageWindow);
+    }
+    this.cdr.markForCheck();
+  }
+
+  /** Open the stage window again (closed, or blocked by the browser). */
+  reopenStage(): void {
+    const stageWindow = this.link.openStage();
+    this.popupBlocked = !stageWindow;
+    if (stageWindow) {
+      this.link.connect('presenter', this.workId ?? '', stageWindow);
+      this.placeStage(stageWindow);
+    }
+    this.cdr.markForCheck();
+  }
+
+  /** A button or key of the console: a command for the stage window. */
+  sendCommand(command: StageCommand): void {
+    this.link.send(command);
+  }
+
+  @HostListener('document:fullscreenchange')
+  onFullscreenChange(): void {
+    this.schedulePublish();
+  }
+
+  /**
+   * This window becomes the console: the start screen's choices wait for the
+   * stage window, the shell leaves the page (its sound stops, the stage
+   * context switches off), the laptop stays awake.
+   */
+  private becomePresenter(): void {
+    const settings = this.context.settings;
+    if (settings) {
+      const from = settings.range.from;
+      this.pendingConfigure = { cmd: 'configure', choices: stageChoicesOf(settings), ...(from ? { from } : {}) };
+    }
+    this.stopSoundTest();
+    this.clearLeaveHint();
+    this.preloader.clear();
+    this.controller.attach(null);
+    this.keepAwake.start();
+    this.role = 'presenter';
+    this.cdr.markForCheck();
+  }
+
+  /** Put the stage window on the other screen where the browser lets us; the console says what happened. */
+  private placeStage(stageWindow: Window): void {
+    this.placement = null;
+    void this.link.placeStage(stageWindow).then((placement) => {
+      this.placement = placement;
+      this.cdr.markForCheck();
+    });
+  }
+
+  private watchLink(destroyRef: DestroyRef): void {
+    const link = this.link;
+    link.status$.pipe(takeUntilDestroyed(destroyRef)).subscribe((status) => {
+      const was = this.linkStatus;
+      this.linkStatus = status;
+      if (status === 'connected' && was !== 'connected') {
+        if (this.role === 'presenter') this.sendConfigure();
+        // The console is back: the room sees the cover again until it starts.
+        if (this.role === 'stage' && this.loaded && this.context.waiting) this.context.set({ cover: true });
+      }
+      this.cdr.markForCheck();
+    });
+    link.state$.pipe(takeUntilDestroyed(destroyRef)).subscribe((state) => {
+      this.linkState = state;
+      if (state && this.role === 'presenter') this.followStage(state);
+      this.cdr.markForCheck();
+    });
+    link.commands$.pipe(takeUntilDestroyed(destroyRef)).subscribe((command) => this.runCommand(command));
+    link.hello$.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => this.publishNow());
+    link.found$.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => {
+      // This window was the console and was reloaded: its stage window speaks to it.
+      if (this.role !== 'single') return;
+      this.becomePresenter();
+      this.pendingConfigure = null; // the stage window keeps its own choices
+    });
+    link.tick$.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => {
+      if (this.role !== 'stage') return;
+      if (this.audioState() !== this.reportedAudio || this.fullscreen !== this.reportedFullscreen) this.schedulePublish();
+      this.cdr.markForCheck();
+    });
+  }
+
+  /** The start screen's choices for the stage window; only the first window starts where the start screen said. */
+  private sendConfigure(): void {
+    const command = this.pendingConfigure;
+    if (!command) return;
+    this.link.send(command);
+    this.pendingConfigure = { cmd: 'configure', choices: command.choices };
+  }
+
+  /** The console's address bar follows the reading, so a stage window opened again opens where it stands. */
+  private followStage(state: StageLinkState): void {
+    const position = state.position;
+    if (!position || state.phase === 'loading') return;
+    const key = [position.kind, position.chapterId, position.pageId ?? '', position.panelId].join('|');
+    if (key === this.lastConsoleLocation) return;
+    this.lastConsoleLocation = key;
+    this.locationChange.emit(
+      position.kind === 'page' && position.pageId
+        ? { view: 'page', chapterId: position.chapterId, pageId: position.pageId }
+        : { view: 'panel', chapterId: position.chapterId, panelId: position.panelId }
+    );
+  }
+
+  /** A command from the console: the stage window runs it as its own input. */
+  private runCommand(command: StageCommand): void {
+    if (this.role !== 'stage' || !this.loaded) return;
+    // Before Start only what the start screen offers: nothing moves the story under the cover.
+    const beforeStart = ['start', 'configure', 'volume', 'fullscreen'];
+    if (this.context.waiting && !beforeStart.includes(command.cmd)) {
+      if (command.cmd !== 'toggle' || command.key === 'cover' || command.key === 'curtain') return;
+    }
+    switch (command.cmd) {
+      case 'start':
+        void this.start();
+        break;
+      case 'next':
+        void this.controller.next();
+        break;
+      case 'previous':
+        void this.controller.previous();
+        break;
+      case 'home':
+        void this.controller.home();
+        break;
+      case 'end':
+        void this.controller.end();
+        break;
+      case 'page':
+        void this.controller.jumpToPage(command.n);
+        break;
+      case 'step': {
+        const step = this.stageStepList()[command.index];
+        if (step) void this.controller.jumpToStep(step);
+        break;
+      }
+      case 'choose':
+        void this.controller.chooseNumber(command.n);
+        break;
+      case 'toggle':
+        this.context.toggle(command.key);
+        break;
+      case 'volume':
+        this.context.set({
+          ...(command.music !== undefined ? { musicVolume: command.music } : {}),
+          ...(command.sfx !== undefined ? { sfxVolume: command.sfx } : {}),
+        });
+        break;
+      case 'stepMode':
+        this.controller.cycleStepMode();
+        break;
+      case 'fullscreen':
+        this.toggleFullscreen();
+        break;
+      case 'configure':
+        this.configureFromConsole(command);
+        break;
+      default:
+        break;
+    }
+    this.schedulePublish();
+    this.cdr.markForCheck();
+  }
+
+  /** The console's start-screen choices (and range start), before Start. */
+  private configureFromConsole(command: Extract<StageCommand, { cmd: 'configure' }>): void {
+    if (!this.context.waiting) return;
+    this.onChoose(command.choices);
+    const settings = this.context.settings;
+    if (command.from && settings) {
+      this.context.updateSettings({ range: { ...settings.range, from: command.from } });
+      this.refreshRange();
+    }
+  }
+
+  /** A click in the stage window before the reading: sound armed, fullscreen; the console starts. */
+  private armStage(): void {
+    this.enterFullscreen();
+    this.keepAwake.start();
+    void this.engine
+      .resumeContext()
+      .catch(() => undefined)
+      .then(() => this.schedulePublish());
+    this.schedulePublish();
+  }
+
+  /**
+   * Whether the stage window may play sound: the audio context runs, or the
+   * window has had a click (before the first sound made the context); else it
+   * waits for one.
+   */
+  private audioState(): StageAudioState {
+    const state = this.engine.contextState;
+    if (state === 'running') return 'armed';
+    if (state === 'suspended') return 'blocked';
+    const activation =
+      typeof navigator !== 'undefined'
+        ? (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation
+        : undefined;
+    if (activation) return activation.hasBeenActive ? 'armed' : 'blocked';
+    return 'unknown';
+  }
+
+  /** Report the state once the current change has settled (many changes, one message). */
+  private schedulePublish(): void {
+    if (this.role !== 'stage' || this.publishQueued) return;
+    this.publishQueued = true;
+    queueMicrotask(() => {
+      this.publishQueued = false;
+      this.publishNow();
+    });
+  }
+
+  private publishNow(): void {
+    if (this.role !== 'stage' || this.link.linkedAs !== 'stage') return;
+    const state = this.linkStateNow();
+    this.reportedAudio = state.audio;
+    this.reportedFullscreen = state.fullscreen;
+    this.link.publish(state);
+  }
+
+  /** What the console shows: the steps, where the reading stands, the toggles, sound, preload. */
+  private linkStateNow(): StageLinkState {
+    const steps = this.stageStepList();
+    const phase: StagePhase = !this.loaded
+      ? 'loading'
+      : this.context.waiting
+        ? 'waiting'
+        : this.controller.ended
+          ? 'ended'
+          : 'reading';
+    const position = phase === 'waiting' ? this.rangeStartStep(steps) : this.shell?.stagePosition ?? null;
+    const progress = this.progress;
+    const counts = [progress.images, progress.sounds, progress.fonts];
+    const shell = this.shell;
+    return {
+      phase,
+      steps,
+      mode: this.context.settings?.steps ?? 'panels',
+      index: position ? stageStepIndex(steps, position) : -1,
+      position,
+      live: { ...this.context.live },
+      audio: this.audioState(),
+      progress:
+        progress.state === 'idle'
+          ? null
+          : {
+              state: progress.state,
+              done: counts.reduce((sum, count) => sum + count.done, 0),
+              total: counts.reduce((sum, count) => sum + count.total, 0),
+              failed: progress.failed,
+              rolling: progress.rolling,
+            },
+      choices: shell?.branchChooserVisible ? shell.branchChoices.map((choice) => choice.label) : [],
+      blocked: this.startBlocked || !!shell?.ageGateVisible,
+      fullscreen: this.fullscreen,
+      startedAt: this.startedAt,
+    };
+  }
+
+  /** Before Start: the step the reading will start on. */
+  private rangeStartStep(steps: readonly StageStep[]): StageStep | null {
+    const shell = this.shell;
+    const from = this.context.settings?.range.from;
+    const resolved = from ? shell?.resolveStageRef(from) : null;
+    return (resolved ? stageRangeSteps(steps, resolved, null)[0] : undefined) ?? shell?.stagePosition ?? null;
+  }
+
+  /** The console opened from a link of its own (`role=presenter`): it reads the manifest itself. */
+  private loadConsoleManifest(): void {
+    const done = (): void => {
+      this.loaded = true;
+      this.ready.emit();
+      this.cdr.markForCheck();
+    };
+    const source = this.manifest
+      ? this.manifestService.loadManifestFromObject(this.manifest)
+      : this.manifestUrl
+        ? this.manifestService.loadManifestFromUrl(this.manifestUrl)
+        : null;
+    if (!source) {
+      if (this.manifestService.getManifest()) done();
+      return;
+    }
+    source.subscribe({
+      next: () => done(),
+      error: (error: unknown) => this.error.emit(error instanceof Error ? error : new Error(String(error))),
+    });
+  }
+
   /** Keys of the start screen and of the cover card before the reading. True when handled. */
   private startScreenKey(event: KeyboardEvent): boolean {
     if (!this.loaded || !this.context.active || !this.context.waiting || this.shell?.ageGateVisible) return false;
@@ -445,11 +860,21 @@ export class StageShowComponent {
         return true;
       }
       if (key === 'Shift') return false;
+      if (this.stageLinked) {
+        // The stage window shows the cover until the console starts; Escape still leaves.
+        if (key !== 'Escape') return false;
+        this.leave();
+        return true;
+      }
       this.context.set({ cover: false }); // any other key: back to the start screen
       return true;
     }
     if (key === 'c' || key === 'C') {
       this.showCoverOnly();
+      return true;
+    }
+    if ((key === 's' || key === 'S') && this.presenterAvailable) {
+      this.openPresenter();
       return true;
     }
     if (key === 'Escape') {
@@ -482,6 +907,9 @@ export class StageShowComponent {
       case 'fullscreen':
         this.toggleFullscreen();
         break;
+      case 'presenter':
+        this.openPresenter();
+        break;
       case 'exit':
         // A reading is not left by one stray key: the first Escape asks.
         if (this.leaveHint) this.leave();
@@ -490,6 +918,7 @@ export class StageShowComponent {
       default:
         break;
     }
+    this.schedulePublish();
     this.cdr.markForCheck();
   }
 
@@ -521,11 +950,7 @@ export class StageShowComponent {
     const key = [position.kind, position.chapterId, position.kind === 'page' ? position.pageId : position.panelId].join('|');
     if (key === this.lastStepKey) return;
     this.lastStepKey = key;
-    const mode = this.context.settings?.steps ?? 'panels';
-    if (!this.stepsCache || this.stepsCache.mode !== mode) {
-      this.stepsCache = { mode, steps: this.shell?.stageSteps(mode) ?? [] };
-    }
-    const steps = this.stepsCache.steps;
+    const steps = this.stageStepList();
     const index = steps.findIndex(
       (step) =>
         step.kind === position.kind &&
@@ -553,13 +978,24 @@ export class StageShowComponent {
     this.stepsCache = null;
   }
 
+  /** The reading's steps in the current mode (cached per mode). */
+  private stageStepList(): StageStep[] {
+    const mode = this.context.settings?.steps ?? 'panels';
+    if (!this.stepsCache || this.stepsCache.mode !== mode) {
+      this.stepsCache = { mode, steps: this.shell?.stageSteps(mode) ?? [] };
+    }
+    return this.stepsCache.steps;
+  }
+
   /** Report, start list and preload plan for the range as it stands. */
   private refreshRange(): void {
     const shell = this.shell;
     if (!shell) return;
+    this.stepsCache = null; // a new page format lists other pages
     this.report = shell.stageRangeReport();
     this.rangePanelIds = shell.stageRangePanelIds();
     this.preloader.load(shell.stagePreloadPlan(this.preloadWidth()), shell.stagePreloadFonts());
+    this.schedulePublish();
     this.cdr.markForCheck();
   }
 

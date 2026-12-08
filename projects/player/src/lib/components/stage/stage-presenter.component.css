@@ -1,0 +1,530 @@
+/**
+ * pw-stage-presenter: the laptop's console — a header (step, place, clock),
+ * the text to read on the left, the next picture on the right, the controls
+ * at the bottom. Dark, large text, readable at arm's length in a dim room.
+ */
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: block;
+  color: #f2f2f5;
+  background: #0b0b0e;
+  font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
+}
+
+.pw-presenter {
+  --pw-presenter-text-scale: 1;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  font-size: 15px;
+  line-height: 1.45;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pw-presenter button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pw-presenter button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pw-presenter button:focus-visible,
+.pw-presenter input:focus-visible {
+  outline: 3px solid var(--pw-theme-focus, #8fb4ff);
+  outline-offset: 2px;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+
+.pw-presenter-head {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5rem;
+  padding: 0.6rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: #141419;
+}
+
+.pw-presenter-counter {
+  font-size: 1.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pw-presenter-location {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.pw-presenter-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pw-presenter-elapsed {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.pw-presenter-elapsed.is-late {
+  color: #f5a524;
+}
+
+.pw-presenter-elapsed.is-over {
+  color: #ff6b5a;
+}
+
+.pw-presenter-target {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.pw-presenter-target input {
+  width: 3.6rem;
+  padding: 0.15rem 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  background: #1d1d24;
+  color: #fff;
+  font: inherit;
+}
+
+.pw-presenter-time {
+  font-size: 1.1rem;
+  opacity: 0.8;
+}
+
+/* ── Notes ──────────────────────────────────────────────────────────────── */
+
+.pw-presenter-notes {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.6rem 1.25rem 0;
+  list-style: none;
+}
+
+.pw-presenter-notes li {
+  padding: 0.45rem 0.75rem;
+  border-left: 3px solid rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pw-presenter-notes li.is-warning {
+  border-left-color: #f5a524;
+  background: rgba(245, 165, 36, 0.12);
+}
+
+.pw-presenter-link {
+  margin-left: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pw-theme-link, #8fb4ff) !important;
+  text-decoration: underline;
+}
+
+/* ── Before Start ───────────────────────────────────────────────────────── */
+
+.pw-presenter-ready {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  margin: 0.75rem 1.25rem 0;
+  padding: 1rem 1.25rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.pw-presenter-ready-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pw-presenter-title {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.pw-presenter-bar {
+  height: 6px;
+  margin-top: 0.75rem;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.pw-presenter-bar-fill {
+  height: 100%;
+  background: var(--pw-theme-accent, #4f8cff);
+  transform-origin: left center;
+  transition: transform 200ms linear;
+}
+
+.pw-presenter-ready[data-state='ready'] .pw-presenter-bar-fill {
+  background: #3ecf8e;
+}
+
+.pw-presenter-ready[data-state='failed'] .pw-presenter-bar-fill {
+  background: #f5a524;
+}
+
+.pw-presenter-ready-line {
+  margin: 0.4rem 0 0;
+  font-weight: 600;
+}
+
+.pw-presenter-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.pw-presenter-start {
+  min-width: 9rem;
+  padding: 0.85rem 2rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pw-theme-accent, #4f8cff);
+  color: var(--pw-theme-on-accent, #fff) !important;
+  font-size: 1.2rem !important;
+  font-weight: 700;
+}
+
+/* ── Text and next picture ──────────────────────────────────────────────── */
+
+.pw-presenter-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  min-height: 0;
+  padding: 0.75rem 1.25rem;
+}
+
+@media (max-width: 760px) {
+  .pw-presenter-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pw-presenter-text,
+.pw-presenter-next {
+  min-height: 0;
+  overflow: auto;
+}
+
+.pw-presenter-heading {
+  margin: 0 0 0.6rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.pw-presenter-lines {
+  display: grid;
+  gap: 0.6em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(1.35rem * var(--pw-presenter-text-scale));
+  line-height: 1.35;
+}
+
+.pw-presenter-lines li {
+  display: grid;
+  grid-template-columns: minmax(5.5em, max-content) minmax(0, 1fr);
+  gap: 0 1em;
+}
+
+.pw-presenter-speaker {
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding-top: 0.25em;
+  opacity: 0.7;
+}
+
+.pw-presenter-lines li[data-kind='caption'] .pw-presenter-line {
+  font-style: italic;
+}
+
+.pw-presenter-lines li[data-kind='sfx'] {
+  opacity: 0.7;
+  font-size: 0.85em;
+}
+
+.pw-presenter-manner {
+  margin-right: 0.35em;
+  font-size: 0.8em;
+  opacity: 0.75;
+}
+
+.pw-presenter-lines.is-next {
+  opacity: 0.45;
+  font-size: calc(1.1rem * var(--pw-presenter-text-scale));
+}
+
+.pw-presenter-divider {
+  margin: 1.1rem 0 0.5rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.45;
+}
+
+.pw-presenter-divider::before {
+  content: '— ';
+}
+
+.pw-presenter-empty,
+.pw-presenter-end {
+  margin: 0;
+  opacity: 0.6;
+  font-size: calc(1.1rem * var(--pw-presenter-text-scale));
+}
+
+.pw-presenter-end {
+  margin-bottom: 0.75rem;
+  opacity: 0.9;
+  font-weight: 600;
+}
+
+.pw-presenter-description,
+.pw-presenter-choices {
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: calc(1.05rem * var(--pw-presenter-text-scale));
+}
+
+.pw-presenter-description h3,
+.pw-presenter-choices h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.pw-presenter-description p {
+  margin: 0.25rem 0 0;
+}
+
+.pw-presenter-choices {
+  display: grid;
+  gap: 0.4rem;
+  background: rgba(79, 140, 255, 0.12);
+}
+
+.pw-presenter-choices button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+}
+
+.pw-presenter-choice-n {
+  font-weight: 700;
+}
+
+.pw-presenter-still {
+  position: relative;
+  width: 100%;
+  border-radius: 6px;
+  background: #000;
+  overflow: hidden;
+}
+
+.pw-presenter-still:not(.is-page) {
+  aspect-ratio: 4 / 3;
+}
+
+.pw-presenter-still > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pw-presenter-still.is-page {
+  background: #fff;
+}
+
+.pw-presenter-tile {
+  position: absolute;
+  overflow: hidden;
+  background: #222;
+}
+
+.pw-presenter-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pw-presenter-then {
+  margin: 0.5rem 0 0;
+  opacity: 0.75;
+}
+
+/* ── Controls ───────────────────────────────────────────────────────────── */
+
+.pw-presenter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  padding: 0.6rem 1.25rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: #141419;
+}
+
+.pw-presenter-buttons,
+.pw-presenter-sound {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pw-presenter-controls button {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  background: transparent;
+}
+
+.pw-presenter-controls button.is-primary {
+  border-color: transparent;
+  background: var(--pw-theme-accent, #4f8cff);
+  color: var(--pw-theme-on-accent, #fff);
+  font-weight: 700;
+}
+
+.pw-presenter-controls button[aria-pressed='true'] {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.85);
+  color: #111;
+}
+
+.pw-presenter-slider {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+}
+
+.pw-presenter-slider input {
+  width: 7rem;
+  accent-color: var(--pw-theme-accent, #4f8cff);
+}
+
+/* ── Jump list, keys ────────────────────────────────────────────────────── */
+
+.pw-presenter-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4vh 4vw;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.pw-presenter-overlay-card {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: 100%;
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  background: #18181e;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.pw-presenter-overlay-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+}
+
+.pw-presenter-overlay-card h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.pw-presenter-jumps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+}
+
+.pw-presenter-jumps button {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+}
+
+.pw-presenter-jumps button:hover,
+.pw-presenter-jumps button.is-current {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.pw-presenter-jumps button.is-current {
+  font-weight: 700;
+}
+
+.pw-presenter-jump-n {
+  min-width: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+.pw-presenter-jump-group {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.pw-presenter-keys {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

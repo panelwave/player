@@ -266,6 +266,20 @@ export type { StageStepEvent } from './lib/components/stage/stage-show.component
 export type { StageStartOption, StageStartCheck } from './lib/components/stage/stage-start.component';
 export type { StageHost, StageEvent } from './lib/services/stage-controller.service';
 export type { StagePreloadProgress, StagePreloadCount, StagePreloadFonts } from './lib/services/stage-preloader.service';
+// Two windows (presenter console + stage window): the protocol's types; its
+// parts come with `loadStage()`.
+export type { StageWindowPlacement } from './lib/services/stage-link.service';
+export type {
+  StageCommand,
+  StageLinkMessage,
+  StageLinkRole,
+  StageLinkState,
+  StageLinkStatus,
+  StageLinkProgress,
+  StageAudioState,
+  StagePhase,
+} from './lib/utils/stage-link';
+export type { StageScriptLine, StageManner } from './lib/utils/stage-script';
 // Helpers the stage chunk shares with the rest of the player.
 export { uiText } from './lib/utils/ui-text';
 export { resolveLocalizedString } from './lib/utils/locale-utils';

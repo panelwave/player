@@ -175,6 +175,12 @@
   color: inherit;
 }
 
+.pw-stage-start-note {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
 .pw-stage-start-link {
   margin-left: 0.4rem;
   padding: 0;

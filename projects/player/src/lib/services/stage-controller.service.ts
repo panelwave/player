@@ -437,6 +437,14 @@ export class StageController {
     await this.run(() => host.onBranchChosen(choice));
   }
 
+  /** Option `n` (1-based) of the open chooser (the presenter console). */
+  async chooseNumber(n: number): Promise<void> {
+    const host = this.host;
+    if (!host?.branchChooserVisible) return;
+    const choice = host.branchChoices[n - 1];
+    if (choice) await this.choose(choice);
+  }
+
   /** First step of the range. */
   async home(): Promise<void> {
     const step = this.rangeStart();
@@ -470,6 +478,14 @@ export class StageController {
     const mode = this.context.settings?.steps ?? 'panels';
     this.ended = false;
     await this.run(() => host.goToStageStep(mode === 'panels' ? { ...page, kind: 'panel' } : page));
+  }
+
+  /** Go to a step of the reading's step list (the presenter console's jump list). */
+  async jumpToStep(step: StageStep): Promise<void> {
+    const host = this.host;
+    if (!host || this.busy || !this.context.active || this.context.waiting) return;
+    this.ended = false;
+    await this.run(() => host.goToStageStep(step));
   }
 
   /** `V`: panels → page then panels → pages → panels. */

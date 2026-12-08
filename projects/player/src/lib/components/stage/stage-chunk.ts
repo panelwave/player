@@ -12,6 +12,23 @@
 export { StageShowComponent, STAGE_LEAVE_CONFIRM_MS } from './stage-show.component';
 export { StageStartComponent } from './stage-start.component';
 export { StageEndCardComponent } from './stage-end-card.component';
+export { StagePresenterComponent } from './stage-presenter.component';
+export {
+  StageLink,
+  STAGE_LINK_WINDOW,
+  type StageWindowPlacement,
+} from '../../services/stage-link.service';
+export {
+  STAGE_LINK_VERSION,
+  STAGE_WINDOW_NAME,
+  STAGE_LINK_HEARTBEAT_MS,
+  STAGE_LINK_LOST_MS,
+  parseStageLinkMessage,
+  parseStageCommand,
+  stageWindowUrl,
+  stageWindowFeatures,
+} from '../../utils/stage-link';
+export { stagePanelScript, stageStepScript, stageStepDescriptions, stageBalloonType } from '../../utils/stage-script';
 export { STAGE_TEXT_EN, stageText, stageFormatLabel } from './stage-text';
 export {
   StageController,

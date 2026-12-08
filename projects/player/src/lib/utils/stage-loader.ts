@@ -19,6 +19,10 @@ import type {
   STAGE_BOUNCE_MS,
   STAGE_DIGIT_TIMEOUT_MS,
   STAGE_LEAVE_CONFIRM_MS,
+  STAGE_LINK_HEARTBEAT_MS,
+  STAGE_LINK_LOST_MS,
+  STAGE_LINK_VERSION,
+  STAGE_LINK_WINDOW,
   STAGE_MEMORY_PREFIX,
   STAGE_PRELOAD_BUDGET_BYTES,
   STAGE_PRELOAD_CONCURRENCY,
@@ -29,21 +33,32 @@ import type {
   STAGE_SWIPE_PX,
   STAGE_TEST_TONE_MS,
   STAGE_TEXT_EN,
+  STAGE_WINDOW_NAME,
   StageController,
   StageEndCardComponent,
   StageKeepAwake,
+  StageLink,
   StagePreloader,
+  StagePresenterComponent,
   StageShowComponent,
   StageSoundTestService,
   StageStartComponent,
   applyStageChoices,
   loadStageMemory,
+  parseStageCommand,
+  parseStageLinkMessage,
   saveStageMemory,
+  stageBalloonType,
   stageChoicesOf,
   stageFormatLabel,
+  stagePanelScript,
+  stageStepDescriptions,
+  stageStepScript,
   stageTestToneUrl,
   stageTestToneWav,
   stageText,
+  stageWindowFeatures,
+  stageWindowUrl,
 } from '../components/stage/stage-chunk';
 
 /** What `loadStage()` gives: the parts of a live reading. */
@@ -88,6 +103,26 @@ export interface StageKit {
   readonly stageChoicesOf: typeof stageChoicesOf;
   readonly applyStageChoices: typeof applyStageChoices;
   readonly STAGE_MEMORY_PREFIX: typeof STAGE_MEMORY_PREFIX;
+  /** The presenter console (`pw-stage-presenter`) of a two-window reading, presentational. */
+  readonly StagePresenterComponent: typeof StagePresenterComponent;
+  /** The channel between console and stage window (`postMessage` on the window reference). Provide it per stage. */
+  readonly StageLink: typeof StageLink;
+  /** The window `StageLink` lives in (tests give a stand-in). */
+  readonly STAGE_LINK_WINDOW: typeof STAGE_LINK_WINDOW;
+  /** The two-window protocol, version 1: constants, parsers, the stage window's address and features. */
+  readonly STAGE_LINK_VERSION: typeof STAGE_LINK_VERSION;
+  readonly STAGE_WINDOW_NAME: typeof STAGE_WINDOW_NAME;
+  readonly STAGE_LINK_HEARTBEAT_MS: typeof STAGE_LINK_HEARTBEAT_MS;
+  readonly STAGE_LINK_LOST_MS: typeof STAGE_LINK_LOST_MS;
+  readonly parseStageLinkMessage: typeof parseStageLinkMessage;
+  readonly parseStageCommand: typeof parseStageCommand;
+  readonly stageWindowUrl: typeof stageWindowUrl;
+  readonly stageWindowFeatures: typeof stageWindowFeatures;
+  /** The console's script: balloons in speaking order with speakers and manner words, sound effects, descriptions. */
+  readonly stagePanelScript: typeof stagePanelScript;
+  readonly stageStepScript: typeof stageStepScript;
+  readonly stageStepDescriptions: typeof stageStepDescriptions;
+  readonly stageBalloonType: typeof stageBalloonType;
 }
 
 let pending: Promise<StageKit> | null = null;

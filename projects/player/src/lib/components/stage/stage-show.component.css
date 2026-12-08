@@ -63,6 +63,22 @@
   object-fit: contain;
 }
 
+/* Stage window before its click (two windows): one quiet line at the bottom of the cover. */
+.pw-stage-arm-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 2.5vh;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: rgba(255, 255, 255, 0.8);
+  font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
 .pw-stage-cover-title {
   margin: 0;
   font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
