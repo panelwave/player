@@ -9,8 +9,11 @@ import {
   Output,
   EventEmitter,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  DestroyRef,
   inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import type {
   Layer,
@@ -45,6 +48,7 @@ import type { VariableContext } from '../../types/variable.types';
 import { isLayerVisible, isPrintRender } from '../../utils/widget-utils';
 import { videoInstanceId } from '../../utils/video-instance-id';
 import { PrintContextService } from '../../services/print-context.service';
+import { StageContextService } from '../../services/stage-context.service';
 import { PrintFitDirective, type PrintFitSize } from '../../directives/print-fit.directive';
 
 /**
@@ -81,6 +85,16 @@ export class LayerRendererComponent {
   private manifestService = inject(ManifestService);
   private readonly assetUrl = inject(AssetUrlService);
   private readonly printContext = inject(PrintContextService);
+  /** Stage mode (live readings): present inside a player shell only. */
+  private readonly stage = inject(StageContextService, { optional: true });
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  constructor() {
+    // Stage on / off and the lettering toggle change what this layer shows.
+    this.stage?.changes$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => {
+      if (this.layer && (this.isWidget() || this.isSfx())) this.cdr.markForCheck();
+    });
+  }
 
   /**
    * Layer to render
@@ -217,6 +231,14 @@ export class LayerRendererComponent {
     return styles;
   }
 
+  /**
+   * Sound-effect lettering hidden by the presenter (stage mode, `K`). Only
+   * the drawing: its sound is played by PanelAudioService either way.
+   */
+  stageHidesLettering(): boolean {
+    return !!this.stage && !this.stage.showsSfxLettering && this.isSfx();
+  }
+
   /** Whether the layer is a content widget (schema 1.10+). */
   isWidget(): boolean {
     return isWidgetLayer(this.layer);
@@ -230,6 +252,8 @@ export class LayerRendererComponent {
     // Sound effects (schema 1.18) honour `visibleIf` like widgets do.
     if (isSfxLayer(this.layer)) return isLayerVisible(this.layer, this.variableContext);
     if (!this.isWidget()) return true;
+    // Stage mode (live readings): no content widgets on the projector.
+    if (this.stage?.hidesWidgets) return false;
     // Print renders leave out widgets set to `print: "hide"` (or all of them).
     if (isPrintRender() && this.printContext.hides(this.layer as WidgetLayerBase)) return false;
     return isLayerVisible(this.layer, this.variableContext);

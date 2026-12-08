@@ -65,6 +65,12 @@
   outline-offset: -4px;
 }
 
+/* Stage mode (live readings): no pointer over the projected picture once it rests. */
+:host(.pw-stage-cursor-hidden),
+:host(.pw-stage-cursor-hidden) ::ng-deep * {
+  cursor: none !important;
+}
+
 .player-shell.has-error {
   background: #1a1a1a;
 }

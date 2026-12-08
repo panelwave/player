@@ -491,7 +491,7 @@
   }
 
   <!-- Navigation arrows (hover zones) -->
-  @if (viewMode === 'panel' || (viewMode === 'page' && page)) {
+  @if (navArrows && (viewMode === 'panel' || (viewMode === 'page' && page))) {
     @if (showLeftArrow) {
       <button 
         class="nav-arrow nav-arrow-left"

@@ -12,6 +12,11 @@
   pointer-events: none;
 }
 
+/* Stage mode: lettering switched off by the presenter (the sound still plays). */
+.layer-wrapper.pw-stage-hidden {
+  visibility: hidden;
+}
+
 .layer-wrapper.interactive {
   cursor: pointer;
 }

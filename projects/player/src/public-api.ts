@@ -245,6 +245,20 @@ export { IframeLayerComponent } from './lib/components/layers/widgets/iframe-lay
 export { VideoModalComponent } from './lib/components/modals/video-modal/video-modal.component';
 export { PrintQrComponent } from './lib/components/layers/widgets/print-qr/print-qr.component';
 export { PrintContextService, type PrintOptions, type PrintWidgetMode, type PrintFootnoteMode } from './lib/services/print-context.service';
+// Stage mode (live readings)
+export {
+  StageContextService,
+  provideStageContext,
+  STAGE_VOLUME_STEP,
+  type StageToggle,
+} from './lib/services/stage-context.service';
+export {
+  DEFAULT_STAGE_TRANSITION,
+  STAGE_SCREEN_FADE_MS,
+  parseStageOptions,
+  normalizeStageOptions,
+  stageTransitionFor,
+} from './lib/utils/stage-options';
 // Panel footnotes (format 1.17)
 export {
   footnoteStartNumbers,

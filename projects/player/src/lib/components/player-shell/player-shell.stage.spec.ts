@@ -1,0 +1,448 @@
+/**
+ * PlayerShellComponent in stage mode (live readings): what the stage hides,
+ * that the reader's preferences are never touched, the mixer, tracking,
+ * motion and the transition rule, and that the reader's own input handlers
+ * stand down. First against REAL manifest / flow / state services with the
+ * template stubbed, then once with the real template for what is rendered.
+ */
+import { TestBed } from '@angular/core/testing';
+import { SimpleChange } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideTranslateService } from '@ngx-translate/core';
+import { Subject } from 'rxjs';
+import { PlayerShellComponent } from './player-shell.component';
+import { TranslationService } from '../../services/translation.service';
+import { TrackingService } from '../../services/tracking.service';
+import { VideoControllerService } from '../../services/video-controller.service';
+import { VideoSequencerService } from '../../services/video-sequencer.service';
+import { AudioEngineService } from '../../services/audio-engine.service';
+import { PanelAudioService } from '../../services/panel-audio.service';
+import { SequenceAudioService } from '../../services/sequence-audio.service';
+import { BubbleVoiceService } from '../../services/bubble-voice.service';
+import { PanelDescriptionService } from '../../services/panel-description.service';
+import { PlayerStateService, PREFERENCES_STORAGE_KEY } from '../../services/player-state.service';
+import type { PanelWaveManifest } from '../../types';
+import type { StageOptions } from '../../types/stage.types';
+
+/** p1 (balloon, hotspot, footnote, download widget, sound effect) → p2 → p3; a cover. */
+const buildManifest = (): PanelWaveManifest =>
+  ({
+    panelwave: { version: '1.18.0', schema: 'https://panelwave.org/schema/1.0/panelwave.schema.json' },
+    meta: { id: 'work-stage', title: { 'en-US': 'Stage' }, locales: ['en-US'], default_locale: 'en-US' },
+    tracking: { consent: { required: false } },
+    extras: { cover: { id: 'cov', contentType: 'image', url: 'https://cdn.example/cover.jpg' } },
+    chapters: [
+      {
+        id: 'c1',
+        title: { 'en-US': 'One' },
+        panels: {
+          p1: {
+            layers: [
+              { id: 'w1', kind: 'download', assetId: 'f1', x: 0.1, y: 0.1, width: 0.3, height: 0.1 },
+              { id: 's1', kind: 'sfx', text: { 'en-US': 'KRACH' }, x: 0.5, y: 0.5, width: 0.3, height: 0.2 },
+            ],
+            speechBubbles: [{ id: 'b1', text: { 'en-US': 'You are late.' }, x: 0.1, y: 0.1, w: 0.3, h: 0.2 }],
+            hotspots: [
+              { id: 'h1', shape: { type: 'rect', x: 0.6, y: 0.6, w: 0.2, h: 0.2 }, action: { type: 'goTo', to: 'p3' } },
+            ],
+            footnotes: [{ id: 'fn1', text: { 'en-US': 'A note.' } }],
+          },
+          p2: { layers: [] },
+          p3: { layers: [] },
+        },
+        graph: { entry: 'p1', edges: [{ from: 'p1', to: 'p2' }, { from: 'p2', to: 'p3', transition: { type: 'slide', dir: 'left', durationMs: 300 } }] },
+      },
+    ],
+  }) as unknown as PanelWaveManifest;
+
+/** Tracking stand-in with the real suppression contract (held session_start). */
+class FakeTracking {
+  suppressed = false;
+  held = false;
+  sent: string[] = [];
+  readonly configure = (): void => undefined;
+  readonly setConsent = (): void => undefined;
+  readonly setChapterUuids = (): void => undefined;
+  readonly setSessionId = (): void => undefined;
+  readonly flushSync = (): void => undefined;
+  isSuppressed(): boolean {
+    return this.suppressed;
+  }
+  setSuppressed(suppressed: boolean, options: { dropHeld?: boolean } = {}): void {
+    this.suppressed = suppressed;
+    if (suppressed) return;
+    if (this.held && !options.dropHeld) this.sent.push('session_start');
+    this.held = false;
+  }
+  track(type: string): void {
+    if (this.suppressed) {
+      if (type === 'session_start') this.held = true;
+      return;
+    }
+    this.sent.push(type);
+  }
+}
+
+const flush = async (): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve));
+  await new Promise((resolve) => setTimeout(resolve));
+};
+
+describe('PlayerShellComponent stage mode', () => {
+  let shell: PlayerShellComponent;
+  let tracking: FakeTracking;
+  let engine: jasmine.SpyObj<AudioEngineService>;
+  let bubbleVoice: jasmine.SpyObj<BubbleVoiceService>;
+  let descriptions: jasmine.SpyObj<PanelDescriptionService>;
+
+  /** `mockSpeech`: stand-ins for the bubble-voice and description services (class tests only). */
+  const providers = (mockSpeech = true) => [
+    provideHttpClient(),
+    provideHttpClientTesting(),
+    { provide: TrackingService, useValue: tracking },
+    { provide: VideoControllerService, useValue: { passComplete$: new Subject() } },
+    {
+      provide: VideoSequencerService,
+      useValue: { queueComplete: new Subject(), start: () => undefined, reset: () => undefined, getStallTimeout: () => 10_000 },
+    },
+    { provide: AudioEngineService, useValue: engine },
+    { provide: PanelAudioService, useValue: { syncPanel: () => undefined, stopAll: () => undefined, warmPanels: () => undefined } },
+    { provide: SequenceAudioService, useValue: { syncPanel: () => undefined, stopAll: () => undefined, prefetch: () => undefined } },
+    ...(mockSpeech
+      ? [
+          { provide: BubbleVoiceService, useValue: bubbleVoice },
+          { provide: PanelDescriptionService, useValue: descriptions },
+        ]
+      : []),
+  ];
+
+  /** The reader's own choices on this device: sound effects off, voices on, quiet. */
+  const READER_PREFS = JSON.stringify({ sfx: false, voices: true, masterVolume: 0.3 });
+
+  beforeEach(() => {
+    localStorage.removeItem('pw-social');
+    // Before any service reads it (PlayerStateService loads it once).
+    localStorage.setItem(PREFERENCES_STORAGE_KEY, READER_PREFS);
+    tracking = new FakeTracking();
+    engine = jasmine.createSpyObj('AudioEngineService', [
+      'setMasterVolume',
+      'setRoleVolume',
+      'setMasterMuted',
+      'setRoleMuted',
+      'setRoleDuck',
+      'stopAll',
+    ]);
+    bubbleVoice = jasmine.createSpyObj('BubbleVoiceService', ['setEnabled', 'stopAll', 'setCurrentPanel', 'syncPanel']);
+    descriptions = jasmine.createSpyObj(
+      'PanelDescriptionService',
+      ['setEnabled', 'stopAll', 'setCurrentPanel', 'descriptionMs', 'isSpeaking'],
+      { speaking$: new Subject<string | null>() }
+    );
+    descriptions.descriptionMs.and.returnValue(0);
+  });
+
+  afterEach(() => {
+    localStorage.removeItem('pw-social');
+    localStorage.removeItem(PREFERENCES_STORAGE_KEY);
+  });
+
+  describe('rules (template stubbed)', () => {
+    const init = async (stage: StageOptions | boolean | null): Promise<void> => {
+      shell.stage = stage;
+      shell.ngOnInit();
+      await flush();
+    };
+
+    const change = async (name: string, value: unknown): Promise<void> => {
+      (shell as unknown as Record<string, unknown>)[name] = value;
+      shell.ngOnChanges({ [name]: new SimpleChange(undefined, value, false) });
+      await flush();
+    };
+
+    /** The last call to `setRoleMuted` / `setRoleVolume` for a bus. */
+    const lastMuted = (role: string) =>
+      engine.setRoleMuted.calls.allArgs().filter((a) => a[0] === role).pop()?.[1];
+    const lastVolume = (role: string) =>
+      engine.setRoleVolume.calls.allArgs().filter((a) => a[0] === role).pop()?.[1];
+
+    beforeEach(() => {
+      TestBed.configureTestingModule({
+        providers: [...providers(), { provide: TranslationService, useValue: { setLanguage: () => undefined, instant: (k: string) => k } }],
+      });
+      TestBed.overrideComponent(PlayerShellComponent, { set: { template: '', imports: [] } });
+      shell = TestBed.createComponent(PlayerShellComponent).componentInstance;
+      shell.manifest = buildManifest();
+    });
+
+    afterEach(() => {
+      shell.autoplayEnabled = false;
+      shell.ngOnDestroy();
+    });
+
+    it('off stage nothing changes', async () => {
+      await init(null);
+      expect(shell.stageActive).toBeFalse();
+      expect(shell.shownSpeech).toBeTrue();
+      expect(shell.footnoteMarksShown).toBeTrue();
+      expect(shell.coverVisible).toBeTrue();
+      expect(shell.stageSurround).toBeNull();
+      expect(tracking.sent).toContain('session_start');
+    });
+
+    it('hides balloons and footnote marks without touching the reader toggles', async () => {
+      await init(true);
+      expect(shell.stageActive).toBeTrue();
+      expect(shell.speechEnabled).toBeTrue();
+      expect(shell.shownSpeech).toBeFalse();
+      expect(shell.footnoteMarksShown).toBeFalse();
+      expect(shell.stageSurround).toBe('#000');
+
+      shell.stageContext.toggle('balloons'); // `L`
+      expect(shell.shownSpeech).toBeTrue();
+    });
+
+    it('never writes the reader preferences (pw-preferences)', async () => {
+      await init({ descriptions: true });
+      shell.stageContext.toggle('balloons');
+      shell.stageContext.toggle('sfxLettering');
+      shell.stageContext.toggle('descriptions');
+      shell.stageContext.toggle('musicMuted');
+      shell.stageContext.nudgeMusicVolume(-3);
+      await change('stage', null);
+      expect(localStorage.getItem(PREFERENCES_STORAGE_KEY)).toBe(READER_PREFS);
+      expect(TestBed.inject(PlayerStateService).getPreferences().sfx).toBeFalse();
+      expect(shell.sfxEnabled).toBeFalse();
+    });
+
+    it('mixes for the stage and gives the reader mix back when the stage ends', async () => {
+      // The reader muted sound effects and has voices on — none of it may reach the stage.
+      await init({ music: { volume: 0.6 } });
+      expect(lastMuted('sfx')).toBeFalse();
+      expect(lastMuted('voiceover')).toBeTrue();
+      expect(lastMuted('description')).toBeTrue();
+      expect(lastVolume('music')).toBe(0.6);
+      expect(lastVolume('ambient')).toBe(0.6);
+      expect(engine.setMasterVolume.calls.mostRecent().args[0]).toBe(1);
+      expect(bubbleVoice.setEnabled.calls.mostRecent().args[0]).toBeFalse();
+      expect(descriptions.setEnabled.calls.mostRecent().args[0]).toBeFalse();
+
+      shell.stageContext.toggle('musicMuted'); // `M`
+      expect(lastMuted('music')).toBeTrue();
+      expect(lastMuted('ambient')).toBeTrue();
+      shell.stageContext.toggle('allMuted'); // `Shift+M`
+      expect(engine.setMasterMuted.calls.mostRecent().args[0]).toBeTrue();
+
+      await change('stage', null);
+      expect(lastMuted('sfx')).toBeTrue();
+      expect(lastMuted('voiceover')).toBeFalse();
+      expect(lastMuted('music')).toBeFalse();
+      expect(lastVolume('music')).toBe(1);
+      expect(engine.setMasterVolume.calls.mostRecent().args[0]).toBe(0.3);
+      expect(engine.setMasterMuted.calls.mostRecent().args[0]).toBeFalse();
+      expect(bubbleVoice.setEnabled.calls.mostRecent().args[0]).toBeTrue();
+    });
+
+    it('inclusive reading speaks the panel descriptions (`D`)', async () => {
+      await init({ descriptions: true });
+      expect(lastMuted('description')).toBeFalse();
+      expect(descriptions.setEnabled.calls.mostRecent().args[0]).toBeTrue();
+      shell.stageContext.toggle('descriptions');
+      expect(lastMuted('description')).toBeTrue();
+      expect(descriptions.setEnabled.calls.mostRecent().args[0]).toBeFalse();
+    });
+
+    it('a reading is never counted: tracking is held before the session opens and dropped after', async () => {
+      await init(true);
+      expect(tracking.suppressed).toBeTrue();
+      expect(tracking.held).toBeTrue();
+      expect(tracking.sent).toEqual([]);
+
+      // Switched off mid-load: still not counted (the session opened on stage).
+      await change('stage', null);
+      expect(tracking.suppressed).toBeTrue();
+      shell.ngOnDestroy();
+      expect(tracking.suppressed).toBeFalse();
+      expect(tracking.sent).toEqual([]);
+    });
+
+    it('leaves a host privacy mode alone', async () => {
+      tracking.suppressed = true;
+      await init(true);
+      shell.ngOnDestroy();
+      expect(tracking.suppressed).toBeTrue();
+    });
+
+    it('motion: the stage level is the only source, the OS preference only seeds it', async () => {
+      await init({ motion: 'full' });
+      (shell as unknown as { osReducedMotion: boolean }).osReducedMotion = true;
+      shell.reducedMotion = true;
+      expect(shell.motionReduced).toBeFalse();
+      await change('stage', { motion: 'none' });
+      expect(shell.motionReduced).toBeTrue();
+      await change('stage', null);
+      expect(shell.motionReduced).toBeTrue(); // reader rules again (host input + OS)
+    });
+
+    it('plays the stage transition where the edge has none; keeps authored ones; memoized', async () => {
+      await init(true);
+      shell.viewportTransition = null;
+      const fallback = shell.displayTransition;
+      expect(fallback).toEqual({ type: 'fade', durationMs: 600, easing: 'ease-in-out' });
+      expect(shell.displayTransition).toBe(fallback);
+
+      const authored = { type: 'slide' as const, dir: 'left' as const, durationMs: 300 };
+      shell.viewportTransition = authored;
+      expect(shell.displayTransition).toBe(authored);
+
+      await change('stage', { motion: 'calm' });
+      expect(shell.displayTransition).toEqual({ type: 'fade', durationMs: 300, easing: 'ease-in-out' });
+
+      await change('stage', null);
+      expect(shell.displayTransition).toBe(authored);
+    });
+
+    it("the reader's keys, clicks, swipes and double clicks stand down", async () => {
+      await init(true);
+      expect(shell.getCurrentPanelId()).toBe('p1');
+      shell.handleKeyboard(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      shell.handleKeyboard(new KeyboardEvent('keydown', { key: 't' }));
+      shell.onSwipe('left');
+      shell.onViewportNext();
+      await flush();
+      expect(shell.getCurrentPanelId()).toBe('p1');
+
+      shell.onViewportClick();
+      expect(shell.toolbarVisible).toBeFalse();
+      const view = shell.viewMode;
+      shell.onPanelDoubleClick('p1');
+      expect(shell.viewMode).toBe(view);
+
+      // The stage controller drives the public navigation API.
+      await shell.navigateNext();
+      expect(shell.getCurrentPanelId()).toBe('p2');
+    });
+
+    it('no cover, no bookmark resume, no previous-to-cover on stage', async () => {
+      localStorage.setItem('pw-social', JSON.stringify({ 'work-stage': { bookmark: { chapterId: 'c1', panelId: 'p3' } } }));
+      await init(true);
+      expect(shell.coverVisible).toBeFalse();
+      expect(shell.getCurrentPanelId()).toBe('p1');
+      shell.showCoverPage();
+      expect(shell.coverVisible).toBeFalse();
+    });
+
+    it('switched on mid-read: the cover and every reader overlay close, autoplay stops', async () => {
+      await init(null);
+      expect(shell.coverVisible).toBeTrue();
+      shell.toolbarVisible = true;
+      shell.thumbnailsVisible = true;
+      shell.tocVisible = true;
+      shell.settingsVisible = true;
+      shell.autoplayEnabled = true;
+      await change('stage', true);
+      expect(shell.coverVisible).toBeFalse();
+      expect(shell.toolbarVisible).toBeFalse();
+      expect(shell.thumbnailsVisible).toBeFalse();
+      expect(shell.tocVisible).toBeFalse();
+      expect(shell.settingsVisible).toBeFalse();
+      expect(shell.autoplayEnabled).toBeFalse();
+      // A host's showToolbar does not bring the toolbar back on stage.
+      await change('showToolbar', true);
+      expect(shell.toolbarVisible).toBeFalse();
+    });
+
+    it('a booth loop keeps autoplay', async () => {
+      await init(null);
+      shell.autoplayEnabled = true;
+      await change('stage', { loop: true });
+      expect(shell.autoplayEnabled).toBeTrue();
+    });
+  });
+
+  describe('rendered (real template)', () => {
+    let host: HTMLElement;
+
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [PlayerShellComponent],
+        providers: [...providers(false), provideTranslateService()],
+      }).compileComponents();
+    });
+
+    const render = async (stage: StageOptions | boolean | null) => {
+      const fixture = TestBed.createComponent(PlayerShellComponent);
+      shell = fixture.componentInstance;
+      host = fixture.nativeElement as HTMLElement;
+      fixture.componentRef.setInput('manifest', buildManifest());
+      fixture.componentRef.setInput('showCover', false);
+      fixture.componentRef.setInput('stage', stage);
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    afterEach(() => {
+      shell.autoplayEnabled = false;
+    });
+
+    it('off stage: the reader chrome, balloons, hotspots, marks and widgets are there', async () => {
+      const fixture = await render(null);
+      expect(host.querySelector('pw-toolbar')).not.toBeNull();
+      expect(host.querySelector('.floating-icon')).not.toBeNull();
+      expect(host.querySelector('pw-speech-bubbles')).not.toBeNull();
+      expect(host.querySelector('pw-hotspots-overlay')).not.toBeNull();
+      expect(host.querySelector('[data-pw-widget]')).not.toBeNull();
+      expect(host.querySelector('.player-shell.pw-on-stage')).toBeNull();
+      fixture.destroy();
+    });
+
+    it('on stage: none of the reader UI, no balloons, hotspots, marks or widgets; black surround', async () => {
+      const fixture = await render(true);
+      expect(host.querySelector('.player-shell.pw-on-stage')).not.toBeNull();
+      expect(host.querySelector('pw-toolbar')).toBeNull();
+      expect(host.querySelector('pw-thumbnail-strip')).toBeNull();
+      expect(host.querySelector('.floating-icon')).toBeNull();
+      expect(host.querySelector('pw-speech-bubbles')).toBeNull();
+      expect(host.querySelector('pw-hotspots-overlay')).toBeNull();
+      expect(host.querySelector('pw-footnote-marks')).toBeNull();
+      expect(host.querySelector('[data-pw-widget]')).toBeNull();
+      expect(host.querySelector('.nav-arrow')).toBeNull();
+      const viewport = host.querySelector('.viewport-container') as HTMLElement;
+      expect(getComputedStyle(viewport).backgroundColor).toBe('rgb(0, 0, 0)');
+
+      // Sound-effect lettering: shown, hidden live with `K` (its sound is not the renderer's).
+      const sfx = () => host.querySelector('.layer-wrapper.layer-sfx') as HTMLElement | null;
+      expect(sfx()).not.toBeNull();
+      expect(sfx()!.classList).not.toContain('pw-stage-hidden');
+      shell.stageContext.toggle('sfxLettering');
+      fixture.detectChanges();
+      expect(sfx()!.classList).toContain('pw-stage-hidden');
+
+      // `L` brings the balloons back for this reading.
+      shell.stageContext.toggle('balloons');
+      fixture.detectChanges();
+      expect(host.querySelector('pw-speech-bubbles')).not.toBeNull();
+      fixture.destroy();
+    });
+
+    it('hides the resting pointer after two seconds', async () => {
+      const fixture = await render(true);
+      jasmine.clock().install();
+      try {
+        host.dispatchEvent(new PointerEvent('pointermove'));
+        expect(host.classList).not.toContain('pw-stage-cursor-hidden');
+        jasmine.clock().tick(2001);
+        expect(host.classList).toContain('pw-stage-cursor-hidden');
+        host.dispatchEvent(new PointerEvent('pointermove'));
+        expect(host.classList).not.toContain('pw-stage-cursor-hidden');
+        fixture.destroy();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+  });
+});

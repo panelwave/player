@@ -129,6 +129,8 @@ export class CanvasStageComponent implements OnInit, OnChanges, OnDestroy {
   @Input() characters: Character[] = [];
   @Input() reducedMotion = false;
   @Input() interactive = true;
+  /** Draw hotspot shapes and hints (off on stage: choices go through the stage chooser). */
+  @Input() showHotspots = true;
 
   /** Manifest preload settings (settings.preload); null = defaults. */
   @Input() preload: PreloadSettings | null = null;

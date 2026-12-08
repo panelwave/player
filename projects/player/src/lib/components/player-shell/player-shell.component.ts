@@ -19,6 +19,7 @@ import {
   ElementRef,
   ViewChild,
   ViewContainerRef,
+  NgZone,
   inject,
   type ComponentRef,
 } from '@angular/core';
@@ -128,6 +129,12 @@ import { NotesOverlayComponent } from '../modals/notes-overlay/notes-overlay.com
 import { FootnoteService, type NotesOverview } from '../../services/footnote.service';
 import { PrintContextService } from '../../services/print-context.service';
 import type { ResolvedFootnote } from '../../utils/footnote-marks';
+import { StageContextService, provideStageContext } from '../../services/stage-context.service';
+import { normalizeStageOptions, stageTransitionFor } from '../../utils/stage-options';
+import type { StageLiveState, StageOptions } from '../../types/stage.types';
+
+/** Stage mode: the mouse pointer hides after this long without movement. */
+export const STAGE_CURSOR_IDLE_MS = 2000;
 
 /**
  * Factory function for TranslateLoader
@@ -173,7 +180,14 @@ export interface EntitlementAdapter {
  */
 @Component({
     selector: 'pw-player-shell',
-    providers: [CanvasCameraService, ThemeService, WidgetPlaybackService, FootnoteService, FontLoaderService],
+    providers: [
+      CanvasCameraService,
+      ThemeService,
+      WidgetPlaybackService,
+      FootnoteService,
+      FontLoaderService,
+      provideStageContext(),
+    ],
     imports: [
     TranslatePipe,
     ViewportComponent,
@@ -384,6 +398,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * input, the reader's setting, or the OS preference.
    */
   get motionReduced(): boolean {
+    // On stage the presenter's motion level is the only source: an OS
+    // preference only seeds it (to `calm`), so a venue laptop with "reduce
+    // motion" switched on does not silently kill every transition.
+    const stageMotion = this.stageContext.motion;
+    if (stageMotion) return stageMotion === 'none';
     return this.reducedMotion || this.prefReducedMotion || this.osReducedMotion;
   }
 
@@ -470,6 +489,29 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * audience.
    */
   @Input() showSoundCredits = true;
+
+  /**
+   * Stage mode (live readings, docs/STAGE_MODE.md): `true` or an options
+   * object turns the player into a display for a reading — no reader UI,
+   * balloons hidden, sound effects and music on, nothing counted, nothing
+   * written to the reader's preferences. Usually set through `pw-stage`, which
+   * adds the start screen, the clicker input and the end card; hosts that
+   * bring their own chrome set it here. Applied live.
+   */
+  @Input() stage: StageOptions | boolean | null = null;
+
+  /** The stage context of this player (shared with an enclosing `pw-stage`). */
+  readonly stageContext = inject(StageContextService);
+
+  /** Tracking was suppressed by stage mode (and is released when it ends). */
+  private stageSuppressedTracking = false;
+
+  /** Stage cursor hiding (pointer listener outside Angular), while on stage. */
+  private stageCursor: { dispose(): void } | null = null;
+  private readonly zone = inject(NgZone);
+
+  /** Memo of {@link displayTransition}: the viewport restarts on a new object. */
+  private stageTransitionMemo: { source: Transition | null; key: string; value: Transition | null } | null = null;
 
   /** Manifest id of the chapter `chapterScope` resolved to (set on load). */
   scopedChapterId?: string;
@@ -828,7 +870,130 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** Marks drawn: the reader's toggle, or in a print render the print option. */
   get footnoteMarksShown(): boolean {
     if (isPrintRender()) return this.printContext.footnotes === 'show';
+    if (this.stageActive) return false;
     return this.footnotesEnabled;
+  }
+
+  // ── Stage mode (live readings) ────────────────────────────────────────────
+
+  /** Stage mode is on: no reader UI, the stage rules of docs/STAGE_MODE.md apply. */
+  get stageActive(): boolean {
+    return this.stageContext.active;
+  }
+
+  /** Balloons and captions drawn: the reader's toggle, on stage the presenter's (`L`). */
+  get shownSpeech(): boolean {
+    return this.stageActive ? this.stageContext.showsBalloons : this.speechEnabled;
+  }
+
+  /** Colour around the picture on stage (black surround); null = the page colour. */
+  get stageSurround(): string | null {
+    return this.stageContext.settings?.surround === 'black' ? '#000' : null;
+  }
+
+  /**
+   * The transition handed to the viewport: off stage the authored one; on
+   * stage the stage rule (fallback fade, *Calm* mapping, *None* cuts).
+   * Memoized — the viewport reads the input when the panel changes, and a
+   * new object per check would be wasted work for the change detector.
+   */
+  get displayTransition(): Transition | null {
+    const settings = this.stageContext.settings;
+    if (!settings) return this.viewportTransition;
+    const source = this.viewportTransition;
+    const key = `${settings.motion}|${settings.transition.type}|${settings.transition.durationMs}|${settings.transition.easing}|${settings.transition.dir ?? ''}`;
+    const memo = this.stageTransitionMemo;
+    if (memo && memo.source === source && memo.key === key) return memo.value;
+    const value = stageTransitionFor(source, settings);
+    this.stageTransitionMemo = { source, key, value };
+    return value;
+  }
+
+  /**
+   * Read the `stage` input into the stage context. Called before the first
+   * load (so tracking is held before a session opens) and on every change.
+   */
+  private applyStageInput(): void {
+    const wasActive = this.stageContext.active;
+    const settings = normalizeStageOptions(this.stage, { osReducedMotion: shouldReduceMotion() });
+    this.stageContext.configure(settings);
+    this.stageTransitionMemo = null;
+    if (settings) {
+      // P12: a reading is not counted — no session, no panel views, no dwell.
+      if (!this.trackingService.isSuppressed()) {
+        this.trackingService.setSuppressed(true);
+        this.stageSuppressedTracking = true;
+      }
+      if (!wasActive) this.enterStage(settings.loop);
+      this.startStageCursor();
+    } else {
+      this.stopStageCursor();
+    }
+    // Switched off mid-load, tracking stays held until the next load: the
+    // session that opened on stage is never counted (see reload()).
+  }
+
+  /** Clear the reader UI for the stage (also when stage mode is switched on mid-read). */
+  private enterStage(loop: boolean): void {
+    this.toolbarVisible = false;
+    this.thumbnailsVisible = false;
+    this.tocVisible = this.settingsVisible = this.languageModalVisible = this.charactersVisible = false;
+    this.extrasVisible = this.shareVisible = this.commentsVisible = this.notesVisible = false;
+    this.actionModalVisible = false;
+    this.footnoteSheet = null;
+    this.autoplayHeldByFootnote = false;
+    this.closeSoundCredits();
+    if (this.coverVisible) this.hideCover();
+    if (this.autoplayEnabled && !loop) {
+      this.stopAutoplay();
+      this.autoplayEnabled = false;
+    }
+  }
+
+  /**
+   * Hide the mouse pointer after {@link STAGE_CURSOR_IDLE_MS} without
+   * movement — a pointer parked on the projected picture is the most visible
+   * thing in the room. Runs outside Angular and only toggles a host class.
+   */
+  private startStageCursor(): void {
+    if (this.stageCursor || typeof window === 'undefined') return;
+    const el = this.host.nativeElement as HTMLElement;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const hide = (): void => el.classList.add('pw-stage-cursor-hidden');
+    const onMove = (): void => {
+      el.classList.remove('pw-stage-cursor-hidden');
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(hide, STAGE_CURSOR_IDLE_MS);
+    };
+    this.zone.runOutsideAngular(() => {
+      el.addEventListener('pointermove', onMove, { passive: true });
+      onMove();
+    });
+    this.stageCursor = {
+      dispose: () => {
+        el.removeEventListener('pointermove', onMove);
+        if (timer !== null) clearTimeout(timer);
+        el.classList.remove('pw-stage-cursor-hidden');
+      },
+    };
+  }
+
+  private stopStageCursor(): void {
+    this.stageCursor?.dispose();
+    this.stageCursor = null;
+  }
+
+  /** Give tracking back to the host. What was held during the reading is dropped, not sent. */
+  private releaseStageTracking(): void {
+    if (!this.stageSuppressedTracking) return;
+    this.stageSuppressedTracking = false;
+    this.trackingService.setSuppressed(false, { dropHeld: true });
+  }
+
+  /** A live toggle changed (balloons, lettering, descriptions, sound): mixer and view follow. */
+  private onStageLiveChange(): void {
+    this.applyAudioPreferences();
+    this.cdr.markForCheck();
   }
 
   /** The current chapter's footnotes, numbered for the page format shown, in the reader's language. */
@@ -1190,6 +1355,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.subscribeToVideoSignals();
     this.subscribeToWidgets();
     this.observeVisibility();
+    this.stageContext.changes$
+      .pipe(skip(1), takeUntil(this.destroy$))
+      .subscribe(() => this.onStageLiveChange());
+    // Before the first load: on stage, tracking is held before a session opens.
+    this.applyStageInput();
     this.initializePlayer();
     // pagehide fires for both tab close and navigation (incl. bfcache) —
     // the last chance to flush the analytics queue.
@@ -1229,7 +1399,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (changes['pageFormat']) {
       this.updatePageFormat();
     }
-    if (changes['showToolbar']) {
+    if (changes['stage']) {
+      this.applyStageInput();
+    }
+    if (changes['showToolbar'] && !this.stageActive) {
       this.toolbarVisible = this.showToolbar;
     }
     if (changes['pauseAutoplayWhenHidden'] && !this.pauseAutoplayWhenHidden && this.autoplaySuspended) {
@@ -1293,6 +1466,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.httpEntitlement = undefined;
     this.hasError = false;
     this.errorMessage = '';
+    // A load that is no longer on stage is counted again from its own start.
+    if (!this.stageActive) this.releaseStageTracking();
     await this.initializePlayer();
   }
 
@@ -1341,6 +1516,12 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       document.removeEventListener('visibilitychange', this.onDocumentVisibilityChange);
     }
     this.endAnalyticsSession();
+    this.releaseStageTracking();
+    this.stopStageCursor();
+    if (this.stageActive) {
+      this.stageContext.configure(null);
+      this.applyAudioPreferences();
+    }
     this.stopAutoplay();
     this.stopAutoplayProgress();
     this.videoSequencer.reset();
@@ -1636,7 +1817,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         await this.navigateToChapter(initialChapterId);
       } else {
         linked = false;
-        const bookmark = this.readBookmark();
+        // A reading starts where the presenter says, never at a reader's bookmark.
+        const bookmark = this.stageActive ? null : this.readBookmark();
         if (
           bookmark &&
           this.inScope(bookmark.chapterId) &&
@@ -1646,7 +1828,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         } else {
           await this.navigateToStart();
         }
-        this.coverVisible = this.showCover && !!this.coverUrl;
+        // On stage the cover is the start screen's business, not a step.
+        this.coverVisible = this.showCover && !!this.coverUrl && !this.stageActive;
         this.syncPanelAudio();
         this.warmBehindCover();
       }
@@ -2557,7 +2740,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * view; in panel view the reader goes back to the page.
    */
   onPanelDoubleClick(panelId: string | null): void {
-    if (this.coverVisible || this.paywallVisible || this.ageGateVisible) {
+    if (this.coverVisible || this.paywallVisible || this.ageGateVisible || this.stageActive) {
       return;
     }
     if (this.viewMode === 'page') {
@@ -2577,6 +2760,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Viewport previous arrow: the previous page in page view, else the previous panel. */
   onViewportPrevious(): void {
+    if (this.stageActive) return;
     if (this.viewMode === 'page') {
       void this.navigateToPreviousPage();
     } else {
@@ -2586,6 +2770,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Viewport next arrow: the next page in page view, else the next panel. */
   onViewportNext(): void {
+    if (this.stageActive) return;
     if (this.viewMode === 'page') {
       void this.navigateToNextPage();
     } else {
@@ -2825,7 +3010,16 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * volumes are independent in the engine, so toggling never loses a level.
    */
   private applyAudioPreferences(): void {
+    if (this.stageActive) {
+      this.applyStageAudio(this.stageContext.live);
+      return;
+    }
     const prefs = this.playerState.getPreferences();
+    // Music and ambience are only ever changed by stage mode: back to neutral.
+    this.audioEngine.setRoleMuted('music', false);
+    this.audioEngine.setRoleMuted('ambient', false);
+    this.audioEngine.setRoleVolume('music', 1);
+    this.audioEngine.setRoleVolume('ambient', 1);
     this.audioEngine.setMasterVolume(prefs.masterVolume ?? 1);
     this.audioEngine.setRoleVolume('sfx', prefs.sfxVolume ?? 1);
     this.audioEngine.setMasterMuted(!this.audioEnabled);
@@ -2834,6 +3028,27 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.audioEngine.setRoleMuted('description', !this.descriptionsEnabled);
     this.bubbleVoice.setEnabled(this.voicesEnabled);
     this.panelDescription.setEnabled(this.descriptionsEnabled);
+  }
+
+  /**
+   * The mixer on stage (§8.1 of the concept): the reader's own toggles and
+   * volumes do not apply — a reader's muted sound effects on the venue laptop
+   * must not silence the show. Voices are off; spoken panel descriptions
+   * only with *Inclusive reading*. Nothing is written to the preferences.
+   */
+  private applyStageAudio(live: StageLiveState): void {
+    this.audioEngine.setMasterVolume(1);
+    this.audioEngine.setMasterMuted(live.allMuted);
+    this.audioEngine.setRoleVolume('sfx', live.sfxVolume);
+    this.audioEngine.setRoleMuted('sfx', false);
+    this.audioEngine.setRoleVolume('music', live.musicVolume);
+    this.audioEngine.setRoleVolume('ambient', live.musicVolume);
+    this.audioEngine.setRoleMuted('music', live.musicMuted);
+    this.audioEngine.setRoleMuted('ambient', live.musicMuted);
+    this.audioEngine.setRoleMuted('voiceover', true);
+    this.audioEngine.setRoleMuted('description', !live.descriptions);
+    this.bubbleVoice.setEnabled(false);
+    this.panelDescription.setEnabled(live.descriptions);
   }
 
   /**
@@ -3240,6 +3455,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    */
   @HostListener('window:keydown', ['$event'])
   handleKeyboard(event: KeyboardEvent): void {
+    // On stage every key belongs to the StageController (clicker map).
+    if (this.stageActive) {
+      return;
+    }
     // Don't handle if user is typing in an input
     if (
       event.target instanceof HTMLInputElement ||
@@ -3393,6 +3612,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * Handle viewport click
    */
   onViewportClick(): void {
+    // On stage a click is the presenter's "next" (StageController), never UI.
+    if (this.stageActive) return;
     this.showToolbarTemporarily();
   }
 
@@ -3405,7 +3626,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * Handle swipe gesture
    */
   onSwipe(direction: 'left' | 'right' | 'up' | 'down'): void {
-    if (this.paywallVisible || this.ageGateVisible) {
+    if (this.paywallVisible || this.ageGateVisible || this.stageActive) {
       return;
     }
     if (direction === 'left') {
@@ -4245,7 +4466,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Make the cover visible (thumbnail strip, TOC, back from the first panel/page). */
   showCoverPage(): void {
-    if (!this.coverUrl || (this.scopedChapterId && !this.showCover)) {
+    if (!this.coverUrl || (this.scopedChapterId && !this.showCover) || this.stageActive) {
       return;
     }
     this.coverVisible = true;

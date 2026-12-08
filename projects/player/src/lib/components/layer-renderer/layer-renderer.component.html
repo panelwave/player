@@ -6,6 +6,7 @@
   [class.interactive]="isInteractive() && !isWidget()"
   [class.layer-widget]="isWidget()"
   [class.layer-sfx]="isSfx()"
+  [class.pw-stage-hidden]="stageHidesLettering()"
   [attr.data-layer-id]="layer.id"
   [attr.data-layer-kind]="layer.kind"
   [attr.data-pw-widget]="isWidget() ? layer.kind : null"

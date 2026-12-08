@@ -225,6 +225,18 @@ export class ViewportComponent implements OnChanges, OnDestroy {
   @Input() showOverflowArrows = true;
 
   /**
+   * Previous / next arrows in the hover zones at the edges. Off on stage
+   * (live readings): the presenter's clicker and the stage controller move on.
+   */
+  @Input() navArrows = true;
+
+  /**
+   * Colour around the picture that wins over the page colour (stage mode's
+   * black surround). Null = the page colour.
+   */
+  @Input() surround: string | null = null;
+
+  /**
    * Enable viewport culling (hide off-screen panels)
    */
   @Input() enableViewportCulling = false;
@@ -1072,7 +1084,7 @@ export class ViewportComponent implements OnChanges, OnDestroy {
 
   /** Background of the whole viewport: the current panel's page color. */
   getViewportBackground(): string {
-    return this.pageBackground ?? this.pageBackgroundOf(this.page);
+    return this.surround ?? this.pageBackground ?? this.pageBackgroundOf(this.page);
   }
 
   /**

@@ -72,7 +72,7 @@
               <!-- Hotspots are interactive on the CURRENT panel (the one the
                    camera frames); other panels show them render-only, and a
                    tap there keeps its panel-navigation meaning. -->
-              @if (entry.panel.hotspots && entry.panel.hotspots.length > 0) {
+              @if (showHotspots && entry.panel.hotspots && entry.panel.hotspots.length > 0) {
                 <pw-hotspots-overlay
                   [hotspots]="entry.panel.hotspots"
                   [locale]="locale"
