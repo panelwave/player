@@ -22,7 +22,10 @@ for app hosts (Capacitor / Ionic on iOS), privacy mode, `progress`,
 `restore`, `resize`, `fullscreenRequest` and the purchase UI policy — see
 [Protocol 4](#protocol-4) below. `pw:hello` reports `protocol: 4` and, from v4
 on, the `capabilities` the page offers; read them rather than the number. The
-demo app (CMS preview) announces `capabilities: []`: it speaks the v3 set.
+demo app (CMS preview) announces `capabilities: ['stage']`: it speaks the v3
+set plus **stage mode** (live readings, additive, no version step) — `stage`
+in `config` / `setOptions` and the `stageStart` / `stageStep` / `stageEnd` /
+`stageExit` events; see [Stage mode](#stage-mode-live-readings).
 
 Source (library, exported from `@panelwave/player`):
 `projects/player/src/lib/embed/` — `embed-protocol.ts` (types, helpers),
@@ -35,7 +38,7 @@ simulator) in `app.component.ts`. Tests: `player-embed-bridge.spec.ts`,
 ## Loading the iframe
 
 ```
-/player/index.html?embed=1&origin=<encodeURIComponent(parent origin)>                (CMS preview)
+/player/index.html?embed=1&origin=<encodeURIComponent(parent origin)>                (CMS preview; also its rehearsal window, top-level)
 https://read.panelwave.org/<team>/<work>?embed=1&origin=…&chapter=<id|uuid>&autoplay=0  (chapter embed, hosted)
 ./course/index.html?embed=1&origin=…&chapter=<id|uuid>&autoplay=0                    (chapter embed, package)
 ```
@@ -52,6 +55,10 @@ standalone page speaks the bridge only over http(s), never from `file://`.
   whose `event.origin` differs**. Without `origin` it falls back to its own
   origin, which is what a same-origin embed (the CMS) needs; a cross-origin
   host must pass it, or nothing comes back.
+- The demo app also works as a **top-level window** its host opened with
+  `window.open(url)` (without `noopener`): with `embed=1` and no framing page
+  it answers `window.opener`. The CMS opens its live-reading rehearsal window
+  this way.
 
 ## Outbound (iframe → host)
 
@@ -59,7 +66,7 @@ standalone page speaks the bridge only over http(s), never from `file://`.
 |---------|------|
 | `{ type: 'pw:hello', protocol: 4, channel, listing, capabilities }` | On load, before any config (and again over the port after `pw:connect`). `channel` / `listing` are the v4 channel context or `null`; `capabilities` (v4) lists what the page offers: `port`, `progress`, `restore`, `resize`, `privacy`, `purchaseUi`, `fullscreenRequest`. A v1–v3 page sends `{ type, protocol }` only. |
 | `{ type: 'pw:ready' }` | The shell's `ready` output: the work is loaded and positioned. |
-| `{ type: 'pw:event', name, data }` | Every shell output: `ready`, `panelChange`, `chapterChange`, `chapterComplete` (v2), `autoplayChange` (v2), `widgetEvent` (v3), `fullscreenRequest` (v4), `locationChange`, `variableChange`, `localeChange`, `navigationAttempt`, `cameraChange`, `paywallAction`, `ageVerified`, `likeChange`, `bookmarkChange`, `error`; and from the bridge `progress` and `resize` (v4). |
+| `{ type: 'pw:event', name, data }` | Every shell output: `ready`, `panelChange`, `chapterChange`, `chapterComplete` (v2), `autoplayChange` (v2), `widgetEvent` (v3), `fullscreenRequest` (v4), `locationChange`, `variableChange`, `localeChange`, `navigationAttempt`, `cameraChange`, `paywallAction`, `ageVerified`, `likeChange`, `bookmarkChange`, `error`; and from the bridge `progress` and `resize` (v4); on stage (capability `stage`) `stageStart`, `stageStep`, `stageEnd`, `stageExit`. |
 | `{ type: 'pw:state', data }` | In reply to `getState`, and ~100 ms (debounced) after `ready`, every navigation/event above (except `cameraChange`), every inbound change and every error. |
 
 Event payloads are the shell's, except where the shell emits whole manifest
@@ -149,10 +156,28 @@ only updates the settings (and the seed for the first load).
 | `showToolbar` (v2) | `showToolbar` | live |
 | `purchaseUi` (v4: `in_place` / `link_out` / `hidden`) | `purchaseUi` | live |
 | `hostFullscreen` (v4) | `hostFullscreen` | live: where the browser has no Fullscreen API (WebViews), the fullscreen button stays and emits `fullscreenRequest` |
+| `stage` (capability `stage`) | — (`pw-stage` instead of the shell) | live: `true` or `StageOptions` put the work on stage where the reader is; `false` / `null` take it back to the reader where the stage stood; other values are ignored |
 
 Note: `autoplay` and `viewMode` are input bindings; if the reader changed
 them inside the player (keyboard shortcut), re-posting the same value is a
 no-op. `setLocale` is immune (it also calls the shell directly).
+
+## Stage mode (live readings)
+
+Pages that announce the `stage` capability (the demo app) take `stage` in
+`config` and `setOptions`: `true`, or `StageOptions` as `pw-stage` takes them
+(sanitized by `parseStageOptions`; e.g. `{ startScreen: false }` to skip the
+start screen, `{ range: { from: { panelId } } }`), shows the work with
+`pw-stage` instead of the reader; `false` / `null` switch back. The two sides
+continue at each other's position. On stage the page forwards `stageStart`,
+`stageStep` (`{ index, kind, chapterId, pageId?, panelId? }`), `stageEnd`,
+`stageExit` (the presenter pressed `Escape` twice: the page is back in the
+reader) and `locationChange` as `pw:event`; `navigate`, `setVariable` and the
+`pw:state` shell fields do not reach the show.
+
+The reader and standalone pages take stage mode from their URL
+(`?stage=1&steps=&to=`) or `PANELWAVE_CONFIG.stage` instead — see
+[STAGE_MODE.md](STAGE_MODE.md).
 
 ## Protocol 4
 

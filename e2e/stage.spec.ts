@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { test, expect, Page } from '@playwright/test';
-import { stubManifest } from './helpers/player';
+import { stubExternalImages, stubManifest } from './helpers/player';
 import { expectStagePage, expectStagePanel, openStage, settled, stageKey, startStage } from './helpers/stage';
 import { stageManifest } from './fixtures/stage-manifest';
 
@@ -248,4 +248,55 @@ test.describe('stage mode', () => {
     await expectStagePanel(page, 's2');
     await expect.poll(theme, { timeout: 5000 }).toEqual([{ playing: false, loop: true }]);
   });
+});
+
+/**
+ * The CMS rehearsal window: the CMS opens its player page (the demo app,
+ * `?embed=1`) as a top-level window and puts the draft on stage over the
+ * embed bridge; the page answers its opener.
+ */
+test('a host opens the player in its own window and puts the work on stage over the bridge', async ({ page }) => {
+  await stubExternalImages(page);
+  await page.goto('/assets/sample-manifest.json');
+  const opened = page.waitForEvent('popup');
+  await page.evaluate(() => {
+    const host = window as unknown as { rehearsal: Window | null; heard: { type: string; name?: string; capabilities?: string[] }[] };
+    host.heard = [];
+    window.addEventListener('message', (event) => {
+      if (event.source === host.rehearsal && event.origin === window.location.origin) host.heard.push(event.data);
+    });
+    host.rehearsal = window.open('/?embed=1', 'pw-rehearsal', 'popup');
+  });
+  const stage = await opened;
+  await stubExternalImages(stage);
+  type Heard = { type: string; name?: string; capabilities?: string[] }[];
+  const heard = (): Promise<Heard> => page.evaluate(() => (window as unknown as { heard: Heard }).heard);
+  await expect.poll(async () => (await heard()).find((m) => m.type === 'pw:hello')?.capabilities).toContain('stage');
+
+  await page.evaluate((manifest) => {
+    const host = window as unknown as { rehearsal: Window };
+    host.rehearsal.postMessage({ type: 'config', data: { manifest, locale: 'en-US', stage: true } }, window.location.origin);
+  }, stageManifest());
+  await expect(stage.locator('pw-stage .player-shell.pw-on-stage')).toBeVisible({ timeout: 30_000 });
+  await startStage(stage);
+  await expectStagePanel(stage, 's1');
+  await settled(stage);
+  await stageKey(stage, 'PageDown');
+  await expectStagePanel(stage, 's2');
+  const events = async (): Promise<(string | undefined)[]> => (await heard()).filter((m) => m.type === 'pw:event').map((m) => m.name);
+  await expect.poll(events).toEqual(expect.arrayContaining(['stageStart', 'stageStep', 'locationChange']));
+
+  // Escape twice: back to the reader where the stage stood, and the host hears it.
+  await stage.keyboard.press('Escape');
+  await stage.keyboard.press('Escape');
+  await expect(stage.locator('pw-stage')).toHaveCount(0);
+  await expect(stage.locator('pw-player-shell .t-frame [data-layer-id="ly-s2-bg"]')).toBeVisible();
+  await expect.poll(events).toContain('stageExit');
+
+  // And on stage again from the host, where the reader is.
+  await page.evaluate(() => {
+    const host = window as unknown as { rehearsal: Window };
+    host.rehearsal.postMessage({ type: 'setOptions', data: { stage: { startScreen: false } } }, window.location.origin);
+  });
+  await expectStagePanel(stage, 's2');
 });
