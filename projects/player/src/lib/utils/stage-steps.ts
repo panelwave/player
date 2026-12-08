@@ -4,12 +4,14 @@
  * Live stepping asks the flow engine (so branching works without a special
  * case); this module describes positions, lists the steps of a work for the
  * counter, `Home` / `End`, jumps and the presenter window, and decides where
- * a reading's range ends.
+ * a reading's range ends. With sound effects on cue, a panel's sound
+ * effects are steps of their own inside the panel (`stageSfxCues`).
  */
-import type { Chapter, Page, PanelWaveManifest } from '../types';
+import type { Chapter, Page, Panel, PanelWaveManifest, SfxLayer } from '../types';
 import type { StageRef, StageStepMode } from '../types/stage.types';
 import { chapterReadingOrder } from './reading-order';
 import { pagesForFormat } from './page-format-utils';
+import { sfxLayersOf, sfxShowAtMs } from './sfx-utils';
 
 /** One step of a reading: a panel full screen, or a whole page. */
 export interface StageStep {
@@ -139,6 +141,23 @@ export function reachedRangeEnd(
   }
   if (current.kind === 'page' && mode === 'page-then-panels') return false;
   return current.chapterId === to.chapterId && next.chapterId !== to.chapterId;
+}
+
+/**
+ * Sound effects on cue (concept §8.3): the sound effects of a panel that are
+ * steps of their own — those with a sound, in `showAtMs` order (ties: layer
+ * order) — as layer ids. Lettering without a sound keeps its panel time.
+ * `visible` leaves out what `visibleIf` hides.
+ */
+export function stageSfxCues(
+  panel: Pick<Panel, 'layers'> | null | undefined,
+  visible: (layer: SfxLayer) => boolean = () => true
+): string[] {
+  return sfxLayersOf(panel)
+    .map((layer, order) => ({ layer, order }))
+    .filter(({ layer }) => typeof layer.assetId === 'string' && !!layer.assetId && typeof layer.id === 'string' && !!layer.id && visible(layer))
+    .sort((a, b) => sfxShowAtMs(a.layer) - sfxShowAtMs(b.layer) || a.order - b.order)
+    .map(({ layer }) => layer.id as string);
 }
 
 /**

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { StageController, STAGE_BOUNCE_MS, type StageEvent, type StageHost } from './stage-controller.service';
 import { StageContextService } from './stage-context.service';
+import { stageSfxCues } from '../utils/stage-steps';
 import { normalizeStageOptions } from '../utils/stage-options';
 import { buildStageSteps, resolveStageRef, type StageStep } from '../utils/stage-steps';
 import type { BranchChoice } from '../components/modals/branch-chooser/branch-chooser.component';
@@ -41,6 +42,11 @@ class FakeHost implements StageHost {
   index = 0;
   readonly calls: string[] = [];
   chosen: BranchChoice | null = null;
+  /** Sound effects on cue: the cued layers per panel, and the sounds fired. */
+  cues: Record<string, string[]> = {};
+  readonly fired: string[] = [];
+  /** Set to sync the cue state like the shell does when the panel or the view changes. */
+  context: StageContextService | null = null;
 
   get panelId(): string {
     return PANELS[this.index];
@@ -63,11 +69,13 @@ class FakeHost implements StageHost {
     await Promise.resolve();
     this.calls.push('next');
     this.index = Math.min(this.index + 1, PANELS.length - 1);
+    this.syncCue();
   }
   async navigatePrevious(): Promise<void> {
     await Promise.resolve();
     this.calls.push('previous');
     this.index = Math.max(this.index - 1, 0);
+    this.syncCue();
   }
   async navigateToNextPage(): Promise<void> {
     await Promise.resolve();
@@ -98,7 +106,24 @@ class FakeHost implements StageHost {
   showView(mode: 'page' | 'panel'): boolean {
     if (this.viewMode !== mode) this.calls.push('view:' + mode);
     this.viewMode = mode;
+    this.syncCue();
     return true;
+  }
+  fireStageSfx(panelId: string, layerId: string): boolean {
+    this.fired.push(`${panelId}:${layerId}`);
+    return true;
+  }
+  /** As the shell's syncStageCue: a new panel starts its cues at the start (or the end, stepping back). */
+  syncCue(): void {
+    const context = this.context;
+    if (!context) return;
+    if (!context.cuesSfx || this.viewMode !== 'panel') {
+      context.setCue(null);
+      return;
+    }
+    if (context.cue?.panelId === this.panelId) return;
+    const layers = stageSfxCues({ layers: (this.cues[this.panelId] ?? []).map((id) => ({ kind: 'sfx', id, assetId: 'snd' })) } as never);
+    context.setCue({ panelId: this.panelId, layers, shown: context.takeCueEntry() === 'end' ? layers.length : 0 });
   }
   async goToStageStep(step: Pick<StageStep, 'kind' | 'chapterId' | 'panelId' | 'pageId'>): Promise<void> {
     await Promise.resolve();
@@ -502,6 +527,83 @@ describe('StageController', () => {
       click({ pointerType: 'mouse', button: 0 });
       await settle();
       expect(host.panelId).toBe('c');
+    });
+  });
+
+  describe('sound effects on cue', () => {
+    beforeEach(() => {
+      host.context = context;
+      host.cues = { a: ['bang', 'crash'], c: ['door'] };
+    });
+
+    it('next shows each sound effect of the panel and fires its sound, then moves on', async () => {
+      setup({ sfxCue: 'click' });
+      host.syncCue();
+      expect(context.cue).toEqual({ panelId: 'a', layers: ['bang', 'crash'], shown: 0 });
+      await next();
+      expect(host.fired).toEqual(['a:bang']);
+      expect(host.panelId).toBe('a');
+      expect(context.sfxCueState('a', 'bang')).toBeTrue();
+      expect(context.sfxCueState('a', 'crash')).toBeFalse();
+      expect(events.filter((e) => e.type === 'cue').length).toBe(1);
+      await next();
+      expect(host.fired).toEqual(['a:bang', 'a:crash']);
+      await next();
+      expect(host.panelId).toBe('b');
+      // The panel before keeps its state while its frame leaves.
+      expect(context.sfxCueState('a', 'crash')).toBeTrue();
+    });
+
+    it('a cue step also waits out the bounce guard and a running transition', async () => {
+      setup({ sfxCue: 'click' });
+      host.syncCue();
+      host.transitionRunning = true;
+      await next();
+      expect(host.fired).toEqual([]);
+      await controller.next(); // within 250 ms: a clicker double fire
+      expect(host.fired).toEqual([]);
+      await next();
+      expect(host.fired).toEqual(['a:bang']);
+    });
+
+    it('previous hides the last one shown without a sound; stepping back into a panel shows its cues as given', async () => {
+      setup({ sfxCue: 'click' });
+      host.syncCue();
+      await next(); // bang
+      await next(); // crash
+      await next(); // b
+      await previous(); // back on a: both shown, nothing fired again
+      expect(host.panelId).toBe('a');
+      expect(context.cue).toEqual({ panelId: 'a', layers: ['bang', 'crash'], shown: 2 });
+      await previous();
+      expect(context.cue?.shown).toBe(1);
+      expect(host.panelId).toBe('a');
+      await previous();
+      await previous();
+      expect(context.cue?.shown).toBe(0);
+      expect(host.panelId).toBe('a');
+      expect(host.fired).toEqual(['a:bang', 'a:crash']);
+      // Forward into a panel: its cues start at the start again.
+      await next(); // bang again
+      await next();
+      await next(); // b
+      await next(); // c
+      expect(context.cue).toEqual({ panelId: 'c', layers: ['door'], shown: 0 });
+    });
+
+    it('timed sound effects and page view have no cue steps', async () => {
+      setup();
+      host.syncCue();
+      expect(context.cue).toBeNull();
+      await next();
+      expect(host.panelId).toBe('b');
+      expect(context.sfxCueState('a', 'bang')).toBeNull();
+
+      setup({ sfxCue: 'click', steps: 'pages' });
+      host.index = 0;
+      host.showView('page');
+      expect(context.cue).toBeNull();
+      expect(context.sfxCueState('a', 'bang')).toBeNull();
     });
   });
 });

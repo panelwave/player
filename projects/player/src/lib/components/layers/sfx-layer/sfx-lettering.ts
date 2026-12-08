@@ -50,6 +50,12 @@ export interface SfxLetteringEnv {
   print(): boolean;
   /** The reader's reduced-motion preference, used when the layer's own input is unset. */
   reduceMotion(): boolean;
+  /**
+   * Stage mode, sound effects on cue: null = the panel clock decides (as in
+   * the reader); false = the lettering waits for the presenter's click;
+   * true = the click was given. Absent = null.
+   */
+  cue?(): boolean | null;
 }
 
 /** The inputs of `pw-sfx-layer`. */
@@ -235,6 +241,10 @@ interface SfxPlan {
  * - **Time.** `showAtMs` waits on the panel's clock. When due the lettering
  *   appears with its style's entrance; print, static copies and reduced
  *   motion show it at once. A restart of the clock hides it again.
+ * - **Cue.** In a live reading with sound effects on cue, the presenter's
+ *   click is the moment instead (`env.cue`, `cueChanged()`): the lettering
+ *   waits for it, appears with its entrance and hides again when the
+ *   presenter steps back.
  *
  * Runs outside the Angular zone and touches the DOM directly.
  */
@@ -282,6 +292,12 @@ export class SfxLettering implements SfxFontListener {
     this.input = input;
     this.resolve();
     this.apply(false);
+  }
+
+  /** Stage, sound effects on cue: this layer's cue may have changed — a click given now is its moment. */
+  cueChanged(): void {
+    if (this.destroyed || !this.input) return;
+    this.apply(true, true);
   }
 
   /** A face of this layer's font list arrived: measure and draw again. */
@@ -394,24 +410,34 @@ export class SfxLettering implements SfxFontListener {
    * Show or hide the lettering for the clock's time and schedule the reveal
    * still to come. `fromClock`: called for a clock transition, so a reveal
    * that happens now is the moment the sound effect appears — it plays its
-   * entrance.
+   * entrance. `cueMoment`: called for a cue change (stage), the same for a
+   * lettering on cue.
    */
-  private apply(fromClock: boolean): void {
+  private apply(fromClock: boolean, cueMoment = false): void {
     if (this.destroyed || !this.plan || !this.input) return;
     if (this.revealTimer !== null) {
       clearTimeout(this.revealTimer);
       this.revealTimer = null;
     }
     const clock = this.env.clock;
+    const print = this.env.print();
+    // Stage, sound effects on cue: the presenter's click is the moment, not the clock.
+    const cue = print ? null : (this.env.cue?.() ?? null);
     // Without a clock, in print and on a finished clock (static copy, reduced
     // motion, nothing timed): shown. Otherwise the panel has to be shown first.
-    const timeless = !clock || this.env.print() || clock.state === 'done';
+    const timeless = !clock || print || clock.state === 'done';
     const started = timeless || clock.state === 'running' || clock.state === 'paused';
     // The layout waits for the panel to be shown; once drawn, the SVG follows its inputs.
-    if (started || this.drawnKey) this.draw();
+    if (started || this.drawnKey || cue === true) this.draw();
 
+    if (cue === false) {
+      // Waits for its click; shown again later, it plays its entrance anew.
+      this.revealed = false;
+      this.setHidden(true);
+      return;
+    }
     const showAt = sfxShowAtMs(this.input.layer);
-    const due = timeless || (started && (clock.allDue || clock.elapsed() + 1 >= showAt));
+    const due = cue === true || timeless || (started && (clock.allDue || clock.elapsed() + 1 >= showAt));
     if (!due) {
       this.setHidden(true);
       if (clock && clock.state === 'running') {
@@ -430,7 +456,9 @@ export class SfxLettering implements SfxFontListener {
     const first = !this.revealed;
     this.revealed = true;
     this.setHidden(false);
-    if (first && !timeless && (fromClock || clock?.state === 'running')) this.playEntrance();
+    // On cue the click is the moment (a panel entered with its cues given shows them still).
+    const moment = cue === true ? cueMoment : !timeless && (fromClock || clock?.state === 'running');
+    if (first && moment) this.playEntrance();
   }
 
   private setHidden(hidden: boolean): void {

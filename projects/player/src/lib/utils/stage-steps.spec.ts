@@ -1,5 +1,5 @@
-import { buildStageSteps, pageReadingOrder, reachedRangeEnd, resolveStageRef, stageStepIndex, type StageStep } from './stage-steps';
-import type { PanelWaveManifest } from '../types';
+import { buildStageSteps, pageReadingOrder, reachedRangeEnd, resolveStageRef, stageSfxCues, stageStepIndex, type StageStep } from './stage-steps';
+import type { Panel, PanelWaveManifest } from '../types';
 
 const place = (ids: string[]) => ids.map((panelId, i) => ({ panelId, x: 0, y: i / ids.length, w: 1, h: 1 / ids.length }));
 const page = (id: string, format: string, ids: string[], readingOrder?: string[]) => ({
@@ -128,6 +128,23 @@ describe('stage-steps', () => {
       expect(reachedRangeEnd('panels', panel('c'), panel('x', undefined, 'c2'), to)).toBeTrue();
       expect(reachedRangeEnd('page-then-panels', pg('D2', 'c'), panel('c', 'D2'), to)).toBeFalse();
     });
+  });
+
+  it('stageSfxCues: sound effects with a sound, in showAtMs order (ties: layer order), visible ones only', () => {
+    const sfx = (id: string, extra: Record<string, unknown> = {}) => ({ kind: 'sfx', id, text: 'BANG', assetId: 'snd', ...extra });
+    const panel = {
+      layers: [
+        { kind: 'image', id: 'bg' },
+        sfx('late', { showAtMs: 900 }),
+        sfx('silent', { assetId: undefined }),
+        sfx('first'),
+        sfx('tie', { showAtMs: 900 }),
+        sfx('hidden', { visibleIf: { var: 'x' } }),
+      ],
+    } as unknown as Panel;
+    expect(stageSfxCues(panel)).toEqual(['first', 'hidden', 'late', 'tie']);
+    expect(stageSfxCues(panel, (layer) => !layer.visibleIf)).toEqual(['first', 'late', 'tie']);
+    expect(stageSfxCues(null)).toEqual([]);
   });
 
   it('stageStepIndex finds a position by kind', () => {

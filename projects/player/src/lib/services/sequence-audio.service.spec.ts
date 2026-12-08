@@ -8,6 +8,7 @@ import { TestBed, fakeAsync, tick, flushMicrotasks } from '@angular/core/testing
 import { BehaviorSubject } from 'rxjs';
 import { SequenceAudioService, SEQUENCE_AUDIO_LEAVE_FADE_MS, sequenceEngineId } from './sequence-audio.service';
 import { AudioEngineService } from './audio-engine.service';
+import { LIVE_ENTER_FADE_MS, LIVE_LEAVE_FADE_MS, LIVE_MAX_START_DELAY_MS } from '../utils/sequence-audio-timeline';
 import { ManifestService } from './manifest.service';
 import { UserGestureService } from './user-gesture.service';
 
@@ -160,5 +161,45 @@ describe('SequenceAudioService', () => {
     service.stopAll();
     expect(engine.stop).toHaveBeenCalledWith(ID, 0);
     expect(service.getDesiredTrackIds()).toEqual([]);
+  });
+
+  describe('live reading (stage mode)', () => {
+    const LIVE = { live: true } as const;
+
+    it('never stops a track inside a panel: it plays while the presenter stays, and fades out over 1.2 s on leaving', fakeAsync(() => {
+      // Ends 2.5 s into a1 in the reader.
+      setManifest([track({ duration: 2500 })]);
+      service.syncPanel('a1', 'tablet-portrait', LIVE);
+      flushMicrotasks();
+      tick(60_000); // a long pause on the panel
+      expect(engine.stop).not.toHaveBeenCalled();
+      service.syncPanel('a2', 'tablet-portrait', LIVE);
+      expect(engine.stop).toHaveBeenCalledWith(ID, LIVE_LEAVE_FADE_MS);
+    }));
+
+    it('loops music without a loop flag of its own and fades it in; onEnd silence lets it end', () => {
+      service.syncPanel('a1', 'tablet-portrait', LIVE);
+      expect(engine.play.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ loop: true, fadeIn: LIVE_ENTER_FADE_MS }));
+      service.stopAll();
+      service.syncPanel('a1', 'tablet-portrait', { live: true, onEnd: 'silence' });
+      expect(engine.play.calls.mostRecent().args[0].loop).toBe(false);
+    });
+
+    it('caps a start inside the panel at 2 s', fakeAsync(() => {
+      setManifest([track({ startTime: 2900, duration: 3000 })], []);
+      manifest.settings.ui.secondsPerPanel = 10; // a1 0–10 s: the track would wait 2.9 s
+      service.syncPanel('a1', 'tablet-portrait', LIVE);
+      tick(LIVE_MAX_START_DELAY_MS - 1);
+      expect(engine.play).not.toHaveBeenCalled();
+      tick(1);
+      expect(engine.play).toHaveBeenCalledTimes(1);
+    }));
+
+    it('keeps a track across the panels of its range without a restart, as in the reader', () => {
+      service.syncPanel('a1', 'tablet-portrait', LIVE);
+      service.syncPanel('a2', 'tablet-portrait', LIVE);
+      expect(engine.play).toHaveBeenCalledTimes(1);
+      expect(engine.stop).not.toHaveBeenCalled();
+    });
   });
 });

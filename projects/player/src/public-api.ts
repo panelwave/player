@@ -14,21 +14,29 @@ export { VariableStoreService } from './lib/services/variable-store.service';
 export { FlowEngineService } from './lib/services/flow-engine.service';
 export { ImageCacheService } from './lib/services/image-cache.service';
 export { AudioEngineService, type AudioTrack, type AudioRole, type PlaybackState } from './lib/services/audio-engine.service';
-export { SequenceAudioService, SEQUENCE_AUDIO_LEAVE_FADE_MS } from './lib/services/sequence-audio.service';
+export { SequenceAudioService, SEQUENCE_AUDIO_LEAVE_FADE_MS, type SequenceSyncOptions } from './lib/services/sequence-audio.service';
 export {
   buildWorkTimeline,
   resolveTrackRanges,
   cuesForPanel,
+  liveCue,
+  LIVE_MAX_START_DELAY_MS,
+  LIVE_LEAVE_FADE_MS,
+  LIVE_ENTER_FADE_MS,
   type WorkTimeline,
   type TimelineEntry,
   type TrackRange,
   type PanelCue,
+  type LivePanelCue,
+  type LiveCueOptions,
 } from './lib/utils/sequence-audio-timeline';
 export {
   PanelAudioService,
   busForRole,
   PANEL_AUDIO_LEAVE_FADE_MS,
+  PANEL_AUDIO_STAGE_LEAVE_FADE_MS,
   type ResolvedPanelAudio,
+  type PanelAudioSyncOptions,
 } from './lib/services/panel-audio.service';
 export { BubbleVoiceService, BUBBLE_VOICE_STOP_FADE_MS } from './lib/services/bubble-voice.service';
 export { bubbleAudioAssetId, hasVoicedBubbles, voiceCuesFor, type VoiceCue } from './lib/utils/bubble-voice-utils';
@@ -251,10 +259,13 @@ export {
   provideStageContext,
   STAGE_VOLUME_STEP,
   type StageToggle,
+  type StageCueState,
+  type StageCueEntry,
 } from './lib/services/stage-context.service';
 export {
   DEFAULT_STAGE_TRANSITION,
   STAGE_SCREEN_FADE_MS,
+  STAGE_CURTAIN_DUCK,
   parseStageOptions,
   normalizeStageOptions,
   stageTransitionFor,
@@ -265,9 +276,25 @@ export {
   reachedRangeEnd,
   stageStepIndex,
   pageReadingOrder,
+  stageSfxCues,
   type StageStep,
   type ResolvedStageRef,
 } from './lib/utils/stage-steps';
+export {
+  stageSoundTestSource,
+  stageTestToneWav,
+  stageTestToneUrl,
+  STAGE_TEST_TONE_MS,
+  type StageSoundTestSource,
+  type StageSoundTestOptions,
+} from './lib/utils/stage-sound-test';
+export {
+  StageSoundTestService,
+  STAGE_SOUND_TEST_ID,
+  STAGE_SOUND_TEST_MS,
+  STAGE_SOUND_TEST_FADE_MS,
+} from './lib/services/stage-sound-test.service';
+export { loadStageMemory, saveStageMemory, STAGE_MEMORY_PREFIX, type StageMemory } from './lib/utils/stage-memory';
 export { stageHotspotChoices, stageSkippedInteractions } from './lib/utils/stage-interactions';
 export {
   StageController,

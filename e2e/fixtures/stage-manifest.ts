@@ -3,6 +3,10 @@
  * pages — SP1 [s1, s2], SP2 [s3, s4], SP3 [s5]. s1 carries a balloon (hidden
  * on stage, `L` shows it). `stageManifest({ choice: true })` turns s3 into
  * a decision (labelled edges to s4 "Upstairs" and s5 "Downstairs").
+ * `stageManifest({ sound: true })` adds a music track on the timeline: 1.5 s
+ * long at the start of s1 (the reader stops it there; a stage keeps it
+ * looping while the reading is in its range). Its file is served by the
+ * test from `/e2e-sfx/theme.wav`.
  *
  * Layers are named `ly-<panelId>-bg` so `expectPanel` works.
  */
@@ -25,7 +29,7 @@ const page = (id: string, panelIds: string[]) => ({
   readingOrder: panelIds,
 });
 
-export function stageManifest(options: { choice?: boolean } = {}): unknown {
+export function stageManifest(options: { choice?: boolean; sound?: boolean } = {}): unknown {
   const edges = options.choice
     ? [
         { from: 's1', to: 's2' },
@@ -49,12 +53,17 @@ export function stageManifest(options: { choice?: boolean } = {}): unknown {
     },
     tracking: { consent: { required: false } },
     assets: {
-      catalog: ids.map((id, i) => ({
-        id: `img-${id}`,
-        category: 'image',
-        alt: { 'en-US': `Panel ${id}` },
-        variants: [{ src: `https://picsum.photos/id/${1060 + i}/1280/720`, w: 1280, h: 720, mime: 'image/jpeg' }],
-      })),
+      catalog: [
+        ...ids.map((id, i) => ({
+          id: `img-${id}`,
+          category: 'image',
+          alt: { 'en-US': `Panel ${id}` },
+          variants: [{ src: `https://picsum.photos/id/${1060 + i}/1280/720`, w: 1280, h: 720, mime: 'image/jpeg' }],
+        })),
+        ...(options.sound
+          ? [{ id: 'aud-theme', category: 'audio', role: 'music', variants: [{ src: '/e2e-sfx/theme.wav', mime: 'audio/wav' }] }]
+          : []),
+      ],
     },
     chapters: [
       {
@@ -73,6 +82,13 @@ export function stageManifest(options: { choice?: boolean } = {}): unknown {
           s5: panel('s5'),
         },
         graph: { entry: 's1', edges },
+        ...(options.sound
+          ? {
+              sequenceAudioTracks: [
+                { id: 'theme', friendlyId: 'theme', assetId: 'aud-theme', role: 'music', startTime: 0, duration: 1500 },
+              ],
+            }
+          : {}),
       },
     ],
   };

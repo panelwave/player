@@ -17,6 +17,8 @@ import { AudioEngineService } from '../../services/audio-engine.service';
 import { PanelAudioService } from '../../services/panel-audio.service';
 import { SequenceAudioService } from '../../services/sequence-audio.service';
 import { PlayerShellComponent } from '../player-shell/player-shell.component';
+import { STAGE_SOUND_TEST_ID } from '../../services/stage-sound-test.service';
+import { STAGE_MEMORY_PREFIX, loadStageMemory } from '../../utils/stage-memory';
 import type { PanelWaveManifest } from '../../types';
 
 const buildManifest = (): PanelWaveManifest =>
@@ -49,8 +51,14 @@ const engine = (): jasmine.SpyObj<AudioEngineService> => {
     'setRoleDuck',
     'stopAll',
     'resumeContext',
+    'play',
+    'stop',
+    'isActive',
+    'outputLevel',
   ]);
   spy.resumeContext.and.resolveTo();
+  spy.play.and.resolveTo();
+  spy.stop.and.resolveTo();
   return spy;
 };
 
@@ -75,6 +83,7 @@ describe('StageComponent (pw-stage)', () => {
   };
 
   beforeEach(async () => {
+    localStorage.removeItem(STAGE_MEMORY_PREFIX + 'work-stage');
     await TestBed.configureTestingModule({
       imports: [StageComponent],
       providers: [
@@ -91,7 +100,10 @@ describe('StageComponent (pw-stage)', () => {
           useValue: { queueComplete: new Subject(), start: () => undefined, reset: () => undefined, getStallTimeout: () => 10_000 },
         },
         { provide: AudioEngineService, useValue: engine() },
-        { provide: PanelAudioService, useValue: { syncPanel: () => undefined, stopAll: () => undefined, warmPanels: () => undefined } },
+        {
+          provide: PanelAudioService,
+          useValue: { syncPanel: () => undefined, stopAll: () => undefined, warmPanels: () => undefined, fireSfx: () => false, stopRole: () => undefined },
+        },
         { provide: SequenceAudioService, useValue: { syncPanel: () => undefined, stopAll: () => undefined, prefetch: () => undefined } },
       ],
     }).compileComponents();
@@ -112,6 +124,21 @@ describe('StageComponent (pw-stage)', () => {
   afterEach(() => {
     shell().autoplayEnabled = false;
     fixture.destroy();
+    localStorage.removeItem(STAGE_MEMORY_PREFIX + 'work-stage');
+  });
+
+  it('remembers the music volume for the work: the next reading of it starts where the last one ended', () => {
+    stage.context.nudgeMusicVolume(-3); // `-` three times
+    expect(loadStageMemory('work-stage')).toEqual({ musicVolume: 0.7 });
+    localStorage.setItem(STAGE_MEMORY_PREFIX + 'work-stage', JSON.stringify({ musicVolume: 0.4 }));
+    stage.onShellReady(); // the work loads again
+    expect(stage.context.live.musicVolume).toBe(0.4);
+  });
+
+  it('the sound test plays on the music bus (a tone for a work without music)', async () => {
+    const audio = TestBed.inject(AudioEngineService) as jasmine.SpyObj<AudioEngineService>;
+    expect(await stage.testSound()).toBeTrue();
+    expect(audio.play).toHaveBeenCalledWith(jasmine.objectContaining({ id: STAGE_SOUND_TEST_ID, role: 'music' }), 0);
   });
 
   it('puts the shell on stage and starts on the first panel, without a cover', () => {

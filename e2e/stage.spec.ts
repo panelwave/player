@@ -1,7 +1,46 @@
-import { test, expect } from '@playwright/test';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { test, expect, Page } from '@playwright/test';
 import { stubManifest } from './helpers/player';
 import { expectStagePage, expectStagePanel, openStage, settled, stageKey } from './helpers/stage';
 import { stageManifest } from './fixtures/stage-manifest';
+
+/** A short synthesised sound from the demo app's assets, served as the music of `stageManifest({ sound: true })`. */
+const SOUND = readFileSync(resolve(__dirname, '../projects/demo/src/assets/sfx/door-slam.wav'));
+
+interface Played {
+  name: string;
+  playing: boolean;
+  loop: boolean;
+}
+
+/**
+ * Serve the sounds and note every audio element the page starts (the engine
+ * clears an element's source when it stops it, so the name is kept from the
+ * start). Call before the page opens; returns a reader of the elements' state.
+ */
+async function watchSound(page: Page): Promise<() => Promise<Played[]>> {
+  await page.route('**/e2e-sfx/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: SOUND }));
+  await page.addInitScript(() => {
+    const started: { name: string; el: HTMLMediaElement }[] = [];
+    (window as unknown as { __pwStarted: typeof started }).__pwStarted = started;
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (!started.some((s) => s.el === this)) {
+        started.push({ name: (this.currentSrc || this.src).split('/').pop() ?? '', el: this });
+      }
+      return play.call(this);
+    };
+  });
+  return () =>
+    page.evaluate(() =>
+      (window as unknown as { __pwStarted: { name: string; el: HTMLMediaElement }[] }).__pwStarted.map((s) => ({
+        name: s.name,
+        playing: !s.el.paused,
+        loop: s.el.loop,
+      }))
+    );
+}
 
 /**
  * Stage mode (live readings, docs/STAGE_MODE.md): the demo app shows the
@@ -114,5 +153,24 @@ test.describe('stage mode', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('pw-stage')).toHaveCount(0);
     await expect(page.locator('pw-player-shell .player-content')).toBeVisible();
+  });
+
+  test('music keeps looping past its authored length while the reading is in its range, then fades out', async ({ page }) => {
+    const sound = await watchSound(page);
+    await stubManifest(page, stageManifest({ sound: true }));
+    await openStage(page);
+    await expectStagePanel(page, 's1');
+    const theme = async () => (await sound()).filter((s) => s.name === 'theme.wav').map(({ playing, loop }) => ({ playing, loop }));
+    await expect.poll(theme).toEqual([{ playing: true, loop: true }]);
+
+    // The reader stops the track 1.5 s into s1 (and the file itself is shorter); the artist may read s1 for minutes.
+    await page.waitForTimeout(3500);
+    expect(await theme()).toEqual([{ playing: true, loop: true }]);
+
+    // s2 lies outside the track's range: it fades out over the live leave fade (1.2 s) and is not started again.
+    await settled(page);
+    await stageKey(page, 'ArrowRight');
+    await expectStagePanel(page, 's2');
+    await expect.poll(theme, { timeout: 5000 }).toEqual([{ playing: false, loop: true }]);
   });
 });

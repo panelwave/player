@@ -131,9 +131,11 @@ import { FootnoteService, type NotesOverview } from '../../services/footnote.ser
 import { PrintContextService } from '../../services/print-context.service';
 import type { ResolvedFootnote } from '../../utils/footnote-marks';
 import { StageContextService, provideStageContext } from '../../services/stage-context.service';
-import { normalizeStageOptions, stageTransitionFor } from '../../utils/stage-options';
+import { STAGE_CURTAIN_DUCK, STAGE_SCREEN_FADE_MS, normalizeStageOptions, stageTransitionFor } from '../../utils/stage-options';
 import type { StageLiveState, StageOptions, StageRef, StageStepMode } from '../../types/stage.types';
-import { buildStageSteps, resolveStageRef, type ResolvedStageRef, type StageStep } from '../../utils/stage-steps';
+import { buildStageSteps, resolveStageRef, stageSfxCues, type ResolvedStageRef, type StageStep } from '../../utils/stage-steps';
+import { stageSoundTestSource, type StageSoundTestSource } from '../../utils/stage-sound-test';
+import { resolveAudioAsset } from '../../utils/audio-asset-utils';
 import { stageHotspotChoices, stageSkippedInteractions } from '../../utils/stage-interactions';
 
 /** Stage mode: the mouse pointer hides after this long without movement. */
@@ -515,6 +517,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Memo of {@link displayTransition}: the viewport restarts on a new object. */
   private stageTransitionMemo: { source: Transition | null; key: string; value: Transition | null } | null = null;
+
+  /** The curtain's duck is on music and ambience. */
+  private stageCurtainDucked = false;
+  /** Stage settings the audio was synced with (cue mode, music end); see onStageLiveChange. */
+  private stageAudioKey = '';
 
   /** Manifest id of the chapter `chapterScope` resolved to (set on load). */
   scopedChapterId?: string;
@@ -1030,6 +1037,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (this.viewMode === mode) return true;
     if (mode === 'page' && !this.findPageContainingPanel()) return false;
     this.setViewMode(mode);
+    // Sound effects on cue wait for their click in panel view only.
+    if (this.stageActive) this.syncPanelAudio();
     this.cdr.markForCheck();
     return this.viewMode === mode;
   }
@@ -1132,9 +1141,50 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     return resolveStageRef(this.manifestService.getManifest(), ref, this.activePageFormat);
   }
 
+  /**
+   * What the start screen's sound test plays for this reading: the first
+   * music (else ambience) of its range in the active format, from where the
+   * reading would hear it; a tone when there is none.
+   */
+  stageSoundTestSource(): StageSoundTestSource {
+    const manifest = this.manifestService.getManifest();
+    const range = this.stageContext.settings?.range ?? {};
+    const steps = this.stageSteps('panels');
+    const panelOf = (ref: ResolvedStageRef | null, last: boolean): string | undefined => {
+      if (!ref) return undefined;
+      if (ref.panelId) return ref.panelId;
+      const matching = steps.filter((step) => (ref.pageId ? step.pageId === ref.pageId : step.chapterId === ref.chapterId));
+      return (last ? matching[matching.length - 1] : matching[0])?.panelId;
+    };
+    const seconds = Number(manifest?.settings?.ui?.secondsPerPanel);
+    const base = manifest?.assets?.base;
+    return stageSoundTestSource(manifest, {
+      format: this.activePageFormat,
+      fromPanelId: panelOf(this.resolveStageRef(range.from), false) ?? this.getCurrentPanelId(),
+      toPanelId: panelOf(this.resolveStageRef(range.to), true),
+      ...(Number.isFinite(seconds) && seconds > 0 ? { defaultPanelMs: seconds * 1000 } : {}),
+      assetRole: (assetId) => {
+        const resolved = resolveAudioAsset(this.manifestService.getAsset(assetId), base);
+        return 'error' in resolved ? undefined : resolved.role;
+      },
+    });
+  }
+
+  /** Cue mode: play the sound of one sound effect of the shown panel now (StageController's cue step). */
+  fireStageSfx(panelId: string, layerId: string): boolean {
+    return this.panelAudio.fireSfx(panelId, layerId);
+  }
+
   /** A live toggle changed (balloons, lettering, descriptions, sound): mixer and view follow. */
   private onStageLiveChange(): void {
     this.applyAudioPreferences();
+    // How sound follows the panels (cue mode, music end) changed: re-sync it.
+    const settings = this.stageContext.settings;
+    const audioKey = settings ? `${settings.sfxCue}|${settings.music.onEnd}` : '';
+    if (audioKey !== this.stageAudioKey) {
+      this.stageAudioKey = audioKey;
+      this.syncPanelAudio();
+    }
     this.cdr.markForCheck();
   }
 
@@ -2486,13 +2536,42 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     const locked =
       panel !== undefined &&
       (isLockedPanel(panel) || (panelId !== undefined && this.paywallService.isPanelLocked(panelId)));
+    const silent = locked || this.coverVisible;
+    // On stage (a live reading): longer fades, music follows ranges instead of
+    // the clock; with sound effects on cue their sounds wait for the
+    // presenter's click — on a panel shown full screen.
+    const stage = this.stageContext.settings;
+    const holdSfx = !!stage && stage.sfxCue === 'click' && this.viewMode === 'panel';
     // Under the cover the story has not started yet: no panel audio.
-    this.panelAudio.syncPanel(panelId, locked || this.coverVisible ? undefined : panel, this.variableContext);
+    this.panelAudio.syncPanel(panelId, silent ? undefined : panel, this.variableContext, { live: !!stage, holdSfx });
     // Timeline music/ambience follows the reader's position on the work line
     // (silent under the cover and on locked panels too).
-    this.sequenceAudio.syncPanel(locked || this.coverVisible ? undefined : panelId, this.activePageFormat);
+    this.sequenceAudio.syncPanel(
+      silent ? undefined : panelId,
+      this.activePageFormat,
+      stage ? { live: true, onEnd: stage.music.onEnd } : {}
+    );
+    this.syncStageCue(silent ? undefined : panelId, silent ? undefined : panel, holdSfx);
     // The spoken description (format 1.19) is the current panel's only.
-    this.panelDescription.setCurrentPanel(locked || this.coverVisible ? undefined : panelId);
+    this.panelDescription.setCurrentPanel(silent ? undefined : panelId);
+  }
+
+  /**
+   * Sound effects on cue: the cue state of the shown panel, in step with its
+   * held sounds. A new panel starts with none shown — or all, when the
+   * presenter stepped back into it (no sound then); the same panel keeps its
+   * state.
+   */
+  private syncStageCue(panelId: string | undefined, panel: Panel | undefined, hold: boolean): void {
+    if (!hold || !panelId || !panel) {
+      this.stageContext.setCue(null);
+      return;
+    }
+    if (this.stageContext.cue?.panelId === panelId) return;
+    const context = this.variableContext ?? {};
+    const layers = stageSfxCues(panel, (layer) => !layer.visibleIf || !!evaluateJsonLogic(layer.visibleIf, context));
+    const entry = this.stageContext.takeCueEntry();
+    this.stageContext.setCue({ panelId, layers, shown: entry === 'end' ? layers.length : 0 });
   }
 
   /**
@@ -3158,6 +3237,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       this.applyStageAudio(this.stageContext.live);
       return;
     }
+    this.applyStageCurtain(false);
     const prefs = this.playerState.getPreferences();
     // Music and ambience are only ever changed by stage mode: back to neutral.
     this.audioEngine.setRoleMuted('music', false);
@@ -3193,6 +3273,22 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.audioEngine.setRoleMuted('description', !live.descriptions);
     this.bubbleVoice.setEnabled(false);
     this.panelDescription.setEnabled(live.descriptions);
+    this.applyStageCurtain(live.curtain);
+  }
+
+  /**
+   * The curtain (concept §9.2): music and ambience duck to 20 % over the
+   * curtain's fade (their own duck source, so a widget or a spoken
+   * description never lifts it), the sound effects that play stop. Lifted,
+   * the music comes back over the same fade.
+   */
+  private applyStageCurtain(down: boolean): void {
+    if (down === this.stageCurtainDucked) return;
+    this.stageCurtainDucked = down;
+    const factor = down ? STAGE_CURTAIN_DUCK : 1;
+    this.audioEngine.setRoleDuck('music', factor, STAGE_SCREEN_FADE_MS, 'stage');
+    this.audioEngine.setRoleDuck('ambient', factor, STAGE_SCREEN_FADE_MS, 'stage');
+    if (down) this.panelAudio.stopRole('sfx', 200);
   }
 
   /**

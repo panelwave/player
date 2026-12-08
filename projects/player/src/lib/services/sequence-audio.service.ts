@@ -16,6 +16,11 @@
  * map onto the engine buses, so the reader's Audio / SFX / Speech toggles
  * apply. Tracks refused by the autoplay policy are retried on the first
  * user gesture.
+ *
+ * Live readings (stage mode, `{ live: true }`): ranges instead of the clock
+ * (`liveCue`) — a track plays while the presenter is inside its range and is
+ * never stopped inside a panel; a start inside a panel waits at most 2 s;
+ * music and ambience loop instead of running out; fades are longer.
  */
 
 import { Injectable, OnDestroy, inject } from '@angular/core';
@@ -26,11 +31,13 @@ import { UserGestureService } from './user-gesture.service';
 import { resolveAudioAsset } from '../utils/audio-asset-utils';
 import {
   DEFAULT_PANEL_MS,
+  LivePanelCue,
   PanelCue,
   TrackRange,
   WorkTimeline,
   buildWorkTimeline,
   cuesForPanel,
+  liveCue,
   resolveTrackRanges,
 } from '../utils/sequence-audio-timeline';
 import type { PanelWaveManifest } from '../types';
@@ -41,8 +48,16 @@ export const SEQUENCE_AUDIO_LEAVE_FADE_MS = 250;
 /** Engine ids are prefixed so they never collide with panel audio (asset ids). */
 export const sequenceEngineId = (trackId: string) => `seq:${trackId}`;
 
+/** How the timeline is followed: as a reader (the clock) or live (stage mode, ranges). */
+export interface SequenceSyncOptions {
+  /** A live reading: ranges instead of the clock (`liveCue`). */
+  live?: boolean;
+  /** Live: music / ambience that runs out inside its range loops (default) or ends. */
+  onEnd?: 'loop' | 'silence';
+}
+
 interface Playing {
-  cue: PanelCue;
+  cue: PanelCue | LivePanelCue;
   startTimer?: ReturnType<typeof setTimeout>;
   stopTimer?: ReturnType<typeof setTimeout>;
 }
@@ -81,11 +96,15 @@ export class SequenceAudioService implements OnDestroy {
   /**
    * Follow the reader: call on every panel change (and when the page format
    * changes). `panelId` undefined = silence (cover, locked panel, teardown).
+   * `options.live`: a live reading (stage mode) — see the class comment.
    */
-  syncPanel(panelId: string | undefined, format: string | null): void {
+  syncPanel(panelId: string | undefined, format: string | null, options: SequenceSyncOptions = {}): void {
     const { timeline, ranges } = this.layout(format);
     const entry = panelId ? timeline.byPanel.get(panelId) : undefined;
-    const cues = entry ? cuesForPanel(ranges, entry) : [];
+    const panelCues = entry ? cuesForPanel(ranges, entry) : [];
+    const cues: (PanelCue | LivePanelCue)[] = options.live
+      ? panelCues.map((cue) => liveCue(cue, { onEnd: options.onEnd ?? 'loop', assetLoop: this.assetLoop(cue) }))
+      : panelCues;
     const next = new Map(cues.map((cue) => [sequenceEngineId(cue.range.track.id), cue]));
 
     for (const [id, playing] of this.desired) {
@@ -138,7 +157,7 @@ export class SequenceAudioService implements OnDestroy {
     return this.layoutCache;
   }
 
-  private schedule(id: string, cue: PanelCue): void {
+  private schedule(id: string, cue: PanelCue | LivePanelCue): void {
     this.release(id, 0);
     const playing: Playing = { cue };
     this.desired.set(id, playing);
@@ -183,6 +202,7 @@ export class SequenceAudioService implements OnDestroy {
       return;
     }
     const rate = typeof track.playbackRate === 'number' && isFinite(track.playbackRate) ? Math.max(0.25, Math.min(4, track.playbackRate)) : 1;
+    const live = isLiveCue(playing.cue) ? playing.cue : null;
     this.blocked.delete(id);
     this.engine
       .play(
@@ -190,9 +210,9 @@ export class SequenceAudioService implements OnDestroy {
           id,
           url: resolved.url,
           role: track.role,
-          loop: track.loop ?? resolved.loop ?? false,
+          loop: live ? live.loop : (track.loop ?? resolved.loop ?? false),
           volume: typeof track.volume === 'number' && isFinite(track.volume) ? Math.max(0, Math.min(2, track.volume)) : 1,
-          fadeIn: track.fadeIn,
+          fadeIn: live ? live.fadeInMs : track.fadeIn,
           fadeOut: track.fadeOut,
           playbackRate: rate,
         },
@@ -221,9 +241,19 @@ export class SequenceAudioService implements OnDestroy {
     }
   }
 
-  private leaveFade(cue: PanelCue): number {
+  private leaveFade(cue: PanelCue | LivePanelCue): number {
+    if (isLiveCue(cue)) return cue.leaveFadeMs;
     const fadeOut = cue.range.track.fadeOut;
     return typeof fadeOut === 'number' && fadeOut > 0 ? fadeOut : SEQUENCE_AUDIO_LEAVE_FADE_MS;
+  }
+
+  /** The loop flag of a track's asset (the default when the track sets none). */
+  private assetLoop(cue: PanelCue): boolean | undefined {
+    const resolved = resolveAudioAsset(
+      this.manifestService.getAsset(cue.range.track.assetId),
+      this.manifestService.getManifest()?.assets?.base
+    );
+    return 'error' in resolved ? undefined : resolved.loop;
   }
 
   private onUserGesture(): void {
@@ -248,4 +278,8 @@ export class SequenceAudioService implements OnDestroy {
     this.warned.add(assetId);
     console.warn(`[SequenceAudioService] audio asset "${assetId}" ${reason}; timeline track skipped.`);
   }
+}
+
+function isLiveCue(cue: PanelCue | LivePanelCue): cue is LivePanelCue {
+  return 'leaveFadeMs' in cue;
 }

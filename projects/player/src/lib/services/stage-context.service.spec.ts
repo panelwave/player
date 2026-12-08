@@ -112,6 +112,50 @@ describe('StageContextService', () => {
     expect(seen[seen.length - 1].allMuted).toBeFalse();
   });
 
+  describe('sound effects on cue', () => {
+    it('cue state only with cue mode on; the panel before keeps its state; null clears', () => {
+      const cues: unknown[] = [];
+      ctx.cueChanges$.subscribe((cue) => cues.push(cue));
+      ctx.setCue({ panelId: 'p1', layers: ['a', 'b'], shown: 1 });
+      expect(ctx.sfxCueState('p1', 'a')).toBeNull(); // off stage: the clock decides
+
+      ctx.configure(normalizeStageOptions({ sfxCue: 'click' }));
+      ctx.setCue({ panelId: 'p1', layers: ['a', 'b'], shown: 1 });
+      expect(ctx.sfxCueState('p1', 'a')).toBeTrue();
+      expect(ctx.sfxCueState('p1', 'b')).toBeFalse();
+      expect(ctx.sfxCueState('p1', 'silent')).toBeNull(); // not a cue: its time as in the reader
+      expect(ctx.sfxCueState('p2', 'a')).toBeNull();
+      expect(ctx.sfxCueState('p1', undefined)).toBeNull();
+
+      ctx.setCue({ panelId: 'p2', layers: ['c'], shown: 0 });
+      expect(ctx.cue?.panelId).toBe('p2');
+      expect(ctx.sfxCueState('p1', 'a')).toBeTrue(); // the leaving frame
+      expect(ctx.sfxCueState('p2', 'c')).toBeFalse();
+      ctx.setCue({ panelId: 'p2', layers: ['c'], shown: 0 }); // unchanged: no emission
+      ctx.setCue(null);
+      expect(ctx.sfxCueState('p1', 'a')).toBeNull();
+      expect(cues.length).toBe(4); // initial null, p1, p2, null — unchanged states are not emitted
+    });
+
+    it('switching cue mode off (or leaving the stage) clears the cues', () => {
+      ctx.configure(normalizeStageOptions({ sfxCue: 'click' }));
+      ctx.setCue({ panelId: 'p1', layers: ['a'], shown: 0 });
+      ctx.updateSettings({ sfxCue: 'timed' });
+      expect(ctx.cue).toBeNull();
+      ctx.updateSettings({ sfxCue: 'click' });
+      ctx.setCue({ panelId: 'p1', layers: ['a'], shown: 0 });
+      ctx.configure(null);
+      expect(ctx.cue).toBeNull();
+    });
+
+    it('the cue entry is read once', () => {
+      expect(ctx.takeCueEntry()).toBe('start');
+      ctx.setCueEntry('end');
+      expect(ctx.takeCueEntry()).toBe('end');
+      expect(ctx.takeCueEntry()).toBe('start');
+    });
+  });
+
   describe('provideStageContext', () => {
     @Component({ selector: 'pw-test-inner', template: '', providers: [provideStageContext()] })
     class InnerComponent {

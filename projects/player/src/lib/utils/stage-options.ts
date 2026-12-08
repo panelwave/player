@@ -29,6 +29,9 @@ export const DEFAULT_STAGE_TRANSITION: StageSettings['transition'] = Object.free
 /** Fade used for the curtain, the cover and the end card. */
 export const STAGE_SCREEN_FADE_MS = 800;
 
+/** Music and ambience under the curtain: ducked to this share of their level. */
+export const STAGE_CURTAIN_DUCK = 0.2;
+
 const STEP_MODES: readonly StageStepMode[] = ['panels', 'pages', 'page-then-panels'];
 const MOTION_LEVELS: readonly StageMotionLevel[] = ['full', 'calm', 'none'];
 const SFX_CUES: readonly StageSfxCue[] = ['timed', 'click'];

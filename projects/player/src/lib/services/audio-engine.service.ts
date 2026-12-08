@@ -147,6 +147,10 @@ export class AudioEngineService {
   /** Muted buses (independent of their volumes). */
   private mutedRoles = new Set<AudioRole>();
 
+  /** Level meter on the master output (made on first use, see {@link outputLevel}). */
+  private analyser?: AnalyserNode;
+  private levelSamples?: Float32Array<ArrayBuffer>;
+
   /**
    * Master mute state. Video layers follow this too, so the toolbar's Audio
    * toggle silences the whole player, not only the WebAudio buses.
@@ -461,6 +465,28 @@ export class AudioEngineService {
   }
 
   /**
+   * The level of what the player sounds now, 0–1 (RMS of the master output,
+   * after the master volume and mute). The stage's sound test shows it as a
+   * meter. The meter taps the output on first use; 0 before any sound.
+   */
+  outputLevel(): number {
+    if (!this.audioContext || !this.masterGain) return 0;
+    if (!this.analyser) {
+      this.analyser = this.audioContext.createAnalyser();
+      this.analyser.fftSize = 1024;
+      this.levelSamples = new Float32Array(this.analyser.fftSize);
+      // A tap beside the output: browsers keep an analyser without outputs running.
+      this.masterGain.connect(this.analyser);
+    }
+    const samples = this.levelSamples!;
+    this.analyser.getFloatTimeDomainData(samples);
+    let sum = 0;
+    for (const sample of samples) sum += sample * sample;
+    // RMS of a full-scale sine is 1/√2: scale so that reads as 1.
+    return Math.min(1, Math.sqrt(sum / samples.length) * Math.SQRT2);
+  }
+
+  /**
    * Mute/unmute one bus without touching its volume.
    */
   setRoleMuted(role: AudioRole, muted: boolean): void {
@@ -728,6 +754,8 @@ export class AudioEngineService {
     }
     this.roleGains.clear();
     this.tracks.clear();
+    this.analyser = undefined;
+    this.levelSamples = undefined;
     this.audioContext = undefined;
     this.masterGain = undefined;
     this.autoplayAllowed = false;

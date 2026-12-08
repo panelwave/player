@@ -1,7 +1,8 @@
 /**
- * Stage mode context (live readings): the active stage settings and the
+ * Stage mode context (live readings): the active stage settings, the
  * toggles the presenter switches during a reading (balloons, sound-effect
- * lettering, spoken descriptions, music, curtain).
+ * lettering, spoken descriptions, music, curtain) and, with sound effects on
+ * cue, which of the shown panel's sound effects have had their click.
  *
  * Provided per player: `pw-player-shell` reuses the instance of an enclosing
  * `pw-stage` and creates its own otherwise (see `provideStageContext`), so
@@ -21,6 +22,21 @@ export type StageToggle = 'balloons' | 'sfxLettering' | 'descriptions' | 'musicM
 
 /** Step of the music volume keys (`-` / `+`). */
 export const STAGE_VOLUME_STEP = 0.1;
+
+/**
+ * Sound effects on cue (`sfxCue: 'click'`, concept §8.3): the cued sound
+ * effects of a panel shown full screen and how many have had their click.
+ */
+export interface StageCueState {
+  panelId: string;
+  /** Layer ids of the panel's cued sound effects, in cue order (`stageSfxCues`). */
+  layers: readonly string[];
+  /** The first `shown` of them are shown (their sound fired). */
+  shown: number;
+}
+
+/** Where the presenter enters the next panel's cues: at the start (forward) or the end (stepping back). */
+export type StageCueEntry = 'start' | 'end';
 
 const OFF_STATE: StageLiveState = Object.freeze({
   balloons: true,
@@ -54,9 +70,16 @@ function liveFrom(settings: StageSettings): StageLiveState {
 export class StageContextService {
   private current: StageSettings | null = null;
   private readonly state$ = new BehaviorSubject<StageLiveState>(OFF_STATE);
+  /** Cue states: the shown panel's first, then the one before (its frame may still be leaving). */
+  private cues: StageCueState[] = [];
+  private readonly cue$ = new BehaviorSubject<StageCueState | null>(null);
+  private nextCueEntry: StageCueEntry = 'start';
 
   /** Emits the live state on every change (and once on subscribe). */
   readonly changes$: Observable<StageLiveState> = this.state$.asObservable();
+
+  /** Emits the shown panel's cue state on every change (cue steps, a new panel). */
+  readonly cueChanges$: Observable<StageCueState | null> = this.cue$.asObservable();
 
   /**
    * Switch stage mode on (settings) or off (null). Changing the settings of a
@@ -66,6 +89,7 @@ export class StageContextService {
   configure(settings: StageSettings | null): void {
     const previous = this.current;
     this.current = settings;
+    if (!settings || !this.cuesSfx) this.setCue(null);
     if (!settings) {
       if (previous) this.state$.next(OFF_STATE);
       return;
@@ -89,6 +113,7 @@ export class StageContextService {
   updateSettings(patch: Partial<StageSettings>): void {
     if (!this.current) return;
     this.current = { ...this.current, ...patch };
+    if (!this.cuesSfx) this.setCue(null);
     this.state$.next({ ...this.state$.value });
   }
 
@@ -142,6 +167,61 @@ export class StageContextService {
     return this.current?.motion ?? null;
   }
 
+  // ── Sound effects on cue ──────────────────────────────────────────────────
+
+  /** Sound effects wait for the presenter's click (`sfxCue: 'click'`). */
+  get cuesSfx(): boolean {
+    return this.current?.sfxCue === 'click';
+  }
+
+  /** The cue state of the panel shown full screen, or null (no cue mode, page view, nothing cued yet). */
+  get cue(): StageCueState | null {
+    return this.cues[0] ?? null;
+  }
+
+  /**
+   * Set the cue state of the panel shown (null: no cues — page view, cue mode
+   * off). The state of the panel before is kept while a new panel takes over,
+   * so the outgoing frame's lettering stays as it was during the transition.
+   */
+  setCue(cue: StageCueState | null): void {
+    const first = this.cues[0];
+    if (!cue) {
+      if (this.cues.length === 0) return;
+      this.cues = [];
+    } else if (first?.panelId === cue.panelId) {
+      if (first.shown === cue.shown && sameIds(first.layers, cue.layers)) return;
+      this.cues = [cue, ...this.cues.slice(1)];
+    } else {
+      this.cues = first ? [cue, first] : [cue];
+    }
+    this.cue$.next(this.cues[0] ?? null);
+  }
+
+  /**
+   * How a sound effect's lettering is shown: null = by the panel clock, as in
+   * the reader (not on stage, cue mode off, a layer without a cue, a panel
+   * without a cue state); false = it waits for its click; true = it had it.
+   */
+  sfxCueState(panelId: string, layerId: string | undefined): boolean | null {
+    if (!this.cuesSfx || !layerId) return null;
+    const cue = this.cues.find((candidate) => candidate.panelId === panelId);
+    const index = cue ? cue.layers.indexOf(layerId) : -1;
+    return index < 0 ? null : index < cue!.shown;
+  }
+
+  /** Where the panel entered next starts its cues: `end` when the presenter steps back (shown as given). */
+  setCueEntry(entry: StageCueEntry): void {
+    this.nextCueEntry = entry;
+  }
+
+  /** Where the panel entered now starts its cues; reset to `start` once read. */
+  takeCueEntry(): StageCueEntry {
+    const entry = this.nextCueEntry;
+    this.nextCueEntry = 'start';
+    return entry;
+  }
+
   /** Flip one live toggle. No-op off stage. */
   toggle(key: StageToggle): void {
     if (!this.active) return;
@@ -163,6 +243,10 @@ export class StageContextService {
     const v = Math.round((this.live.musicVolume + steps * STAGE_VOLUME_STEP) * 10) / 10;
     this.set({ musicVolume: v });
   }
+}
+
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
 }
 
 /**

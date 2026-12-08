@@ -3,8 +3,9 @@
  *
  * Wraps `pw-player-shell` with `stage` set and adds what a reading needs
  * around it: the clicker / keyboard / touch input (StageController), the
- * curtain, the end card and the stage events. Everything else is passed
- * through to the shell. See docs/STAGE_MODE.md.
+ * curtain, the end card, the sound test and the stage events. Everything
+ * else is passed through to the shell. The music volume is remembered per
+ * work on the device (`utils/stage-memory.ts`). See docs/STAGE_MODE.md.
  */
 import {
   ChangeDetectionStrategy,
@@ -24,6 +25,9 @@ import { TranslateService } from '@ngx-translate/core';
 import { PlayerShellComponent, type EntitlementAdapter } from '../player-shell/player-shell.component';
 import { StageContextService } from '../../services/stage-context.service';
 import { StageController, type StageEvent } from '../../services/stage-controller.service';
+import { StageSoundTestService } from '../../services/stage-sound-test.service';
+import { ManifestService } from '../../services/manifest.service';
+import { loadStageMemory, saveStageMemory } from '../../utils/stage-memory';
 import { uiText } from '../../utils/ui-text';
 import type { LocaleCode, PanelWaveManifest } from '../../types';
 import type { EntitlementSnapshot } from '../../entitlement/paywall-evaluator';
@@ -50,7 +54,7 @@ export interface StageStepEvent extends StageStep {
 @Component({
   selector: 'pw-stage',
   imports: [PlayerShellComponent],
-  providers: [StageContextService, StageController],
+  providers: [StageContextService, StageController, StageSoundTestService],
   templateUrl: './stage.component.html',
   styleUrls: ['./stage.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +65,9 @@ export class StageComponent {
   private readonly translate = inject(TranslateService, { optional: true });
   readonly context = inject(StageContextService);
   readonly controller = inject(StageController);
+  /** The start screen's sound test. */
+  readonly soundTest = inject(StageSoundTestService);
+  private readonly manifestService = inject(ManifestService);
 
   // ── Passed through to pw-player-shell ─────────────────────────────────────
   @Input() manifest?: PanelWaveManifest;
@@ -101,11 +108,16 @@ export class StageComponent {
   announcement = '';
   /** Hotspots of the work that do not run on stage (the start screen names them; 0 = none). */
   skippedInteractions = 0;
+  /** The music volume last remembered for the work (null until the work is loaded). */
+  private rememberedVolume: number | null = null;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
     this.controller.events$.pipe(takeUntilDestroyed(destroyRef)).subscribe((event) => this.onStageEvent(event));
-    this.context.changes$.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => this.cdr.markForCheck());
+    this.context.changes$.pipe(takeUntilDestroyed(destroyRef)).subscribe((live) => {
+      this.rememberVolume(live.musicVolume);
+      this.cdr.markForCheck();
+    });
   }
 
   /** The shell's `stage` input: always on stage. Stable reference for OnPush. */
@@ -128,6 +140,10 @@ export class StageComponent {
   /** The shell loaded the work: hand it to the controller, go to the range start. */
   onShellReady(): void {
     if (this.shell) this.controller.attach(this.shell);
+    // The venue run starts with the volume the rehearsal ended on.
+    const remembered = loadStageMemory(this.workId).musicVolume;
+    if (remembered !== undefined) this.context.set({ musicVolume: remembered });
+    this.rememberedVolume = this.context.live.musicVolume;
     this.stepsCache = null;
     this.skippedInteractions = this.shell?.stageSkippedInteractions() ?? 0;
     if (this.context.settings?.range.from) void this.controller.home();
@@ -170,6 +186,15 @@ export class StageComponent {
   /** Right click is *previous*: no context menu over the picture. */
   onContextMenu(event: MouseEvent): void {
     if (!this.isChrome(event)) event.preventDefault();
+  }
+
+  /**
+   * Play the sound test: the reading's first music (from where the reading
+   * would hear it), else a short tone. The volume keys and the start
+   * screen's slider set the level it plays at.
+   */
+  testSound(): Promise<boolean> {
+    return this.soundTest.start(this.shell?.stageSoundTestSource() ?? { kind: 'tone' });
   }
 
   /** Fullscreen on the stage element itself, so the curtain and the cards stay visible. */
@@ -223,6 +248,17 @@ export class StageComponent {
     if (index >= 0) {
       this.announcement = this.t(position.kind === 'page' ? 'step_page' : 'step_panel', { n: index + 1, total });
     }
+  }
+
+  private get workId(): string | undefined {
+    return this.manifestService.getManifest()?.meta?.id || undefined;
+  }
+
+  /** Remember a changed music volume for the work (not before the work is loaded). */
+  private rememberVolume(volume: number): void {
+    if (this.rememberedVolume === null || volume === this.rememberedVolume) return;
+    this.rememberedVolume = volume;
+    saveStageMemory(this.workId, { musicVolume: volume });
   }
 
   /** Pointer events on stage chrome (chooser, buttons) are not steps. */

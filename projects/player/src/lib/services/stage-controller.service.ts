@@ -8,6 +8,11 @@
  * a click during a transition finishes it instead of moving on; nothing
  * queues while a step is under way; a click that lifts the curtain only
  * lifts it.
+ *
+ * Sound effects on cue (concept §8.3): on a panel shown full screen, each
+ * sound effect with a sound is a step of its own — *next* shows the next one
+ * and fires its sound, *previous* hides the last one shown (no sound). A
+ * panel entered by stepping back shows its cues as given.
  */
 import { Injectable, inject } from '@angular/core';
 import { Subject } from 'rxjs';
@@ -15,7 +20,7 @@ import type { Page } from '../types/manifest.types';
 import type { ViewMode } from '../types/player.types';
 import type { StageRef, StageStepMode } from '../types/stage.types';
 import type { BranchChoice } from '../components/modals/branch-chooser/branch-chooser.component';
-import { StageContextService } from './stage-context.service';
+import { StageContextService, type StageCueState } from './stage-context.service';
 import {
   pageReadingOrder,
   reachedRangeEnd,
@@ -45,6 +50,8 @@ export interface StageHost {
   onShowBranches(): void;
   onBranchChosen(choice: BranchChoice): Promise<void>;
   dismissBranchChooser(): void;
+  /** Cue mode: play the sound of a sound effect of the shown panel now. */
+  fireStageSfx(panelId: string, layerId: string): boolean;
   /** Every step of the reading (scope and active page format applied). */
   stageSteps(mode: StageStepMode): StageStep[];
   resolveStageRef(ref: StageRef | null | undefined): ResolvedStageRef | null;
@@ -53,6 +60,7 @@ export interface StageHost {
 /** Things the stage chrome (`pw-stage`) reacts to. */
 export type StageEvent =
   | { type: 'step'; position: StageStep }
+  | { type: 'cue'; cue: StageCueState }
   | { type: 'end' }
   | { type: 'resume' }
   | { type: 'restart' }
@@ -273,6 +281,7 @@ export class StageController {
     }
     if (host.branchChooserVisible || this.busy || this.bounced()) return;
     if (host.transitionRunning && host.finishTransitionNow()) return;
+    if (this.cueForward(host)) return;
 
     await this.run(async () => {
       const settings = this.context.settings!;
@@ -329,7 +338,10 @@ export class StageController {
       return;
     }
     if (this.busy || this.bounced()) return;
+    if (this.cueBack(host)) return;
 
+    // A panel entered by stepping back shows its cues as given.
+    this.context.setCueEntry('end');
     await this.run(async () => {
       const mode = this.context.settings!.steps;
       const position = host.stagePosition;
@@ -412,6 +424,36 @@ export class StageController {
     else if (steps === 'pages') host.showView('page');
   }
 
+  // ── Sound effects on cue ──────────────────────────────────────────────────
+
+  /** The cue state of the panel shown full screen, when cue mode is on. */
+  private shownCue(host: StageHost): StageCueState | null {
+    const cue = this.context.cue;
+    if (!cue || !this.context.cuesSfx || host.viewMode !== 'panel') return null;
+    return host.stagePosition?.panelId === cue.panelId ? cue : null;
+  }
+
+  /** Show the panel's next sound effect and fire its sound. False when none is left. */
+  private cueForward(host: StageHost): boolean {
+    const cue = this.shownCue(host);
+    if (!cue || cue.shown >= cue.layers.length) return false;
+    const next = { ...cue, shown: cue.shown + 1 };
+    this.context.setCue(next);
+    host.fireStageSfx(cue.panelId, cue.layers[cue.shown]);
+    this.emit({ type: 'cue', cue: next });
+    return true;
+  }
+
+  /** Hide the last sound effect shown (its sound is not replayed). False when none is shown. */
+  private cueBack(host: StageHost): boolean {
+    const cue = this.shownCue(host);
+    if (!cue || cue.shown === 0) return false;
+    const next = { ...cue, shown: cue.shown - 1 };
+    this.context.setCue(next);
+    this.emit({ type: 'cue', cue: next });
+    return true;
+  }
+
   // ── Internals ─────────────────────────────────────────────────────────────
 
   private bounced(): boolean {
@@ -428,6 +470,8 @@ export class StageController {
       await step();
     } finally {
       this.busy = false;
+      // A panel entered after this step starts its cues at the start again.
+      this.context.setCueEntry('start');
     }
     if (this.restartPending) {
       // Booth loop: the range ended inside this step; start over once it is released.

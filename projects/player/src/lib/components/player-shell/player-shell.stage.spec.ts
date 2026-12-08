@@ -110,6 +110,8 @@ describe('PlayerShellComponent stage mode', () => {
   let engine: jasmine.SpyObj<AudioEngineService>;
   let bubbleVoice: jasmine.SpyObj<BubbleVoiceService>;
   let descriptions: jasmine.SpyObj<PanelDescriptionService>;
+  let panelAudio: jasmine.SpyObj<PanelAudioService>;
+  let sequenceAudio: jasmine.SpyObj<SequenceAudioService>;
 
   /** `mockSpeech`: stand-ins for the bubble-voice and description services (class tests only). */
   const providers = (mockSpeech = true) => [
@@ -122,8 +124,8 @@ describe('PlayerShellComponent stage mode', () => {
       useValue: { queueComplete: new Subject(), start: () => undefined, reset: () => undefined, getStallTimeout: () => 10_000 },
     },
     { provide: AudioEngineService, useValue: engine },
-    { provide: PanelAudioService, useValue: { syncPanel: () => undefined, stopAll: () => undefined, warmPanels: () => undefined } },
-    { provide: SequenceAudioService, useValue: { syncPanel: () => undefined, stopAll: () => undefined, prefetch: () => undefined } },
+    { provide: PanelAudioService, useValue: panelAudio },
+    { provide: SequenceAudioService, useValue: sequenceAudio },
     ...(mockSpeech
       ? [
           { provide: BubbleVoiceService, useValue: bubbleVoice },
@@ -155,6 +157,8 @@ describe('PlayerShellComponent stage mode', () => {
       { speaking$: new Subject<string | null>() }
     );
     descriptions.descriptionMs.and.returnValue(0);
+    panelAudio = jasmine.createSpyObj('PanelAudioService', ['syncPanel', 'stopAll', 'warmPanels', 'fireSfx', 'stopRole']);
+    sequenceAudio = jasmine.createSpyObj('SequenceAudioService', ['syncPanel', 'stopAll', 'prefetch']);
   });
 
   afterEach(() => {
@@ -398,6 +402,77 @@ describe('PlayerShellComponent stage mode', () => {
       shell.autoplayEnabled = true;
       await change('stage', { loop: true });
       expect(shell.autoplayEnabled).toBeTrue();
+    });
+
+    /** p1's sound effect with a sound (the fixture's has none). */
+    const withSfxSound = (): PanelWaveManifest => {
+      const manifest = buildManifest() as unknown as { chapters: { panels: Record<string, { layers: Record<string, unknown>[] }> }[] };
+      manifest.chapters[0].panels['p1'].layers[1]['assetId'] = 'snd';
+      return manifest as unknown as PanelWaveManifest;
+    };
+
+    it('sound follows the stage: music by ranges, longer fades; off stage as the reader', async () => {
+      await init({ music: { onEnd: 'silence' } });
+      expect(panelAudio.syncPanel.calls.mostRecent().args[3]).toEqual({ live: true, holdSfx: false });
+      expect(sequenceAudio.syncPanel.calls.mostRecent().args[2]).toEqual({ live: true, onEnd: 'silence' });
+      expect(shell.stageContext.cue).toBeNull();
+
+      await change('stage', null);
+      expect(panelAudio.syncPanel.calls.mostRecent().args[3]).toEqual({ live: false, holdSfx: false });
+      expect(sequenceAudio.syncPanel.calls.mostRecent().args[2]).toEqual({});
+    });
+
+    it('sound effects on cue: their sounds are held, the cue state follows the panel, a cue fires through the shell', async () => {
+      shell.manifest = withSfxSound();
+      await init({ sfxCue: 'click' });
+      expect(panelAudio.syncPanel.calls.mostRecent().args[3]).toEqual({ live: true, holdSfx: true });
+      expect(shell.stageContext.cue).toEqual({ panelId: 'p1', layers: ['s1'], shown: 0 });
+      expect(shell.stageContext.sfxCueState('p1', 's1')).toBeFalse();
+
+      panelAudio.fireSfx.and.returnValue(true);
+      expect(shell.fireStageSfx('p1', 's1')).toBeTrue();
+      expect(panelAudio.fireSfx).toHaveBeenCalledWith('p1', 's1');
+
+      // Stepping back into a panel shows its cues as given.
+      await shell.navigateToPanel('c1', 'p2');
+      expect(shell.stageContext.cue).toEqual({ panelId: 'p2', layers: [], shown: 0 });
+      shell.stageContext.setCueEntry('end');
+      await shell.navigateToPanel('c1', 'p1');
+      expect(shell.stageContext.cue).toEqual({ panelId: 'p1', layers: ['s1'], shown: 1 });
+
+      // Switched to timed on the running stage: re-synced, no cues.
+      shell.stageContext.updateSettings({ sfxCue: 'timed' });
+      expect(panelAudio.syncPanel.calls.mostRecent().args[3]).toEqual({ live: true, holdSfx: false });
+      expect(shell.stageContext.cue).toBeNull();
+    });
+
+    it('the curtain ducks music and ambience to 20 % and stops the sound effects; lifted or left, the music comes back', async () => {
+      await init(true);
+      shell.stageContext.set({ curtain: true });
+      expect(engine.setRoleDuck).toHaveBeenCalledWith('music', 0.2, 800, 'stage');
+      expect(engine.setRoleDuck).toHaveBeenCalledWith('ambient', 0.2, 800, 'stage');
+      expect(panelAudio.stopRole).toHaveBeenCalledWith('sfx', 200);
+      engine.setRoleDuck.calls.reset();
+      shell.stageContext.nudgeMusicVolume(-1); // another live change: the duck is not ramped again
+      expect(engine.setRoleDuck).not.toHaveBeenCalled();
+      shell.stageContext.set({ curtain: false });
+      expect(engine.setRoleDuck).toHaveBeenCalledWith('music', 1, 800, 'stage');
+
+      shell.stageContext.set({ curtain: true });
+      await change('stage', null);
+      expect(engine.setRoleDuck.calls.mostRecent().args).toEqual(['ambient', 1, 800, 'stage']);
+    });
+
+    it('the sound test plays the first music of the reading, else a tone', async () => {
+      const manifest = buildManifest() as unknown as { chapters: Record<string, unknown>[] };
+      manifest.chapters[0]['sequenceAudioTracks'] = [
+        { id: 't', friendlyId: 't', assetId: 'song', role: 'music', startTime: 0, duration: 0, volume: 0.5 },
+      ];
+      shell.manifest = manifest as unknown as PanelWaveManifest;
+      await init(true);
+      expect(shell.stageSoundTestSource()).toEqual({ kind: 'track', assetId: 'song', offsetMs: 0, volume: 0.5 });
+      await change('manifest', buildManifest());
+      expect(shell.stageSoundTestSource()).toEqual({ kind: 'tone' });
     });
   });
 

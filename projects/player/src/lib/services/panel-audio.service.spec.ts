@@ -5,7 +5,13 @@
 
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
-import { PanelAudioService, PANEL_AUDIO_LEAVE_FADE_MS, PANEL_AUDIO_WARM_MAX, busForRole } from './panel-audio.service';
+import {
+  PanelAudioService,
+  PANEL_AUDIO_LEAVE_FADE_MS,
+  PANEL_AUDIO_STAGE_LEAVE_FADE_MS,
+  PANEL_AUDIO_WARM_MAX,
+  busForRole,
+} from './panel-audio.service';
 import { AudioEngineService } from './audio-engine.service';
 import { ManifestService } from './manifest.service';
 import { UserGestureService } from './user-gesture.service';
@@ -484,6 +490,64 @@ describe('PanelAudioService', () => {
       jasmine.clock().tick(400);
       gesture.set(true);
       expect(engine.play).toHaveBeenCalledOnceWith(jasmine.objectContaining({ id: 'sfx-door' }));
+    });
+  });
+
+  describe('live reading (stage mode)', () => {
+    const sfx = (extra: Record<string, unknown> = {}) => ({ kind: 'sfx', id: 'sfx-1', text: { 'en-US': 'SLAM!' }, assetId: 'sfx-door', ...extra });
+    const HOLD = { live: true, holdSfx: true } as const;
+
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('fades a loop the next panel does not continue over 800 ms', () => {
+      service.syncPanel('p1', panelWith([{ assetId: 'amb-street', loop: true }]), {}, { live: true });
+      service.syncPanel('p2', panelWith([]), {}, { live: true });
+      expect(engine.stop).toHaveBeenCalledWith('amb-street', PANEL_AUDIO_STAGE_LEAVE_FADE_MS);
+    });
+
+    it('cue mode: the sounds of the sound effects wait for their click, fetched; the rest of the panel plays', () => {
+      service.syncPanel('p1', panelWith([{ assetId: 'amb-street', loop: true }], [sfx(), sfx({ id: 'sfx-2', showAtMs: 500 })] as any), {}, HOLD);
+      jasmine.clock().tick(2000);
+      expect(engine.play.calls.allArgs().map((args) => args[0].id)).toEqual(['amb-street']);
+      expect(engine.prepare).toHaveBeenCalledWith('https://cdn.example.com/audio/door.mp3');
+
+      expect(service.fireSfx('p1', 'sfx-2')).toBeTrue();
+      expect(engine.play.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ id: 'sfx-door#2', role: 'sfx', loop: false }));
+      // Its moment was the click: re-syncing the same panel does not replay or stop it.
+      service.syncPanel('p1', panelWith([{ assetId: 'amb-street', loop: true }], [sfx(), sfx({ id: 'sfx-2', showAtMs: 500 })] as any), {}, HOLD);
+      expect(engine.play).toHaveBeenCalledTimes(2);
+      expect(engine.stop).not.toHaveBeenCalledWith('sfx-door#2', jasmine.anything());
+    });
+
+    it('fireSfx is refused for another panel, an unknown layer, silent lettering or a hidden one', () => {
+      const panel = panelWith(undefined, [sfx(), sfx({ id: 'mute', assetId: undefined }), sfx({ id: 'hid', visibleIf: { var: 'x' } })] as any);
+      service.syncPanel('p1', panel, { x: false }, HOLD);
+      expect(service.fireSfx('p2', 'sfx-1')).toBeFalse();
+      expect(service.fireSfx('p1', 'nope')).toBeFalse();
+      expect(service.fireSfx('p1', 'mute')).toBeFalse();
+      expect(service.fireSfx('p1', 'hid')).toBeFalse();
+      expect(engine.play).not.toHaveBeenCalled();
+    });
+
+    it('a fired sound stops when the presenter leaves the panel, and a new panel starts with nothing fired', () => {
+      const panel = panelWith(undefined, [sfx()] as any);
+      service.syncPanel('p1', panel, {}, HOLD);
+      service.fireSfx('p1', 'sfx-1');
+      service.syncPanel('p2', panelWith([]), {}, HOLD);
+      expect(engine.stop).toHaveBeenCalledWith('sfx-door', 0);
+      service.syncPanel('p1', panel, {}, HOLD);
+      expect(engine.play).toHaveBeenCalledTimes(1); // back on p1: waits for its click again
+    });
+
+    it('stopRole stops the playing sound effects without replaying them on the next sync', () => {
+      const panel = panelWith([{ assetId: 'amb-street', loop: true }], [sfx()] as any);
+      service.syncPanel('p1', panel, {}, { live: true });
+      service.stopRole('sfx');
+      expect(engine.stop).toHaveBeenCalledWith('sfx-door', 0);
+      expect(engine.stop).not.toHaveBeenCalledWith('amb-street', jasmine.anything());
+      service.syncPanel('p1', panel, {}, { live: true });
+      expect(engine.play).toHaveBeenCalledTimes(2); // ambience + the first bang only
     });
   });
 

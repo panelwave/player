@@ -105,6 +105,24 @@ describe('AudioEngineService', () => {
     });
   });
 
+  describe('outputLevel (the meter of the stage sound test)', () => {
+    it('is 0 before there is audio; then the RMS of the output, a full-scale sine reading 1; one tap', async () => {
+      expect(service.outputLevel()).toBe(0);
+      const analyser = {
+        fftSize: 0,
+        getFloatTimeDomainData: jasmine.createSpy('getFloatTimeDomainData').and.callFake((samples: Float32Array) => {
+          for (let i = 0; i < samples.length; i++) samples[i] = Math.sin((2 * Math.PI * i) / 32);
+        }),
+      };
+      mockAudioContext.createAnalyser = jasmine.createSpy('createAnalyser').and.returnValue(analyser);
+      await service.initialize();
+      expect(service.outputLevel()).toBeCloseTo(1, 2);
+      expect(mockGainNode.connect).toHaveBeenCalledWith(analyser);
+      service.outputLevel();
+      expect(mockAudioContext.createAnalyser).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('play', () => {
     const mockTrack: AudioTrack = {
       id: 'test-audio',
