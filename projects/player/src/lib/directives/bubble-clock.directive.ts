@@ -30,6 +30,11 @@
  * - **Spoken lines** (`SpeechBubble.audioAssetId`, format 1.12): a panel
  *   with voiced balloons is attached to `BubbleVoiceService` while its clock
  *   runs, so each line plays when its balloon appears.
+ * - **Spoken description** (`Panel.accessibility.audioAssetId`, format 1.19):
+ *   a shown panel is reported to `PanelDescriptionService`. While the clock
+ *   still stands at 0 it waits for the description (Describe-panels on, the
+ *   current panel): balloons, lines and sound effects start after it. Hiding
+ *   the panel stops the description; showing it again plays it again.
  * - A new `pwBubbleClockKey` (another panel shown in the same host) restarts
  *   it from 0. Other input changes restart it only when they change how it
  *   runs (timed balloons appear / disappear, the video layers change).
@@ -44,6 +49,8 @@ import { hasTimedBubbles, panelVideoLayerIds } from '../utils/bubble-timing-util
 import { hasVoicedBubbles } from '../utils/bubble-voice-utils';
 import { hasTimedSfx, sfxLayersOf } from '../utils/sfx-utils';
 import { BubbleVoiceService } from '../services/bubble-voice.service';
+import { PanelDescriptionService } from '../services/panel-description.service';
+import { panelDescriptionAssetId } from '../utils/panel-description-utils';
 import { observePanelShown } from '../utils/panel-visibility';
 import { shouldReduceMotion } from '../utils/animation-utils';
 import { isPrintRender } from '../utils/widget-utils';
@@ -59,9 +66,10 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly zone = inject(NgZone);
   private readonly voices = inject(BubbleVoiceService);
+  private readonly descriptions = inject(PanelDescriptionService);
 
-  /** The shown panel: its balloons and video layers decide how the clock runs. */
-  @Input('pwBubbleClock') panel: Pick<Panel, 'speechBubbles' | 'layers'> | null | undefined;
+  /** The shown panel: its balloons, video layers and spoken description decide how the clock runs. */
+  @Input('pwBubbleClock') panel: Pick<Panel, 'speechBubbles' | 'layers' | 'accessibility'> | null | undefined;
 
   /** Identity of the shown panel — a change restarts the clock. */
   @Input() pwBubbleClockKey = '';
@@ -85,6 +93,10 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
   private signature: string | null = null;
   private readonly cleanups: (() => void)[] = [];
   private shown = false;
+  /** Reported to PanelDescriptionService as shown: call to report it hidden. */
+  private leaveDescription: (() => void) | null = null;
+  /** The clock waits for the panel's description. */
+  private waitsForDescription = false;
 
   ngOnChanges(): void {
     const signature = this.computeSignature();
@@ -108,6 +120,7 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
       hasTimedSfx(this.panel) ? 'x' : '',
       sfxLayersOf(this.panel).length > 0 ? 'l' : '',
       hasVoicedBubbles(this.panel) ? 'v' : '',
+      panelDescriptionAssetId(this.panel) ? 'd' : '',
       panelVideoLayerIds(this.panel).join(','),
     ].join('|');
   }
@@ -119,12 +132,15 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
   private restart(): void {
     this.teardown();
     this.clock.reset();
+    this.descriptions.reset(this.pwBubbleClockKey);
     const timed = !this.isReducedMotion() && (hasTimedBubbles(this.panel) || hasTimedSfx(this.panel));
     const voiced = hasVoicedBubbles(this.panel);
     // Sound effects (schema 1.18) appear — with their entrance — when the panel
     // is shown, so a panel that has any keeps its clock following the panel.
     const lettered = !this.isReducedMotion() && sfxLayersOf(this.panel).length > 0;
-    if (this.pwBubbleClockStatic || isPrintRender() || (!timed && !voiced && !lettered)) {
+    // A spoken description (schema 1.19) plays when the panel is shown.
+    const described = panelDescriptionAssetId(this.panel) !== '';
+    if (this.pwBubbleClockStatic || isPrintRender() || (!timed && !voiced && !lettered && !described)) {
       this.clock.finish();
       return;
     }
@@ -141,12 +157,45 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
   private teardown(): void {
     while (this.cleanups.length) this.cleanups.pop()?.();
     this.shown = false;
+    this.hideDescription();
+  }
+
+  /**
+   * The panel is shown: report it to PanelDescriptionService (once per
+   * showing). While the clock still stands at 0 it starts when the
+   * description ends; otherwise it resumes now.
+   */
+  private startClock(): void {
+    if (!this.leaveDescription && this.panel) {
+      const fresh = this.clock.state === 'waiting';
+      this.waitsForDescription = fresh;
+      this.leaveDescription = this.descriptions.shown(
+        this.pwBubbleClockKey,
+        this.panel,
+        fresh
+          ? () => {
+              this.waitsForDescription = false;
+              this.clock.start();
+            }
+          : null
+      );
+      if (fresh) return;
+    }
+    if (!this.waitsForDescription) this.clock.start();
+  }
+
+  /** The panel is hidden (scrolled away, tab hidden): its description stops. */
+  private hideDescription(): void {
+    const leave = this.leaveDescription;
+    this.leaveDescription = null;
+    this.waitsForDescription = false;
+    leave?.();
   }
 
   /** Video panel: run while one of the panel's videos plays. */
   private followVideo(): void {
     const onPlaying = (event: Event): void => {
-      if (this.layerVideo(event)) this.clock.start();
+      if (this.layerVideo(event)) this.startClock();
     };
     const onHold = (event: Event): void => {
       const video = this.layerVideo(event);
@@ -161,7 +210,7 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
     this.listen(this.host, 'pause', onHold);
     this.listen(this.host, 'waiting', onHold);
     // Re-armed while a video already plays (e.g. timed balloons were added).
-    if (this.anotherVideoPlays(null)) this.clock.start();
+    if (this.anotherVideoPlays(null)) this.startClock();
   }
 
   /** Image / widget panel: run while the panel is shown and the tab visible. */
@@ -178,8 +227,12 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
 
   private syncVisibility(): void {
     const tabHidden = typeof document !== 'undefined' && document.hidden;
-    if (this.shown && !tabHidden) this.clock.start();
-    else this.clock.pause();
+    if (this.shown && !tabHidden) {
+      this.startClock();
+    } else {
+      this.hideDescription();
+      this.clock.pause();
+    }
   }
 
   /** The event's target when it is a video rendered by a video layer of this panel. */

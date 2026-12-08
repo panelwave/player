@@ -31,6 +31,7 @@ import type {
   CanvasLayout,
   CanvasPlacement,
   Graph,
+  Layer,
   LocaleCode,
   Panel,
   PreloadSettings,
@@ -62,6 +63,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { FootnoteMarksComponent, footnoteText } from '../overlays/footnote-marks/footnote-marks.component';
 import { footnoteMarkSize, type ResolvedFootnote } from '../../utils/footnote-marks';
 import { FootnoteViewCache, type PanelFootnoteView } from '../../utils/footnote-view';
+import { layerAltText, localizedText } from '../../utils/panel-description-utils';
 
 /** A placement prepared for rendering. */
 export interface StagePlacement {
@@ -324,6 +326,15 @@ export class CanvasStageComponent implements OnInit, OnChanges, OnDestroy {
         this.variantWidths.set(entry.panelId, needed);
       }
     }
+  }
+
+  /**
+   * Alt text of a layer: for the panel's main image its description
+   * (`accessibility.alt`, format 1.19), else the asset's alt.
+   */
+  altFor(layer: Layer, panel: Pick<Panel, 'layers' | 'accessibility'>): string {
+    const asset = layer.assetId ? this.manifestService.getAsset(layer.assetId) : null;
+    return layerAltText(panel, layer, this.locale, localizedText(asset?.alt, this.locale));
   }
 
   /** Variant-selection width for a mounted panel (0 = legacy first variant). */

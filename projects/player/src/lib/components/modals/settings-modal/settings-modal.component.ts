@@ -30,6 +30,8 @@ export interface Preferences {
   voices: boolean;
   /** Footnote marks on the panels (format 1.17); the switch shows only with `showFootnotes`. */
   footnotes?: boolean;
+  /** Spoken panel descriptions (format 1.19); the switch shows only with `showDescriptions`. */
+  descriptions?: boolean;
   autoplay: boolean;
   secondsPerPanel: number;
   mangaMode: boolean;
@@ -77,6 +79,9 @@ export class SettingsModalComponent implements OnInit, OnChanges {
 
   /** The work has sounds with an attribution (format 1.18): show the "Sound credits" entry. */
   @Input() showSoundCredits = false;
+
+  /** The work has spoken panel descriptions (format 1.19 ui.controls.showDescriptionsToggle): show the switch. */
+  @Input() showDescriptions = false;
 
   /**
    * Available locales
@@ -288,6 +293,7 @@ export class SettingsModalComponent implements OnInit, OnChanges {
       sfx: true,
       voices: false,
       footnotes: true,
+      descriptions: false,
       autoplay: false,
       secondsPerPanel: 5,
       mangaMode: false,

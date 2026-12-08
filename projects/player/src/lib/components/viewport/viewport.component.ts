@@ -57,6 +57,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { FootnoteMarksComponent, footnoteText } from '../overlays/footnote-marks/footnote-marks.component';
 import { footnoteMarkSize, type ResolvedFootnote } from '../../utils/footnote-marks';
 import { FootnoteViewCache, type PanelFootnoteView } from '../../utils/footnote-view';
+import { layerAltText, panelDescriptionText } from '../../utils/panel-description-utils';
 
 /**
  * Performance metrics interface
@@ -1857,21 +1858,20 @@ export class ViewportComponent implements OnChanges, OnDestroy {
   }
 
   /**
-   * Get alt text for a layer from the asset catalog
+   * Alt text of a layer: for the panel's main image its description
+   * (`accessibility.alt`, format 1.19), else the asset's alt from the catalog.
    */
-  getAltText(layer: Layer): string {
-    if (!layer.assetId) return '';
-    
-    // Get manifest and asset catalog
-    const manifest = this.manifestService.getManifest();
-    if (!manifest?.assets?.catalog) return '';
-    
-    // Find asset by ID
-    const asset = manifest.assets.catalog.find((a: AssetCatalogItem) => a.id === layer.assetId);
-    if (!asset?.alt) return '';
-    
-    // Get localized alt text
-    return this.getLocalizedString(asset.alt);
+  getAltText(layer: Layer, panel?: Pick<Panel, 'layers' | 'accessibility'> | null): string {
+    let assetAlt = '';
+    const catalog = layer.assetId ? this.manifestService.getManifest()?.assets?.catalog : undefined;
+    const asset = catalog?.find((a: AssetCatalogItem) => a.id === layer.assetId);
+    if (asset?.alt) assetAlt = this.getLocalizedString(asset.alt);
+    return panel ? layerAltText(panel, layer, this.locale, assetAlt) : assetAlt;
+  }
+
+  /** Accessible name of a page-view panel tile: its description, else "Panel <id>". */
+  panelLabel(panelId: string): string {
+    return panelDescriptionText(this.getPanel(panelId), this.locale) || 'Panel ' + panelId;
   }
 
   /**

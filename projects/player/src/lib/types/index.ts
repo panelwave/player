@@ -94,6 +94,7 @@ export type {
   PanelVariant,
   PanelBorderSettings,
   PanelFootnote,
+  PanelAccessibility,
   PanelAnimations,
   AnimationKeyframe,
   AnimatableProperty,

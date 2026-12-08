@@ -225,6 +225,7 @@ export type AudioRole =
   | 'voiceover'
   | 'sfx'
   | 'ui'
+  | 'description'
   | 'none';
 
 /**

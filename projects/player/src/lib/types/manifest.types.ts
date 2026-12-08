@@ -569,6 +569,12 @@ export interface UIDefaults {
    */
   footnotesDefault?: boolean;
 
+  /**
+   * Spoken panel descriptions on by default (optional, default: false; schema
+   * 1.19+): seeds the reader's Describe-panels toggle, an audio-described edition.
+   */
+  descriptionsDefault?: boolean;
+
   /** Enable scrolling mode by default (optional, default: true) */
   scrollingDefault?: boolean;
 
@@ -869,6 +875,9 @@ export interface UISettings {
 
     /** Show the Footnotes toggle (schema 1.17+; only for works with footnotes) */
     showFootnotesToggle?: boolean;
+
+    /** Show the Describe-panels toggle (schema 1.19+, default false: set when panels have spoken descriptions) */
+    showDescriptionsToggle?: boolean;
   };
 }
 

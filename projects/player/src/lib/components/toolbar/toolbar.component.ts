@@ -145,6 +145,12 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
   /** Offer the Notes toggle (work has footnotes, ui.controls.showFootnotesToggle not false). */
   @Input() footnotesToggleOffered = false;
 
+  /** Spoken panel descriptions on (the Describe-panels toggle's state, format 1.19). */
+  @Input() descriptionsEnabled = false;
+
+  /** Offer the Describe-panels toggle (ui.controls.showDescriptionsToggle). */
+  @Input() descriptionsToggleOffered = false;
+
   /**
    * Reader has liked this work (renders the Like button pressed)
    */
@@ -206,6 +212,9 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
    * Toggle voices
    */
   @Output() toggleVoices = new EventEmitter<void>();
+
+  /** Toggle the spoken panel descriptions. */
+  @Output() toggleDescriptions = new EventEmitter<void>();
 
   /**
    * Toggle autoplay

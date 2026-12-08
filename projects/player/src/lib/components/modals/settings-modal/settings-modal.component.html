@@ -157,6 +157,19 @@
                 </label>
               </div>
 
+              @if (showDescriptions) {
+                <div class="setting-item">
+                  <label class="setting-label">
+                    <input
+                      type="checkbox"
+                      class="setting-checkbox"
+                      [ngModel]="preferences.descriptions === true"
+                      (ngModelChange)="updatePreference('descriptions', $event)" />
+                    <span>{{ 'settings.enable_descriptions' | translate }}</span>
+                  </label>
+                </div>
+              }
+
               @if (showSoundCredits) {
                 <div class="setting-item">
                   <button class="credits-btn" type="button" (click)="openSoundCredits.emit()">
