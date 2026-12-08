@@ -13,6 +13,7 @@ import { HttpClient } from '@angular/common/http';
 import {
   PlayerEmbedBridge,
   PlayerShellComponent,
+  StageComponent,
   TrackingService,
   locationUrl,
   parseLocationSearch,
@@ -20,8 +21,9 @@ import {
   type PanelWaveManifest,
   type PlayerLocation,
   type PurchaseUiPolicy,
+  type StageOptions,
 } from 'player';
-import { readBootConfig, readEmbedOptions, type ReaderBootConfig } from './boot-config';
+import { STAGE_URL_PARAMS, readBootConfig, readEmbedOptions, stageEndCardUrl, type ReaderBootConfig } from './boot-config';
 import { forReview } from './review-rules';
 import { readRememberedLocale, rememberLocale, startLocale } from './start-locale';
 import { releaseBootCover, removeBootCover } from './boot-cover';
@@ -58,10 +60,16 @@ function referrerOrigin(): string | undefined {
  * sheet, reached from Contents and Settings, and `showSoundCredits` stays
  * at its default: switching it off would leave a credit the licence demands
  * (CC BY) with no place a reader can reach.
+ *
+ * Stage mode (`stage=1`, live readings): the work is shown with `pw-stage`
+ * instead — no reader UI, the presenter clicks through it. `pw-stage` loads
+ * the show as a chunk of its own, so readers never download it. The address
+ * bar still follows the position; leaving the stage (`Escape`) turns the page
+ * into the reader at that position. The embed bridge does not follow a stage.
  */
 @Component({
   selector: 'pwr-root',
-  imports: [PlayerShellComponent],
+  imports: [PlayerShellComponent, StageComponent],
   templateUrl: './reader.component.html',
   styleUrl: './reader.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -109,8 +117,10 @@ export class ReaderComponent implements OnInit, OnDestroy {
   readonly state = signal<State>('loading');
   readonly manifest = signal<PanelWaveManifest | null>(null);
   readonly locale = signal('en-US');
-  /** Position the URL links to (`?page=` / `?panel=`), read once at start. */
-  readonly start = parseLocationSearch(window.location.search);
+  /** Position the URL links to (`?page=` / `?panel=`), read at start and when the stage is left. */
+  start = parseLocationSearch(window.location.search);
+  /** Stage mode: the options of the reading, the end card pointing at the work's public page. Null = the reader. */
+  readonly stage = signal<StageOptions | null>(this.stageOf(this.embedOptions.stage));
 
   ngOnInit(): void {
     if (this.config.embed) {
@@ -201,6 +211,33 @@ export class ReaderComponent implements OnInit, OnDestroy {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * The presenter left the stage: the page becomes the reader where the
+   * reading was, and its address loses the stage parameters (a reload opens
+   * the reader too).
+   */
+  onStageExit(): void {
+    const url = new URL(window.location.href);
+    for (const key of STAGE_URL_PARAMS) url.searchParams.delete(key);
+    if (url.href !== window.location.href) {
+      window.history.replaceState(window.history.state, '', url.href);
+    }
+    this.start = parseLocationSearch(url.search);
+    this.stage.set(null);
+  }
+
+  /** The reading's options, its end card pointing at the work's public page (none on a review link). */
+  private stageOf(options: StageOptions | undefined): StageOptions | null {
+    if (!options) return null;
+    const url = stageEndCardUrl(document, window.location, this.config.mode);
+    return { ...options, endCard: url ? { url } : {} };
+  }
+
+  /** The stage could not be loaded: the same error state as a manifest that fails. */
+  onStageError(): void {
+    this.state.set('error');
   }
 
   /** Keep the address bar on the reading position (no history entry per panel). */

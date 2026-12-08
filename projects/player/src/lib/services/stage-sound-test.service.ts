@@ -12,7 +12,8 @@ import { Injectable, OnDestroy, inject } from '@angular/core';
 import { AudioEngineService } from './audio-engine.service';
 import { ManifestService } from './manifest.service';
 import { resolveAudioAsset } from '../utils/audio-asset-utils';
-import { stageTestToneUrl, type StageSoundTestSource } from '../utils/stage-sound-test';
+import type { StageSoundTestSource } from '../utils/stage-sound-test';
+import { stageTestToneUrl } from '../utils/stage-test-tone';
 
 /** Engine id of the test sound (never collides with asset or timeline ids). */
 export const STAGE_SOUND_TEST_ID = 'stage:sound-test';

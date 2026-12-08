@@ -222,6 +222,10 @@ test.describe('stage mode', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('pw-stage')).toHaveCount(0);
     await expect(page.locator('pw-player-shell .player-content')).toBeVisible();
+    // The reader opens where the reading was; the address keeps the position, not the stage.
+    await expect(page.locator('pw-player-shell .t-frame [data-layer-id="ly-s3-bg"]')).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('stage')).toBeNull();
+    expect(new URL(page.url()).searchParams.get('panel')).toBe('s3');
   });
 
   test('music keeps looping past its authored length while the reading is in its range, then fades out', async ({ page }) => {

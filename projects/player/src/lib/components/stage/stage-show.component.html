@@ -25,7 +25,7 @@
     [imageCacheBudgetMb]="imageCacheBudgetMb"
     [themeOverride]="themeOverride"
     (ready)="onShellReady()"
-    (locationChange)="onShellMoved()"
+    (locationChange)="onShellMoved($event)"
     (ageVerified)="onAgeVerified()"
     (error)="error.emit($event)">
   </pw-player-shell>

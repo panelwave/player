@@ -253,7 +253,23 @@ export { IframeLayerComponent } from './lib/components/layers/widgets/iframe-lay
 export { VideoModalComponent } from './lib/components/modals/video-modal/video-modal.component';
 export { PrintQrComponent } from './lib/components/layers/widgets/print-qr/print-qr.component';
 export { PrintContextService, type PrintOptions, type PrintWidgetMode, type PrintFootnoteMode } from './lib/services/print-context.service';
-// Stage mode (live readings)
+// Stage mode (live readings). `pw-stage` is small: the show around the
+// shell and what only it needs (controller, preloader, keep-awake, sound test,
+// start screen, end card) are a chunk of their own that `pw-stage` loads when
+// it is rendered; `loadStage()` gives those parts to hosts with stage chrome
+// of their own. (Their classes are reached through that kit only: a class
+// exported here by name, even as a type, is listed by the typings as a value
+// — one the main bundle does not have.)
+export { StageComponent } from './lib/components/stage/stage.component';
+export { loadStage, type StageKit } from './lib/utils/stage-loader';
+export type { StageStepEvent } from './lib/components/stage/stage-show.component';
+export type { StageStartOption, StageStartCheck } from './lib/components/stage/stage-start.component';
+export type { StageHost, StageEvent } from './lib/services/stage-controller.service';
+export type { StagePreloadProgress, StagePreloadCount, StagePreloadFonts } from './lib/services/stage-preloader.service';
+// Helpers the stage chunk shares with the rest of the player.
+export { uiText } from './lib/utils/ui-text';
+export { resolveLocalizedString } from './lib/utils/locale-utils';
+export { resolveAudioAsset, type ResolvedAudioAsset, type AudioAssetResult } from './lib/utils/audio-asset-utils';
 export {
   StageContextService,
   provideStageContext,
@@ -284,28 +300,10 @@ export {
 } from './lib/utils/stage-steps';
 export {
   stageSoundTestSource,
-  stageTestToneWav,
-  stageTestToneUrl,
-  STAGE_TEST_TONE_MS,
   type StageSoundTestSource,
   type StageSoundTestOptions,
 } from './lib/utils/stage-sound-test';
-export {
-  StageSoundTestService,
-  STAGE_SOUND_TEST_ID,
-  STAGE_SOUND_TEST_MS,
-  STAGE_SOUND_TEST_FADE_MS,
-} from './lib/services/stage-sound-test.service';
-export {
-  loadStageMemory,
-  saveStageMemory,
-  stageChoicesOf,
-  applyStageChoices,
-  STAGE_MEMORY_PREFIX,
-  type StageMemory,
-  type StageChoices,
-  type StageTransitionChoice,
-} from './lib/utils/stage-memory';
+export type { StageMemory, StageChoices, StageTransitionChoice } from './lib/utils/stage-memory';
 export { stageRangeReport, type StageRangeReport, type StageLockReason } from './lib/utils/stage-report';
 export {
   stagePreloadPlan,
@@ -313,36 +311,8 @@ export {
   type StagePreloadPlan,
   type StagePreloadSources,
 } from './lib/utils/stage-preload';
-export {
-  StagePreloader,
-  STAGE_PRELOAD_BUDGET_BYTES,
-  STAGE_PRELOAD_CONCURRENCY,
-  STAGE_PRELOAD_KEEP_BEHIND,
-  type StagePreloadProgress,
-  type StagePreloadCount,
-  type StagePreloadFonts,
-} from './lib/services/stage-preloader.service';
 export { HeldAssetsService } from './lib/services/held-assets.service';
-export { StageKeepAwake } from './lib/services/stage-keep-awake.service';
 export { stageHotspotChoices, stageSkippedInteractions } from './lib/utils/stage-interactions';
-export {
-  StageController,
-  STAGE_BOUNCE_MS,
-  STAGE_DIGIT_TIMEOUT_MS,
-  STAGE_SWIPE_PX,
-  STAGE_AUTOPLAY_CUE_MS,
-  STAGE_AUTOPLAY_MIN_MS,
-  type StageHost,
-  type StageEvent,
-} from './lib/services/stage-controller.service';
-export { StageComponent, STAGE_LEAVE_CONFIRM_MS, type StageStepEvent } from './lib/components/stage/stage.component';
-export {
-  StageStartComponent,
-  type StageStartOption,
-  type StageStartCheck,
-} from './lib/components/stage/stage-start.component';
-export { StageEndCardComponent } from './lib/components/stage/stage-end-card.component';
-export { STAGE_TEXT_EN, stageText, stageFormatLabel } from './lib/components/stage/stage-text';
 // Panel footnotes (format 1.17)
 export {
   footnoteStartNumbers,

@@ -16,8 +16,9 @@ type Tab = 'variables' | 'events' | 'performance';
 /**
  * Demo dev-tools drawer: live variable inspector (all five scopes from the
  * player's VariableStoreService), the shell's event stream, performance
- * readings (FPS, JS heap where the browser exposes it, manifest load time)
- * and a debug-overlay switch that outlines layers and hotspots.
+ * readings (FPS, JS heap where the browser exposes it, manifest load time),
+ * a debug-overlay switch that outlines layers and hotspots, and a stage
+ * switch (live readings: the work in `pw-stage` instead of the reader).
  *
  * Demo-only — nothing here ships in the library.
  */
@@ -32,6 +33,10 @@ type Tab = 'variables' | 'events' | 'performance';
         <label class="debug-toggle">
           <input type="checkbox" [checked]="debugOverlay()" (change)="debugOverlayChange.emit($any($event.target).checked)" />
           Debug overlay
+        </label>
+        <label class="debug-toggle">
+          <input type="checkbox" data-dev-stage [checked]="stage()" (change)="stageChange.emit($any($event.target).checked)" />
+          Stage
         </label>
       </header>
 
@@ -110,6 +115,9 @@ export class DevToolsComponent {
   readonly panelChanges = input(0);
   readonly debugOverlay = input(false);
   readonly debugOverlayChange = output<boolean>();
+  /** Stage mode (live readings) is on. */
+  readonly stage = input(false);
+  readonly stageChange = output<boolean>();
   readonly clearEvents = output<void>();
 
   protected readonly tabs: { id: Tab; label: string }[] = [

@@ -8,7 +8,9 @@ import {
   parseListingId,
   parsePurchaseUi,
   parseSecondsPerPanel,
+  parseStageOptions,
   type PurchaseUiPolicy,
+  type StageOptions,
 } from 'player';
 
 /**
@@ -52,11 +54,22 @@ export interface ReaderEmbedOptions {
   purchaseUi?: PurchaseUiPolicy;
   /** v4 `bridge=`: nonce of the port handshake. */
   bridgeNonce?: string;
+  /**
+   * Stage mode (live readings, `stage=1`): the reader shows the work as a
+   * display for a reading (`pw-stage`). With `steps=` and `to=` from the
+   * reader server or the URL, and `motion=`, `loop=`, `role=` from the URL.
+   */
+  stage?: StageOptions;
 }
+
+/** The URL parameters of stage mode (`parseStageOptions`). */
+export const STAGE_URL_PARAMS = ['stage', 'steps', 'to', 'motion', 'loop', 'role'] as const;
 
 declare global {
   interface Window {
-    __PW_READER__?: Partial<ReaderBootConfig> & Partial<Record<keyof ReaderEmbedOptions, unknown>>;
+    __PW_READER__?: Partial<ReaderBootConfig> &
+      Partial<Record<keyof ReaderEmbedOptions, unknown>> &
+      Partial<Record<(typeof STAGE_URL_PARAMS)[number], unknown>>;
   }
 }
 
@@ -94,7 +107,29 @@ export function readEmbedOptions(win: Window): ReaderEmbedOptions {
   if (purchaseUi) out.purchaseUi = purchaseUi;
   const nonce = parseBridgeNonce(injected['bridgeNonce']) ?? parseBridgeNonce(params.get('bridge'));
   if (nonce) out.bridgeNonce = nonce;
+  // Stage mode: each parameter the server injected wins over the URL's (`stage: false` keeps the reader).
+  const stageParams = new URLSearchParams();
+  for (const key of STAGE_URL_PARAMS) {
+    const given = injected[key];
+    const value = typeof given === 'boolean' ? (given ? '1' : '0') : typeof given === 'string' ? given : params.get(key);
+    if (value !== null) stageParams.set(key, value);
+  }
+  const stage = parseStageOptions(stageParams);
+  if (stage) out.stage = stage;
   return out;
+}
+
+/**
+ * The work's public address for the end card of a reading (QR code and short
+ * link): the page's canonical URL, which the reader server renders (an
+ * edition's carries its `?lang=`), else the page's own address without its
+ * query. None on a review link: its canonical URL is the private link itself,
+ * which a QR code on a projector would hand to the whole room.
+ */
+export function stageEndCardUrl(doc: Document, location: Pick<Location, 'origin' | 'pathname'>, mode: ReaderMode): string | undefined {
+  if (mode === 'review') return undefined;
+  const canonical = doc.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href;
+  return canonical && /^https?:\/\//.test(canonical) ? canonical : `${location.origin}${location.pathname}`;
 }
 
 /**

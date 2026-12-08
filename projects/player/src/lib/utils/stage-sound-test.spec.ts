@@ -1,4 +1,5 @@
-import { STAGE_TEST_TONE_MS, stageSoundTestSource, stageTestToneUrl, stageTestToneWav } from './stage-sound-test';
+import { stageSoundTestSource } from './stage-sound-test';
+import { STAGE_TEST_TONE_MS, stageTestToneUrl, stageTestToneWav } from './stage-test-tone';
 import type { PanelWaveManifest } from '../types';
 
 /** One chapter, 3 s per panel: p1 0–3, p2 3–6, p3 6–9, p4 9–12 (one page). */

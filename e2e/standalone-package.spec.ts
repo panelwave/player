@@ -281,6 +281,39 @@ test.describe('standalone player package', () => {
     expect(await lettering.evaluate((el) => el.getAnimations().length)).toBe(0);
   });
 
+  test('a live reading runs from disk: start screen, steps, then the reader where it ended; no chunk file is asked for', async ({ page }) => {
+    const errors: string[] = [];
+    const scripts: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('request', (request) => {
+      if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname.split('/').pop() ?? '');
+    });
+    page.on('dialog', (dialog) => void dialog.accept());
+    const { dir, base } = buildPackage({ config: { showCover: false, stage: { endCard: { url: 'https://read.panelwave.org/acme/e2e' } } } });
+    cleanup.push(base);
+
+    await page.goto(pathToFileURL(join(dir, 'index.html')).href);
+    const start = page.locator('pw-stage pw-stage-start [data-stage-start]');
+    await expect(start).toBeEnabled({ timeout: 30_000 });
+    await start.click();
+    await expect(page.locator('pw-stage-start')).toHaveCount(0);
+    await expect(page.locator('pw-stage .t-frame [data-layer-id="ly-pA-bg"]')).toBeVisible();
+    await page.waitForTimeout(300); // the clicker bounce guard
+    await page.keyboard.press('PageDown');
+    await expect(page.locator('pw-stage .t-frame [data-layer-id="ly-pB-bg"]')).toBeVisible();
+    await expect(page.locator('pw-stage .t-frame-leave')).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('PageDown'); // past the last panel: the end card, with the work's link
+    await expect(page.locator('pw-stage .pw-stage-end')).toContainText('read.panelwave.org/acme/e2e');
+
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('pw-stage')).toHaveCount(0);
+    await expect(page.locator('pw-player-shell .t-frame [data-layer-id="ly-pB-bg"]')).toBeVisible();
+    expect([...scripts].sort()).toEqual(['main.js', 'panelwave.js', 'polyfills.js']);
+    expect(errors).toEqual([]);
+  });
+
   test('?locale= picks a work locale', async ({ page }) => {
     const { dir, base } = buildPackage();
     cleanup.push(base);

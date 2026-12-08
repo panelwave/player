@@ -50,6 +50,7 @@ Config (`PANELWAVE_CONFIG` / `panelwave.config.json`), all optional:
 | `chapters` | — | Per-chapter embed defaults `{ autoplay?, poster? }`, keyed by chapter id or uuid (see below) |
 | `print` | `false` | Static print render: implies no cover, no toolbar, page view and reduced motion, and adds the class `pw-print` to `<html>` for a print stylesheet. The CMS PDF export prints every page this way. |
 | `printOptions` | — | Only with `print`: how content widgets print — `{ widgets: 'qr' \| 'card' \| 'hide', linkBase: '<reader URL>', attachments: { '<file id>': <page> } }`, see [CONTENT_WIDGETS.md](CONTENT_WIDGETS.md#print-renders). |
+| `stage` | — | Stage mode for live readings: `true` or stage options (`StageOptions`, e.g. `{ "steps": "pages", "endCard": { "url": "<reader URL>" } }`) — see below. Never with `print`. |
 
 Start language, first match wins: `?locale=` (or `?lang=`) in the URL, the
 config's `locale`, `meta.default_locale`. Matching accepts the language alone
@@ -78,6 +79,27 @@ the chapters' embed settings); the URL wins:
 
 ```json
 { "chapters": { "ch-2": { "autoplay": true, "poster": "assets/posters/ch-2.webp" } } }
+```
+
+### Stage mode (live readings)
+
+With `stage` in the config, or `?stage=1` in the URL, the page shows the work
+as a display for a live reading (`pw-stage`, [STAGE_MODE.md](STAGE_MODE.md)):
+no balloons and no reader UI, the presenter clicks through panels or pages
+with a clicker, the keyboard or a tap, music and sound effects play. It opens
+on the start screen (preload, checks, sound test); `Escape` twice leaves the
+stage for the reader at the position the reading reached. Everything is in
+the package, so a reading runs offline from disk.
+
+URL parameters refine the config's options: `steps=panels|pages|page-then-panels`,
+`to=<page or panel id>` (last step), `motion=full|calm|none`, `loop=1` (booth
+loop), and `?page=` / `?panel=` for the first step; `?stage=0` turns a
+config's stage off. The CMS export writes the config's `stage` (with the
+work's reader URL as `endCard.url` for the end card's QR code) into the
+package's `stage.html`.
+
+```json
+{ "stage": { "steps": "pages", "endCard": { "url": "https://read.panelwave.org/acme/night-shift" } } }
 ```
 
 The page title is whatever `index.html` says; if it still carries the

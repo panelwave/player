@@ -21,6 +21,9 @@
  *      whose sounds carry no attribution never requests it, and a work with
  *      one requests it when the reader opens the sheet — a component the
  *      host's build links, created at run time.
+ *   6. So does stage mode (live readings): the host renders `pw-stage` for
+ *      `?stage=1`; reading never requests the stage chunk, the stage loads
+ *      it once and opens on its start screen.
  *
  * The app is set up exactly as the package README describes (providers via
  * provideTranslateService, which ngx-translate 17 and 18 both have, i18n
@@ -186,25 +189,34 @@ export const appConfig: ApplicationConfig = {
   writeFileSync(
     join(appDir, 'src', 'app', 'app.ts'),
     `import { Component } from '@angular/core';
-import { PlayerShellComponent, type PlayerPanelChangeEvent } from '@panelwave/player';
+import { PlayerShellComponent, StageComponent, type PlayerPanelChangeEvent } from '@panelwave/player';
 
 @Component({
   selector: 'app-root',
-  imports: [PlayerShellComponent],
+  imports: [PlayerShellComponent, StageComponent],
   template: \`
-    <pw-player-shell
-      [manifestUrl]="manifestUrl"
-      locale="en-US"
-      initialViewMode="panel"
-      [showToolbar]="true"
-      (ready)="flag('pwReady', 'true')"
-      (panelChange)="onPanel($event)"
-      (error)="flag('pwError', $event.message)" />
+    @if (stage) {
+      <pw-stage
+        [manifestUrl]="manifestUrl"
+        locale="en-US"
+        (ready)="flag('pwStageReady', 'true')"
+        (error)="flag('pwError', $event.message)" />
+    } @else {
+      <pw-player-shell
+        [manifestUrl]="manifestUrl"
+        locale="en-US"
+        initialViewMode="panel"
+        [showToolbar]="true"
+        (ready)="flag('pwReady', 'true')"
+        (panelChange)="onPanel($event)"
+        (error)="flag('pwError', $event.message)" />
+    }
   \`,
   styles: \`:host { display: block; height: 100dvh; }\`,
 })
 export class App {
   readonly manifestUrl = new URLSearchParams(location.search).get('manifest') ?? 'sample-manifest.json';
+  readonly stage = new URLSearchParams(location.search).get('stage') === '1';
   private panelChanges = 0;
   onPanel(e: PlayerPanelChangeEvent) {
     this.flag('pwChapter', e.chapter.id);
@@ -272,10 +284,13 @@ export class App {
   // 5c. So must the "Sound credits" sheet.
   step('looking for the sound-credits chunk');
   const creditsChunk = findLazyChunk(browserDir, SOUND_CREDITS_MARKER, 'the "Sound credits" sheet');
+  // 5d. And stage mode.
+  step('looking for the stage chunk');
+  const stageChunk = findLazyChunk(browserDir, STAGE_MARKER, 'stage mode (pw-stage-show)');
 
   // 6. Render it.
   step('rendering in headless Chromium');
-  const rendered = await renderCheck(browserDir, sfxChunk.file, creditsChunk.file);
+  const rendered = await renderCheck(browserDir, sfxChunk.file, creditsChunk.file, stageChunk.file);
 
   const summary = {
     angular: versionOf('@angular/core'),
@@ -288,6 +303,7 @@ export class App {
     browserJsKB: Math.round(jsBytes / 1024),
     sfxChunk: `${sfxChunk.file} (${sfxChunk.bytes} B, lazy)`,
     soundCreditsChunk: `${creditsChunk.file} (${creditsChunk.bytes} B, lazy)`,
+    stageChunk: `${stageChunk.file} (${stageChunk.bytes} B, lazy)`,
     ...rendered,
     screenshot,
   };
@@ -302,6 +318,9 @@ const SFX_ENGINE_MARKER = 'class="pw-sfx-';
 
 /** A string only the "Sound credits" sheet has: the id of its heading. */
 const SOUND_CREDITS_MARKER = 'pw-sound-credits-title';
+
+/** A string only the stage chunk has: the selector of its start screen. */
+const STAGE_MARKER = 'pw-stage-start';
 
 /**
  * The file of the host's build that holds a part of the library that is
@@ -338,10 +357,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 /**
  * Serve the built app, drive it with Playwright, and screenshot it.
- * `sfxChunkFile`, `creditsChunkFile`: the lazy chunks of the build that hold
- * the sound-effect lettering and the "Sound credits" sheet.
+ * `sfxChunkFile`, `creditsChunkFile`, `stageChunkFile`: the lazy chunks of
+ * the build that hold the sound-effect lettering, the "Sound credits" sheet
+ * and stage mode.
  */
-async function renderCheck(root, sfxChunkFile, creditsChunkFile) {
+async function renderCheck(root, sfxChunkFile, creditsChunkFile, stageChunkFile) {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.png': 'image/png', '.svg': 'image/svg+xml' };
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -372,10 +392,12 @@ async function renderCheck(root, sfxChunkFile, creditsChunkFile) {
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     let sfxChunkRequests = 0;
     let creditsChunkRequests = 0;
+    let stageChunkRequests = 0;
     page.on('request', (request) => {
       const path = new URL(request.url()).pathname;
       if (path.endsWith(`/${sfxChunkFile}`)) sfxChunkRequests++;
       if (path.endsWith(`/${creditsChunkFile}`)) creditsChunkRequests++;
+      if (path.endsWith(`/${stageChunkFile}`)) stageChunkRequests++;
     });
     // The sample manifest's art lives on picsum.photos; keep the test hermetic.
     await page.route((u) => u.hostname !== '127.0.0.1', (route) =>
@@ -452,6 +474,20 @@ async function renderCheck(root, sfxChunkFile, creditsChunkFile) {
     await page.screenshot({ path: screenshot.replace(/\.png$/, '-credits.png') });
     await page.keyboard.press('Escape');
     await creditsSheet.waitFor({ state: 'detached', timeout: 5_000 });
+    await failIfProblems();
+
+    // Reading never asked for the stage chunk; the stage loads it once and opens on its start screen.
+    if (stageChunkRequests) problems.push(`reading requested the stage chunk ${stageChunkFile}`);
+    await page.goto(`${url}?stage=1`);
+    const startButton = page.locator('pw-stage pw-stage-start [data-stage-start]');
+    await startButton.waitFor({ state: 'visible', timeout: 30_000 });
+    await page.waitForFunction(() => document.documentElement.dataset['pwStageReady'] === 'true', null, { timeout: 15_000 });
+    if (stageChunkRequests !== 1) problems.push(`the stage requested its chunk ${stageChunkRequests} times, expected once`);
+    result.stage = (await page.locator('pw-stage-start #pw-stage-start-title').innerText()).trim();
+    if (!result.stage) problems.push('the stage start screen names no work');
+    if ((await startButton.innerText()).trim() !== 'Start') problems.push('the stage start screen is not translated (i18n assets out of date?)');
+    await settle();
+    await page.screenshot({ path: screenshot.replace(/\.png$/, '-stage.png') });
     await failIfProblems();
 
     // Optional second manifest (e.g. one with speech bubbles): loads, renders balloons, no errors.

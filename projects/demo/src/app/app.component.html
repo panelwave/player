@@ -71,11 +71,12 @@
             [stage]="stage"
             [entitlementAdapter]="entitlementAdapter"
             [entitlementSnapshot]="entitlementSnapshot"
-            [initialPageId]="start.pageId"
-            [initialPanelId]="initialPanelId"
+            [initialPageId]="stageAt ? stageAt.pageId : start.pageId"
+            [initialPanelId]="stageAt ? stageAt.panelId : initialPanelId"
             [chapterScope]="chapterScope"
             [themeOverride]="themeOverride"
             (ready)="onPlayerReady()"
+            (locationChange)="onLocationChange($event)"
             (stageStep)="onShellEvent('stageStep', $event)"
             (stageEnd)="onShellEvent('stageEnd', {})"
             (stageExit)="onStageExit()"
@@ -131,6 +132,8 @@
         [panelChanges]="panelChanges"
         [debugOverlay]="debugOverlay"
         (debugOverlayChange)="debugOverlay = $event"
+        [stage]="!!stage"
+        (stageChange)="setStage($event)"
         (clearEvents)="events = []" />
     }
   </div>

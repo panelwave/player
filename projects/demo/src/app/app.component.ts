@@ -65,8 +65,8 @@ export class AppComponent implements OnInit, OnDestroy {
   /** View to open in (`?view=panel|page` or the embed config's `initialViewMode`); default: the shell's. */
   initialViewMode?: 'page' | 'panel';
 
-  /** Position a shared link opens (`?page=` / `?panel=`), as in the reader. */
-  readonly start = parseLocationSearch(window.location.search);
+  /** Position a shared link opens (`?page=` / `?panel=`), as in the reader; where the reader reopens after a stage. */
+  start = parseLocationSearch(window.location.search);
 
   /** Panel to open at: the embed config's `initialPanelId`, else `?panel=`. */
   initialPanelId?: string = this.start.panelId;
@@ -77,9 +77,12 @@ export class AppComponent implements OnInit, OnDestroy {
   /**
    * Stage mode (live readings): `?stage=1` (with `steps=`, `to=`, `motion=`,
    * `loop=`) shows the work with `pw-stage` instead of the reader — used by
-   * the E2E suite. `Escape` leaves the stage for the reader.
+   * the E2E suite, and the dev tools' *Stage* switch. `Escape` leaves the
+   * stage for the reader.
    */
   stage: StageOptions | null = parseStageOptions(window.location.search);
+  /** Where the reader was when the stage was switched on (null: where the link or the embed config points). */
+  stageAt: { pageId?: string; panelId?: string } | null = null;
 
   /** Toolbar in embed mode (protocol v2 `showToolbar`); the demo itself always shows it. */
   embedShowToolbar = false;
@@ -805,7 +808,33 @@ export class AppComponent implements OnInit, OnDestroy {
   /** `Escape` on stage: back to the reader. */
   onStageExit(): void {
     this.log('stageExit', {});
-    this.stage = null;
+    this.setStage(false);
+  }
+
+  /**
+   * The dev tools' *Stage* switch (and leaving the stage): the work moves
+   * between reader and stage at the position the address bar holds, and the
+   * address gains or loses `stage=1`, so a reload keeps the choice.
+   */
+  setStage(on: boolean): void {
+    if (on === !!this.stage) return;
+    const url = new URL(window.location.href);
+    const here = this.embedMode ? null : parseLocationSearch(url.search);
+    if (on) {
+      if (here) this.stageAt = here;
+      this.stage = parseStageOptions(true);
+      url.searchParams.set('stage', '1');
+    } else {
+      this.stage = null;
+      for (const key of ['stage', 'steps', 'to', 'motion', 'loop', 'role']) url.searchParams.delete(key);
+      if (here) {
+        this.start = here;
+        this.initialPanelId = here.panelId;
+      }
+    }
+    if (!this.embedMode && url.href !== window.location.href) {
+      window.history.replaceState(window.history.state, '', url.href);
+    }
   }
 
   onError(error: Error) {

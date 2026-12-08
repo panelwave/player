@@ -341,6 +341,62 @@ describe('ReaderComponent', () => {
     });
   });
 
+  describe('stage mode (live readings)', () => {
+    let originalUrl: string;
+
+    beforeEach(() => {
+      originalUrl = window.location.href;
+    });
+
+    afterEach(() => {
+      window.history.replaceState(window.history.state, '', originalUrl);
+    });
+
+    it('shows the work with pw-stage instead of the reader, the end card pointing at the work', () => {
+      window.history.replaceState(null, '', '/team/work?stage=1&steps=pages&panel=a');
+      const fixture = setup({ manifestUrl: 'https://x/m.json', embed: false });
+      expect(fixture.componentInstance.stage()).toEqual({ steps: 'pages', endCard: { url: `${window.location.origin}/team/work` } });
+      http.expectOne('https://x/m.json').flush(validManifest());
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const stage = el.querySelector('pw-stage');
+      expect(stage?.classList).toContain('pw-reader-shell');
+      expect(el.querySelector(':scope > pw-player-shell')).toBeNull();
+    });
+
+    it('puts no link on the end card of a review link', () => {
+      window.history.replaceState(null, '', '/s/token?stage=1');
+      const fixture = setup({ manifestUrl: 'https://x/m.json', embed: false, mode: 'review' });
+      expect(fixture.componentInstance.stage()).toEqual({ endCard: {} });
+      http.expectOne('https://x/m.json').flush(validManifest());
+    });
+
+    it('turns into the reader where the reading was when the stage is left', () => {
+      window.history.replaceState(null, '', '/team/work?stage=1&steps=pages&lang=de-DE');
+      const fixture = setup({ manifestUrl: 'https://x/m.json', embed: false });
+      http.expectOne('https://x/m.json').flush(validManifest());
+      fixture.detectChanges();
+      fixture.componentInstance.onLocationChange({ view: 'panel', chapterId: 'c', panelId: 'a' });
+      expect(window.location.search).toBe('?stage=1&steps=pages&lang=de-DE&panel=a'); // the address follows the reading
+
+      fixture.componentInstance.onStageExit();
+      fixture.detectChanges();
+      expect(window.location.search).toBe('?lang=de-DE&panel=a');
+      expect(fixture.componentInstance.stage()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('pw-stage')).toBeNull();
+      expect(shellOf(fixture).initialPanelId).toBe('a');
+    });
+
+    it('shows the error state when the stage cannot be loaded', () => {
+      window.history.replaceState(null, '', '/team/work?stage=1');
+      const fixture = setup({ manifestUrl: 'https://x/m.json', embed: false });
+      http.expectOne('https://x/m.json').flush(validManifest());
+      fixture.componentInstance.onStageError();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('This work could not be loaded.');
+    });
+  });
+
   it('shows "Nothing to read here." without a manifest URL', () => {
     const fixture = setup(undefined);
     expect(fixture.nativeElement.textContent).toContain('Nothing to read here.');

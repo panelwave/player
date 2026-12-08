@@ -1,5 +1,18 @@
 @switch (state()) {
   @case ('ready') {
+    @if (stage(); as stageOptions) {
+    <pw-stage
+      class="pws-shell"
+      [manifest]="manifest() ?? undefined"
+      [locale]="locale()"
+      [stage]="stageOptions"
+      [initialPageId]="pageId()"
+      [initialPanelId]="panelId()"
+      [chapterScope]="chapterScope()"
+      [imageCacheBudgetMb]="imageCacheBudgetMb()"
+      (locationChange)="onStageMoved($event)"
+      (stageExit)="onStageExit()" />
+    } @else {
     <pw-player-shell
       class="pws-shell"
       [manifest]="manifest() ?? undefined"
@@ -18,6 +31,7 @@
       [purchaseUi]="purchaseUi()"
       [hostFullscreen]="hostFullscreen()"
       (localeChange)="onLocaleChange($event)" />
+    }
   }
   @case ('loading') {
     <div class="pws-state" role="status" aria-live="polite">

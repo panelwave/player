@@ -1,4 +1,4 @@
-import { readBootConfig, readEmbedOptions } from './boot-config';
+import { readBootConfig, readEmbedOptions, stageEndCardUrl } from './boot-config';
 
 function fakeWin(search: string, injected?: unknown): Window {
   return { location: { search }, __PW_READER__: injected } as unknown as Window;
@@ -136,5 +136,43 @@ describe('readEmbedOptions', () => {
       channel: 'roadbeat', listing: '11111111-2222-3333-4444-555555555555', track: true, purchaseUi: 'link_out',
     });
     expect(readEmbedOptions(fakeWin('', { manifestUrl: 'i.json', channel: 'Not A Key', listing: 'x' }))).toEqual({});
+  });
+
+  it('reads stage mode (live readings) from the URL', () => {
+    expect(readEmbedOptions(fakeWin('?stage=1&steps=pages&to=ch1-p012&motion=calm&loop=1&page=pg-2'))).toEqual({
+      stage: { steps: 'pages', range: { to: { id: 'ch1-p012' } }, motion: 'calm', loop: true },
+    });
+    expect(readEmbedOptions(fakeWin('?steps=pages&to=ch1-p012'))).toEqual({}); // no stage=1: the reader
+    expect(readEmbedOptions(fakeWin('?stage=1&steps=wild&to=%3Cscript%3E'))).toEqual({ stage: {} });
+  });
+
+  it("lets the server's stage values win, the URL fills the rest", () => {
+    expect(readEmbedOptions(fakeWin('?steps=pages&motion=none', { manifestUrl: 'i.json', stage: true, steps: 'panels', to: 'p9' }))).toEqual({
+      stage: { steps: 'panels', range: { to: { id: 'p9' } }, motion: 'none' },
+    });
+    expect(readEmbedOptions(fakeWin('?stage=1', { manifestUrl: 'i.json', stage: false }))).toEqual({});
+  });
+});
+
+describe('stageEndCardUrl', () => {
+  const at = { origin: 'https://read.example', pathname: '/team/work' };
+  let link: HTMLLinkElement | null = null;
+
+  afterEach(() => link?.remove());
+
+  it("is the page's canonical URL (an edition's carries its language)", () => {
+    link = document.createElement('link');
+    link.rel = 'canonical';
+    link.href = 'https://read.panelwave.org/team/work?lang=de-DE';
+    document.head.appendChild(link);
+    expect(stageEndCardUrl(document, at, 'read')).toBe('https://read.panelwave.org/team/work?lang=de-DE');
+  });
+
+  it("falls back to the page's own address without its query", () => {
+    expect(stageEndCardUrl(document, at, 'read')).toBe('https://read.example/team/work');
+  });
+
+  it('is none on a review link (its canonical URL is the private link)', () => {
+    expect(stageEndCardUrl(document, at, 'review')).toBeUndefined();
   });
 });
