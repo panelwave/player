@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { openPlayer, expectPanel, stubManifest } from './helpers/player';
+import { expectStagePanel, openStage, settled, stageKey } from './helpers/stage';
 import { animationsManifest } from './fixtures/animations-manifest';
 
 /**
@@ -130,5 +131,56 @@ test.describe('panel animations', () => {
     await expect
       .poll(() => computed(page.locator('.panel-container[data-panel-id="pSlide"] [data-layer-id="ly-caption"]'), 'opacity'))
       .toBe('1');
+  });
+});
+
+/**
+ * Stage mode (live readings, concept §7.2): a panel without a camera move of
+ * its own drifts slowly (24 s ease-out, at most ~8.7 % zoom on Full, ~5 % on
+ * Calm); an authored camera move plays as authored; motion None stands still.
+ * pSlide has keyframes but no camera move, pCamera an authored push-in.
+ */
+test.describe('stage drift', () => {
+  test.beforeEach(async ({ page }) => {
+    await stubManifest(page, animationsManifest);
+  });
+
+  /** The camera scale of the shown panel, sampled `ms` apart: the drift moves on. */
+  const drifting = async (page: Page, ms = 800): Promise<[number, number]> => {
+    const first = (await matrixOf(camera(page))).scale;
+    await page.waitForTimeout(ms);
+    return [first, (await matrixOf(camera(page))).scale];
+  };
+
+  test('Full: a panel without a camera move drifts; an authored move plays as authored', async ({ page }) => {
+    await openStage(page);
+    await expectStagePanel(page, 'pSlide');
+    await expect.poll(async () => (await matrixOf(camera(page))).scale).toBeGreaterThan(1.001);
+    const [a, b] = await drifting(page);
+    expect(b).not.toBeCloseTo(a, 4);
+    expect(Math.max(a, b)).toBeLessThanOrEqual(1 / 0.92 + 1e-3);
+    // Keyframes on the same panel still reach their end state.
+    await expect.poll(() => computed(layer(page, 'ly-caption'), 'opacity')).toBe('1');
+
+    await settled(page);
+    await stageKey(page, 'ArrowRight');
+    await expectStagePanel(page, 'pCamera');
+    // The authored push-in to a half-size rect: scale 2 at its end (600 ms), no drift on top.
+    await expect.poll(async () => (await matrixOf(camera(page))).scale).toBeCloseTo(2, 2);
+  });
+
+  test('Calm: a smaller drift', async ({ page }) => {
+    await openStage(page, 'motion=calm');
+    await expectStagePanel(page, 'pSlide');
+    await expect.poll(async () => (await matrixOf(camera(page))).scale).toBeGreaterThan(1.001);
+    const [a, b] = await drifting(page);
+    expect(Math.max(a, b)).toBeLessThanOrEqual(1 / 0.95 + 1e-3);
+  });
+
+  test('None: the picture stands still', async ({ page }) => {
+    await openStage(page, 'motion=none');
+    await expectStagePanel(page, 'pSlide');
+    await page.waitForTimeout(1000);
+    expect((await matrixOf(camera(page))).scale).toBe(1);
   });
 });

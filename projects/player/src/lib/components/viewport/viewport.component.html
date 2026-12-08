@@ -3,6 +3,9 @@
   [class]="getViewModeClass()"
   [class.reduced-motion]="reducedMotion"
   [class.interactive]="interactive"
+  [class.pw-view-enter]="viewEntering"
+  [style.--pw-view-enter-duration]="viewEnterDuration"
+  [style.--pw-view-enter-easing]="viewEnterEasing"
   [style.background-color]="getViewportBackground()"
   role="region"
   [attr.aria-label]="viewMode === 'page' ? 'Page viewport' : 'Panel viewport'"
@@ -26,13 +29,14 @@
       <!-- Outgoing panel during a manifest edge transition -->
       @if (leavingPanel) {
         <div [class]="'t-frame-leave ' + leaveAnimationClass" aria-hidden="true">
-          <!-- The outgoing panel holds the end state of its animation. -->
+          <!-- The outgoing panel holds the end state of its animation (stage: where its drift was). -->
           <div class="panel-container"
                [style.width.px]="panelBox?.width"
                [style.height.px]="panelBox?.height"
-               [pwPanelAnimation]="leavingPanel.animations"
+               [pwPanelAnimation]="leavingAnimations"
                [pwPanelAnimationKey]="leavingPanelId || ''"
-               [pwPanelAnimationStatic]="true">
+               [pwPanelAnimationStatic]="true"
+               [pwPanelAnimationHoldMs]="leavingHoldMs">
             <div class="pw-panel-camera">
               @if (isLocked(leavingPanel, leavingPanelId)) {
                 <pw-locked-panel-placeholder></pw-locked-panel-placeholder>
@@ -81,7 +85,7 @@
           <div class="panel-container" tabindex="0"
                [style.width.px]="panelBox?.width"
                [style.height.px]="panelBox?.height"
-               [pwPanelAnimation]="panel.animations"
+               [pwPanelAnimation]="panelAnimations"
                [pwPanelAnimationKey]="currentPanelId || ''"
                [pwPanelAnimationReducedMotion]="reducedMotion"
                [pwBubbleClock]="panel"

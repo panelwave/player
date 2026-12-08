@@ -12,7 +12,8 @@ import { PanelAnimationDirective } from './panel-animation.directive';
       [pwPanelAnimation]="animations"
       [pwPanelAnimationKey]="key"
       [pwPanelAnimationReducedMotion]="reducedMotion"
-      [pwPanelAnimationStatic]="isStatic">
+      [pwPanelAnimationStatic]="isStatic"
+      [pwPanelAnimationHoldMs]="holdMs">
       <div class="pw-panel-camera">
         <div data-layer-id="l1" class="layer"></div>
         <div data-layer-id="l2" class="layer"></div>
@@ -26,6 +27,7 @@ class HostComponent {
   key = 'p1';
   reducedMotion = false;
   isStatic = false;
+  holdMs: number | null = null;
 }
 
 describe('PanelAnimationDirective', () => {
@@ -237,6 +239,31 @@ describe('PanelAnimationDirective', () => {
     expect(translateX('l1')).toBe(0);
     expect(frames.size).toBe(0);
     expect(observerCallback).toBeNull();
+  });
+
+  it('holds the state at pwPanelAnimationHoldMs when static (stage: the outgoing panel stays put)', () => {
+    host.animations = fade;
+    host.isStatic = true;
+    host.holdMs = 250;
+    fixture.detectChanges();
+    flushFrame(0);
+    expect(Number(layer('l1').style.opacity)).toBeCloseTo(0.25, 2);
+    expect(translateX('l1')).toBe(-150);
+    expect(frames.size).toBe(0);
+
+    // Past the end: the end state.
+    host.holdMs = 5000;
+    fixture.detectChanges();
+    flushFrame(0);
+    expect(layer('l1').style.opacity).toBe('1');
+  });
+
+  it('ignores the hold time unless static', () => {
+    host.animations = fade;
+    host.holdMs = 250;
+    fixture.detectChanges();
+    flushFrame(0); // start-state frame, as without a hold
+    expect(layer('l1').style.opacity).toBe('0');
   });
 
   it('shows the start state, then animates once the panel is visible', () => {

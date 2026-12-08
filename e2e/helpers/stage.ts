@@ -15,9 +15,9 @@ export async function openStage(page: Page, query = ''): Promise<void> {
   await expect(page.locator('pw-stage .player-shell.pw-on-stage')).toBeVisible({ timeout: 30_000 });
 }
 
-/** No transition is running (panel view or page view) and the bounce window has passed. */
+/** No transition is running (panel view, page view, a view switch) and the bounce window has passed. */
 export async function settled(page: Page): Promise<void> {
-  await expect(page.locator('pw-stage .t-frame-leave, pw-stage .pt-frame-leave')).toHaveCount(0);
+  await expect(page.locator('pw-stage .t-frame-leave, pw-stage .pt-frame-leave, pw-stage .pw-view-enter')).toHaveCount(0);
   await page.waitForTimeout(300);
 }
 
