@@ -20,6 +20,9 @@ semver. The reader-facing product changelog lives on the docs site
     the current panel is described; leaving it stops the description; a
     language switch reads the panel again. It plays on the new
     `description` bus, which the Voices toggle does not mute.
+  - **Other audio of role `description`** (a `Panel.audio` track, a timeline
+    track) plays on that bus too, and Describe panels mutes the bus while
+    off, so it is heard only with the toggle on, as the schema says.
   - **Describe panels** toggle in the toolbar and the settings sheet, offered
     when the work sets `ui.controls.showDescriptionsToggle`; it starts from
     `settings.ui.descriptionsDefault` (off) and keeps the reader's choice

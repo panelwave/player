@@ -163,7 +163,7 @@ export interface Panel {
  * Manifest audio role (schema `AudioTrack.role`). `ui` plays on the SFX bus,
  * `none` (the schema default) on the music bus.
  */
-export type PanelAudioRole = 'ambient' | 'music' | 'voiceover' | 'sfx' | 'ui' | 'none';
+export type PanelAudioRole = 'ambient' | 'music' | 'voiceover' | 'sfx' | 'ui' | 'none' | 'description';
 
 /**
  * Panel-scoped audio track (schema `AudioTrack`, `panels.<id>.audio[]`).

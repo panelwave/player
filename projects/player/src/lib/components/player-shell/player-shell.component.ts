@@ -2831,6 +2831,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.audioEngine.setMasterMuted(!this.audioEnabled);
     this.audioEngine.setRoleMuted('sfx', !this.sfxEnabled);
     this.audioEngine.setRoleMuted('voiceover', !this.voicesEnabled);
+    this.audioEngine.setRoleMuted('description', !this.descriptionsEnabled);
     this.bubbleVoice.setEnabled(this.voicesEnabled);
     this.panelDescription.setEnabled(this.descriptionsEnabled);
   }

@@ -1032,10 +1032,13 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       priv().initializeAudioPreferences(null);
       expect(shell.descriptionsEnabled).toBe(false);
       expect(descriptions.setEnabled).toHaveBeenCalledWith(false);
+      // Any audio of role description (a panel's, a timeline track's) is silent while off.
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('description', true);
 
       priv().initializeAudioPreferences({ settings: { ui: { descriptionsDefault: true } } } as Partial<PanelWaveManifest>);
       expect(shell.descriptionsEnabled).toBe(true);
       expect(descriptions.setEnabled).toHaveBeenCalledWith(true);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('description', false);
     });
 
     it('a Describe-panels choice the reader made wins over descriptionsDefault', () => {

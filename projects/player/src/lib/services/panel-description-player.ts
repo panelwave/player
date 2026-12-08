@@ -23,7 +23,8 @@
  * - **The language** picks the take like a balloon's; switching it plays the
  *   current panel's description again in the new one (also when it had ended:
  *   the switch re-reads the panel, as it does the balloons' lines).
- * - It plays on the `description` bus, which the Voices toggle does not mute.
+ * - It plays on the `description` bus, which the Voices toggle does not mute;
+ *   Describe panels mutes it while off.
  *   A take refused before the first user gesture (autoplay policy) does not
  *   hold the panel: its clock starts, and the description plays on the gesture.
  */

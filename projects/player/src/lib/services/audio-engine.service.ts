@@ -11,7 +11,8 @@ import type { SequenceAudioTrack } from '../types';
 /**
  * Audio role/bus type. `description` (schema 1.19) carries spoken panel
  * descriptions: a bus of its own, so the Voices toggle (which mutes
- * `voiceover`) does not silence them.
+ * `voiceover`) does not silence them. Describe panels mutes it while off, so
+ * any audio of that role (a panel's, a timeline track's) plays only with it on.
  */
 export type AudioRole = 'ambient' | 'music' | 'voiceover' | 'sfx' | 'description';
 

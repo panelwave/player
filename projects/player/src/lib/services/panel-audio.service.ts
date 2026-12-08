@@ -68,8 +68,9 @@ export const PANEL_AUDIO_WARM_MAX = 4;
 
 /**
  * Map a manifest role onto an engine bus. `ui` sounds share the SFX bus so
- * the SFX toggle covers them; `none` (the schema default) goes to the music
- * bus, which only the master Audio toggle silences.
+ * the SFX toggle covers them; `description` (schema 1.19) plays on its own
+ * bus, which Describe panels silences while off; `none` (the schema default)
+ * goes to the music bus, which only the master Audio toggle silences.
  */
 export function busForRole(role: PanelAudioRole | undefined): AudioRole {
   switch (role) {
@@ -77,6 +78,7 @@ export function busForRole(role: PanelAudioRole | undefined): AudioRole {
     case 'music':
     case 'voiceover':
     case 'sfx':
+    case 'description':
       return role;
     case 'ui':
       return 'sfx';
