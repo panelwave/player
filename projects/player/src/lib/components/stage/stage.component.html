@@ -1,6 +1,7 @@
 <div
   class="pw-stage"
   [class.is-ended]="ended"
+  [class.is-waiting]="context.waiting"
   role="region"
   [attr.aria-label]="t('stage_label')"
   (pointerdown)="onPointerDown($event)"
@@ -25,26 +26,75 @@
     [themeOverride]="themeOverride"
     (ready)="onShellReady()"
     (locationChange)="onShellMoved()"
+    (ageVerified)="onAgeVerified()"
     (error)="error.emit($event)">
   </pw-player-shell>
+
+  <!-- Start screen (soundcheck): before the story, nothing drawn or heard under it. -->
+  @if (startScreenUp) {
+    <pw-stage-start
+      [workTitle]="workTitle"
+      [creators]="creators"
+      [coverUrl]="coverUrl"
+      [settings]="context.settings"
+      [live]="context.live"
+      [report]="report"
+      [skippedInteractions]="skippedInteractions"
+      [startOptions]="startOptions"
+      [startValue]="startValue"
+      [formats]="formats"
+      [progress]="progress"
+      [fullscreenAvailable]="fullscreenAvailable"
+      [soundTesting]="soundTesting"
+      [level]="level"
+      (start)="start()"
+      (choose)="onChoose($event)"
+      (startAt)="onStartAt($event)"
+      (volume)="onVolume($event)"
+      (soundTest)="toggleSoundTest()"
+      (coverOnly)="showCoverOnly()"
+      (ageCheck)="onAgeCheck()"
+      (retry)="onRetry()">
+    </pw-stage-start>
+  }
+
+  <!-- Cover card (C, or "Show cover only" while the room fills): any key or click lifts it. -->
+  @if (coverUp) {
+    <div class="pw-stage-cover" role="img" [attr.aria-label]="workTitle">
+      @if (coverUrl) {
+        <img [src]="coverUrl" alt="" />
+      } @else {
+        <h1 class="pw-stage-cover-title">{{ workTitle }}</h1>
+      }
+    </div>
+  }
 
   <!-- Curtain: black, music ducked (B / .); any key or click lifts it. -->
   <div class="pw-stage-curtain" [class.is-down]="context.live.curtain" aria-hidden="true"></div>
 
   <!-- End card (the range is over); previous goes back into the story. -->
   @if (ended) {
-    <div class="pw-stage-end" role="status">
-      <p class="pw-stage-end-label">{{ t('the_end') }}</p>
-      @if (workTitle) {
-        <h1 class="pw-stage-end-title">{{ workTitle }}</h1>
-      }
-      <p class="pw-stage-end-made">{{ t('made_with') }}</p>
-    </div>
+    @if (endCard; as card) {
+      <pw-stage-end-card
+        [workTitle]="workTitle"
+        [creators]="creators"
+        [coverUrl]="coverUrl"
+        [url]="card.url"
+        [linkLabel]="card.label"
+        [credits]="credits">
+      </pw-stage-end-card>
+    } @else {
+      <div class="pw-stage-blank" aria-hidden="true"></div>
+    }
   }
 
   <!-- Page number being typed (digits, then Enter). -->
   @if (controller.pendingDigits) {
     <div class="pw-stage-digits" aria-hidden="true">{{ t('page_jump', { n: controller.pendingDigits }) }}</div>
+  }
+
+  @if (leaveHint) {
+    <div class="pw-stage-hint" role="status">{{ t('leave_hint') }}</div>
   }
 
   <div class="pw-stage-live" aria-live="polite">{{ announcement }}</div>

@@ -18,7 +18,15 @@ import { BehaviorSubject, Observable } from 'rxjs';
 import type { StageLiveState, StageMotionLevel, StageSettings } from '../types/stage.types';
 
 /** The live toggles a presenter can switch by key or button. */
-export type StageToggle = 'balloons' | 'sfxLettering' | 'descriptions' | 'musicMuted' | 'allMuted' | 'curtain';
+export type StageToggle =
+  | 'balloons'
+  | 'sfxLettering'
+  | 'descriptions'
+  | 'musicMuted'
+  | 'allMuted'
+  | 'curtain'
+  | 'cover'
+  | 'autoplay';
 
 /** Step of the music volume keys (`-` / `+`). */
 export const STAGE_VOLUME_STEP = 0.1;
@@ -47,6 +55,9 @@ const OFF_STATE: StageLiveState = Object.freeze({
   musicVolume: 1,
   sfxVolume: 1,
   curtain: false,
+  cover: false,
+  waiting: false,
+  autoplay: false,
 });
 
 function clampUnit(value: number): number {
@@ -63,6 +74,9 @@ function liveFrom(settings: StageSettings): StageLiveState {
     musicVolume: settings.music.volume,
     sfxVolume: 1,
     curtain: false,
+    cover: false,
+    waiting: settings.startScreen,
+    autoplay: settings.loop,
   };
 }
 
@@ -103,6 +117,7 @@ export class StageContextService {
     if (settings.sfxLettering !== previous.sfxLettering) live.sfxLettering = settings.sfxLettering;
     if (settings.descriptions !== previous.descriptions) live.descriptions = settings.descriptions;
     if (settings.music.volume !== previous.music.volume) live.musicVolume = settings.music.volume;
+    if (settings.loop !== previous.loop) live.autoplay = settings.loop;
     this.state$.next(live);
   }
 
@@ -160,6 +175,16 @@ export class StageContextService {
   /** Inclusive reading: recorded panel descriptions are spoken. */
   get speaksDescriptions(): boolean {
     return this.active && this.live.descriptions;
+  }
+
+  /** The start screen is up: nothing of the story is drawn or heard yet. */
+  get waiting(): boolean {
+    return this.active && this.live.waiting;
+  }
+
+  /** The curtain or the cover card is down: the story is hidden, music ducked. */
+  get curtained(): boolean {
+    return this.active && (this.live.curtain || this.live.cover);
   }
 
   /** Motion level, or null off stage. */

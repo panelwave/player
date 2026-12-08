@@ -214,11 +214,12 @@ export class PanelAudioService implements OnDestroy {
   }
 
   /**
-   * Stop everything this service started (shell teardown).
+   * Stop everything this service started (shell teardown; the stage's end
+   * card fades out over `fadeMs`).
    */
-  stopAll(): void {
+  stopAll(fadeMs = 0): void {
     for (const id of this.desired.keys()) {
-      this.release(id, 0);
+      this.release(id, fadeMs);
     }
     this.desired.clear();
     this.held.clear();

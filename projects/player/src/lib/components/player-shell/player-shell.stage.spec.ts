@@ -166,9 +166,13 @@ describe('PlayerShellComponent stage mode', () => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
   });
 
+  /** On stage past the start screen (the start screen has tests of its own). */
+  const started = (stage: StageOptions | boolean | null): StageOptions | boolean | null =>
+    stage === true ? { startScreen: false } : stage && typeof stage === 'object' && !('startScreen' in stage) ? { startScreen: false, ...stage } : stage;
+
   describe('rules (template stubbed)', () => {
     const init = async (stage: StageOptions | boolean | null): Promise<void> => {
-      shell.stage = stage;
+      shell.stage = started(stage);
       shell.ngOnInit();
       await flush();
     };
@@ -397,11 +401,52 @@ describe('PlayerShellComponent stage mode', () => {
       expect(shell.toolbarVisible).toBeFalse();
     });
 
-    it('a booth loop keeps autoplay', async () => {
+    it('a booth loop steps with the stage autoplay: the reader autoplay stops', async () => {
       await init(null);
       shell.autoplayEnabled = true;
       await change('stage', { loop: true });
-      expect(shell.autoplayEnabled).toBeTrue();
+      expect(shell.autoplayEnabled).toBeFalse();
+      expect(shell.stageContext.live.autoplay).toBeTrue();
+      expect(shell.stageDwellMs()).toBeGreaterThan(0);
+    });
+
+    it('the start screen holds the story: nothing heard until Start, then the panel plays from its beginning', async () => {
+      await init({ startScreen: true });
+      expect(shell.stageWaiting).toBeTrue();
+      expect(panelAudio.syncPanel.calls.mostRecent().args[1]).toBeUndefined();
+      expect(sequenceAudio.syncPanel.calls.mostRecent().args[0]).toBeUndefined();
+
+      shell.stageContext.set({ waiting: false });
+      expect(shell.stageWaiting).toBeFalse();
+      expect(panelAudio.syncPanel.calls.mostRecent().args[0]).toBe('p1');
+      expect(panelAudio.syncPanel.calls.mostRecent().args[1]).toBeDefined();
+      expect(sequenceAudio.syncPanel.calls.mostRecent().args[0]).toBe('p1');
+    });
+
+    it('the cover card ducks the music like the curtain', async () => {
+      await init(true);
+      shell.stageContext.set({ cover: true });
+      expect(engine.setRoleDuck).toHaveBeenCalledWith('music', 0.2, 800, 'stage');
+      shell.stageContext.set({ cover: false });
+      expect(engine.setRoleDuck.calls.mostRecent().args).toEqual(['ambient', 1, 800, 'stage']);
+    });
+
+    it('the end card fades every sound out over 3 s; back in the story the panel plays again', async () => {
+      await init(true);
+      shell.stageEndAudio(true);
+      expect(panelAudio.stopAll).toHaveBeenCalledWith(3000);
+      expect(sequenceAudio.stopAll).toHaveBeenCalledWith(3000);
+      expect(panelAudio.syncPanel.calls.mostRecent().args[1]).toBeUndefined();
+      shell.stageEndAudio(false);
+      expect(panelAudio.syncPanel.calls.mostRecent().args[0]).toBe('p1');
+      expect(panelAudio.syncPanel.calls.mostRecent().args[1]).toBeDefined();
+    });
+
+    it('reports the range for the start screen: from the current panel to the end', async () => {
+      await init(true);
+      expect(shell.stageRangeReport()).toEqual(jasmine.objectContaining({ panels: 3, locked: 0, ageLocked: [], videos: 0 }));
+      shell.stageContext.updateSettings({ range: { from: { panelId: 'p2' }, to: { panelId: 'p2' } } });
+      expect(shell.stageRangeReport().panels).toBe(1);
     });
 
     /** p1's sound effect with a sound (the fixture's has none). */
@@ -492,7 +537,7 @@ describe('PlayerShellComponent stage mode', () => {
       host = fixture.nativeElement as HTMLElement;
       fixture.componentRef.setInput('manifest', buildManifest());
       fixture.componentRef.setInput('showCover', false);
-      fixture.componentRef.setInput('stage', stage);
+      fixture.componentRef.setInput('stage', started(stage));
       fixture.detectChanges();
       await flush();
       fixture.detectChanges();

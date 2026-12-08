@@ -34,8 +34,8 @@
         </button>
       }
 
-      <!-- Viewport (panel / page view) -->
-      @if (!coverVisible && viewMode !== 'canvas') {
+      <!-- Viewport (panel / page view); on stage not before Start -->
+      @if (!coverVisible && !stageWaiting && viewMode !== 'canvas') {
         <pw-viewport
           [transition]="displayTransition"
           [panel]="effectivePanel || currentPanel"
@@ -74,7 +74,7 @@
       }
 
       <!-- Canvas stage (infinite-canvas view, schema 1.4) -->
-      @if (!coverVisible && viewMode === 'canvas') {
+      @if (!coverVisible && !stageWaiting && viewMode === 'canvas') {
         <pw-canvas-stage
           [canvas]="currentChapter?.canvas || null"
           [panels]="resolvedPanels"

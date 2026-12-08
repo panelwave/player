@@ -65,6 +65,26 @@ export class FontLoaderService implements OnDestroy {
     return registered;
   }
 
+  /** How many faces this service registered for the loaded manifest. */
+  get faceCount(): number {
+    return this.faces.length;
+  }
+
+  /**
+   * Download every registered face now (a live reading, before Start);
+   * `onSettled` hears of each one, loaded or not.
+   */
+  async loadEach(onSettled: (ok: boolean) => void): Promise<void> {
+    await Promise.all(
+      this.faces.map((face) =>
+        face.load().then(
+          () => onSettled(true),
+          () => onSettled(false)
+        )
+      )
+    );
+  }
+
   /**
    * Download every registered face and wait for them (print renders), at
    * most `timeoutMs`. Failed downloads are ignored — the text falls back.

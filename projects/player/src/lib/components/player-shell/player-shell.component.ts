@@ -131,9 +131,25 @@ import { FootnoteService, type NotesOverview } from '../../services/footnote.ser
 import { PrintContextService } from '../../services/print-context.service';
 import type { ResolvedFootnote } from '../../utils/footnote-marks';
 import { StageContextService, provideStageContext } from '../../services/stage-context.service';
-import { STAGE_CURTAIN_DUCK, STAGE_SCREEN_FADE_MS, normalizeStageOptions, stageTransitionFor } from '../../utils/stage-options';
+import {
+  STAGE_CURTAIN_DUCK,
+  STAGE_END_MUSIC_FADE_MS,
+  STAGE_SCREEN_FADE_MS,
+  normalizeStageOptions,
+  stageTransitionFor,
+} from '../../utils/stage-options';
+import { stageRangeReport, type StageRangeReport } from '../../utils/stage-report';
+import { stagePreloadPlan, type StagePreloadPlan } from '../../utils/stage-preload';
+import type { StagePreloadFonts } from '../../services/stage-preloader.service';
 import type { StageLiveState, StageOptions, StageRef, StageStepMode } from '../../types/stage.types';
-import { buildStageSteps, resolveStageRef, stageSfxCues, type ResolvedStageRef, type StageStep } from '../../utils/stage-steps';
+import {
+  buildStageSteps,
+  resolveStageRef,
+  stageRangeSteps,
+  stageSfxCues,
+  type ResolvedStageRef,
+  type StageStep,
+} from '../../utils/stage-steps';
 import { stageSoundTestSource, type StageSoundTestSource } from '../../utils/stage-sound-test';
 import { resolveAudioAsset } from '../../utils/audio-asset-utils';
 import { stageHotspotChoices, stageSkippedInteractions } from '../../utils/stage-interactions';
@@ -520,8 +536,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** The curtain's duck is on music and ambience. */
   private stageCurtainDucked = false;
-  /** Stage settings the audio was synced with (cue mode, music end); see onStageLiveChange. */
+  /** Stage settings the audio was synced with (cue mode, music end, start screen); see onStageLiveChange. */
   private stageAudioKey = '';
+  /** The end card is up: the reading's sound has faded out and stays out until the presenter steps back. */
+  private stageAudioEnded = false;
 
   /** Manifest id of the chapter `chapterScope` resolved to (set on load). */
   scopedChapterId?: string;
@@ -891,6 +909,15 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     return this.stageContext.active;
   }
 
+  /**
+   * The start screen is up: the story is neither drawn nor heard yet (as
+   * under the reader's cover). Start mounts the first step fresh, so its
+   * motion, timed sound effects and music begin with the reading.
+   */
+  get stageWaiting(): boolean {
+    return this.stageContext.waiting;
+  }
+
   /** Balloons and captions drawn: the reader's toggle, on stage the presenter's (`L`). */
   get shownSpeech(): boolean {
     return this.stageActive ? this.stageContext.showsBalloons : this.speechEnabled;
@@ -934,7 +961,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         this.trackingService.setSuppressed(true);
         this.stageSuppressedTracking = true;
       }
-      if (!wasActive) this.enterStage(settings.loop);
+      if (!wasActive) this.enterStage();
       this.startStageCursor();
     } else {
       this.stopStageCursor();
@@ -943,8 +970,12 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     // session that opened on stage is never counted (see reload()).
   }
 
-  /** Clear the reader UI for the stage (also when stage mode is switched on mid-read). */
-  private enterStage(loop: boolean): void {
+  /**
+   * Clear the reader UI for the stage (also when stage mode is switched on
+   * mid-read). The reader's autoplay stops: on stage the StageController
+   * steps (booth loop, `A`), so the stage's own rules (range, cues, choices) hold.
+   */
+  private enterStage(): void {
     this.toolbarVisible = false;
     this.thumbnailsVisible = false;
     this.tocVisible = this.settingsVisible = this.languageModalVisible = this.charactersVisible = false;
@@ -954,7 +985,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.autoplayHeldByFootnote = false;
     this.closeSoundCredits();
     if (this.coverVisible) this.hideCover();
-    if (this.autoplayEnabled && !loop) {
+    if (this.autoplayEnabled) {
       this.stopAutoplay();
       this.autoplayEnabled = false;
     }
@@ -1175,12 +1206,95 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     return this.panelAudio.fireSfx(panelId, layerId);
   }
 
+  /**
+   * How long autoplay stays on the current step on stage (the booth loop,
+   * `A`): the reader's author timing — the panel's (or page's) dwell, never
+   * cutting short an authored animation, the last timed balloon or sound
+   * effect, plus a spoken description.
+   */
+  stageDwellMs(): number {
+    return this.autoplayDwellMs();
+  }
+
+  /**
+   * The end card is up (true) or the presenter stepped back into the story
+   * (false): the music and every sound of the panel fade out over
+   * {@link STAGE_END_MUSIC_FADE_MS}; back in the story they follow the panel again.
+   */
+  stageEndAudio(ended: boolean): void {
+    if (ended === this.stageAudioEnded) return;
+    this.stageAudioEnded = ended;
+    if (ended) {
+      this.panelAudio.stopAll(STAGE_END_MUSIC_FADE_MS);
+      this.sequenceAudio.stopAll(STAGE_END_MUSIC_FADE_MS);
+    }
+    this.syncPanelAudio();
+  }
+
+  /**
+   * What the start screen says about the reading's range (concept §9.1, §13):
+   * panels, locked panels (Start is refused), panels waiting for the age
+   * check, recorded descriptions, video panels, content warnings, cued sound
+   * effects. The range runs from `range.from` (else the current position) to
+   * `range.to` (else the end of the work or the chapter scope).
+   */
+  stageRangeReport(): StageRangeReport {
+    return stageRangeReport(
+      this.manifestService.getManifest(),
+      this.stageRangePanelIds(),
+      (panelId) => {
+        if (!this.paywallService.isPanelLocked(panelId)) return null;
+        return this.paywallService.evaluate(panelId).reason === 'age_verification_required' ? 'age' : 'locked';
+      }
+    );
+  }
+
+  /** Raise the age check for the range's panels that wait for it (start screen). */
+  stagePromptAgeGate(): void {
+    this.promptAgeGate(this.stageRangeReport().ageLocked);
+  }
+
+  /** The panels of the reading's range, in reading order (see {@link stageRangeReport}). */
+  stageRangePanelIds(): string[] {
+    const settings = this.stageContext.settings;
+    const position = this.stagePosition;
+    const from =
+      this.resolveStageRef(settings?.range.from) ??
+      (position ? { chapterId: position.chapterId, panelId: position.panelId } : null);
+    return stageRangeSteps(this.stageSteps('panels'), from, this.resolveStageRef(settings?.range.to)).map(
+      (step) => step.panelId
+    );
+  }
+
+  /**
+   * What the stage preloader fetches for the range (concept §10.5): pictures
+   * at the variant for `widthPx` device pixels, posters, sounds, timeline
+   * music — keyed by the URLs the renderers and the audio services ask for.
+   */
+  stagePreloadPlan(widthPx: number): StagePreloadPlan {
+    const manifest = this.manifestService.getManifest();
+    const base = manifest?.assets?.base;
+    return stagePreloadPlan(manifest, this.stageRangePanelIds(), widthPx, {
+      asset: (assetId) => this.manifestService.getAsset(assetId, this.locale),
+      imageUrl: (src) => this.assetUrl.url(src, 'image'),
+      audioUrl: (assetId) => {
+        const resolved = resolveAudioAsset(this.manifestService.getAsset(assetId), base);
+        return 'error' in resolved ? null : resolved.url;
+      },
+    });
+  }
+
+  /** The work's fonts, for the stage preloader. */
+  stagePreloadFonts(): StagePreloadFonts {
+    return { total: this.fontLoader.faceCount, load: (onSettled) => this.fontLoader.loadEach(onSettled) };
+  }
+
   /** A live toggle changed (balloons, lettering, descriptions, sound): mixer and view follow. */
   private onStageLiveChange(): void {
     this.applyAudioPreferences();
-    // How sound follows the panels (cue mode, music end) changed: re-sync it.
+    // How sound follows the panels (cue mode, music end, the start screen) changed: re-sync it.
     const settings = this.stageContext.settings;
-    const audioKey = settings ? `${settings.sfxCue}|${settings.music.onEnd}` : '';
+    const audioKey = settings ? `${settings.sfxCue}|${settings.music.onEnd}|${this.stageContext.waiting}` : '';
     if (audioKey !== this.stageAudioKey) {
       this.stageAudioKey = audioKey;
       this.syncPanelAudio();
@@ -2536,7 +2650,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     const locked =
       panel !== undefined &&
       (isLockedPanel(panel) || (panelId !== undefined && this.paywallService.isPanelLocked(panelId)));
-    const silent = locked || this.coverVisible;
+    // Under the cover, the start screen and the end card the story is silent.
+    const silent = locked || this.coverVisible || this.stageWaiting || (this.stageAudioEnded && this.stageActive);
     // On stage (a live reading): longer fades, music follows ranges instead of
     // the clock; with sound effects on cue their sounds wait for the
     // presenter's click — on a panel shown full screen.
@@ -3273,7 +3388,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.audioEngine.setRoleMuted('description', !live.descriptions);
     this.bubbleVoice.setEnabled(false);
     this.panelDescription.setEnabled(live.descriptions);
-    this.applyStageCurtain(live.curtain);
+    this.applyStageCurtain(live.curtain || live.cover);
   }
 
   /**
@@ -3935,8 +4050,15 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       return;
     }
 
-    // Author timing: the panel's durationMs from the CMS timeline (page view:
-    // the sum over the page's panels); the reader's speed when chosen.
+    this.armAutoplayTimer(this.autoplayDwellMs());
+  }
+
+  /**
+   * Author timing: the panel's durationMs from the CMS timeline (page view:
+   * the sum over the page's panels); the reader's speed when chosen. Timed
+   * content is never cut short, a spoken description comes on top.
+   */
+  private autoplayDwellMs(): number {
     let durationMs = this.currentDwellMs();
 
     // A panel animation (keyframes / camera move) is never cut short: the
@@ -3949,7 +4071,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     // Timed balloons (schema 1.10 showAtMs) are never cut short either: the
     // last line stays readable for BUBBLE_READ_MS. Reduced motion shows every
     // balloon at once, and with speech off there is nothing to wait for.
-    if (this.viewMode !== 'page' && !this.motionReduced && this.speechEnabled) {
+    if (this.viewMode !== 'page' && !this.motionReduced && this.shownSpeech) {
       const lastShowAt = lastBubbleShowAtMs(this.effectivePanel ?? this.currentPanel);
       if (lastShowAt > 0) {
         durationMs = Math.max(durationMs, lastShowAt + BUBBLE_READ_MS);
@@ -3970,8 +4092,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     // starts after it. One still speaking when the time is up holds the
     // advance (see armAutoplayTimer).
     durationMs += this.panelDescription.descriptionMs(this.effectivePanel ?? this.currentPanel);
-
-    this.armAutoplayTimer(durationMs);
+    return durationMs;
   }
 
   /** Run the wall-clock autoplay step: show progress, advance after `durationMs`. */

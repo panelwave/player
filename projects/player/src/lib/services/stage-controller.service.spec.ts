@@ -1,5 +1,11 @@
-import { TestBed } from '@angular/core/testing';
-import { StageController, STAGE_BOUNCE_MS, type StageEvent, type StageHost } from './stage-controller.service';
+import { TestBed, fakeAsync, flushMicrotasks, tick as advance } from '@angular/core/testing';
+import {
+  StageController,
+  STAGE_AUTOPLAY_CUE_MS,
+  STAGE_BOUNCE_MS,
+  type StageEvent,
+  type StageHost,
+} from './stage-controller.service';
 import { StageContextService } from './stage-context.service';
 import { stageSfxCues } from '../utils/stage-steps';
 import { normalizeStageOptions } from '../utils/stage-options';
@@ -47,6 +53,8 @@ class FakeHost implements StageHost {
   readonly fired: string[] = [];
   /** Set to sync the cue state like the shell does when the panel or the view changes. */
   context: StageContextService | null = null;
+  /** Author timing of every step (autoplay). */
+  dwellMs = 3000;
 
   get panelId(): string {
     return PANELS[this.index];
@@ -152,6 +160,9 @@ class FakeHost implements StageHost {
   resolveStageRef(ref: StageRef | null | undefined) {
     return resolveStageRef(MANIFEST, ref);
   }
+  stageDwellMs(): number {
+    return this.dwellMs;
+  }
 
   private decisionOnPage(): boolean {
     return !!this.decisionAfter && pageOf(this.decisionAfter) === this.currentPage;
@@ -168,9 +179,9 @@ describe('StageController', () => {
   let clock: number;
   let events: StageEvent[];
 
-  /** Start a reading; every step waits out the bounce guard unless a test says otherwise. */
+  /** Start a reading past the start screen; every step waits out the bounce guard unless a test says otherwise. */
   const setup = (options: StageOptions | true = true) => {
-    context.configure(normalizeStageOptions(options));
+    context.configure(normalizeStageOptions({ startScreen: false, ...(options === true ? {} : options) }));
     controller.attach(host);
   };
   const tick = (ms = STAGE_BOUNCE_MS + 1) => (clock += ms);
@@ -252,6 +263,7 @@ describe('StageController', () => {
       host.decisionAfter = 'b';
       await next();
       expect(host.calls).toEqual(['branches']);
+      expect(events).toContain({ type: 'choices', choices: host.branchChoices }); // read out by the stage
       await next(); // the chooser is up: next does nothing
       expect(host.panelId).toBe('b');
       expect(press('2')).toBeTrue();
@@ -450,9 +462,26 @@ describe('StageController', () => {
       expect(host.panelId).toBe('d');
     });
 
-    it('chrome requests: F / F5 fullscreen, S presenter, ? help, C cover, Escape exit', () => {
-      for (const k of ['f', 'F5', 'S', '?', 'c', 'Escape']) expect(press(k)).toBeTrue();
-      expect(events.map((e) => e.type)).toEqual(['fullscreen', 'fullscreen', 'presenter', 'help', 'cover', 'exit']);
+    it('chrome requests: F / F5 fullscreen, S presenter, ? help, Escape exit', () => {
+      for (const k of ['f', 'F5', 'S', '?', 'Escape']) expect(press(k)).toBeTrue();
+      expect(events.map((e) => e.type)).toEqual(['fullscreen', 'fullscreen', 'presenter', 'help', 'exit']);
+    });
+
+    it('C shows the cover card; the next key or click only lifts it', async () => {
+      press('c');
+      expect(context.live.cover).toBeTrue();
+      expect(context.curtained).toBeTrue();
+      expect(press('PageDown')).toBeTrue();
+      await settle();
+      expect(context.live.cover).toBeFalse();
+      expect(host.panelId).toBe('a');
+      press('C');
+      tick();
+      controller.pointerDown(pointer('pointerdown', { pointerType: 'mouse', button: 0 }));
+      controller.pointerUp(pointer('pointerup', { pointerType: 'mouse', button: 0 }), { left: 0, width: 900 });
+      await settle();
+      expect(context.live.cover).toBeFalse();
+      expect(host.panelId).toBe('a');
     });
 
     it('Escape is the chooser’s while it is open', () => {
@@ -475,6 +504,160 @@ describe('StageController', () => {
       context.configure(null);
       expect(press('ArrowRight')).toBeFalse();
     });
+
+    it('leaves the start screen its own keys: no steps while it waits', async () => {
+      context.configure(null); // a new reading, with its start screen
+      context.configure(normalizeStageOptions(true));
+      expect(context.waiting).toBeTrue();
+      expect(press('ArrowRight')).toBeFalse();
+      expect(press('b')).toBeFalse();
+      tick();
+      await controller.next();
+      expect(host.calls).toEqual([]);
+      context.set({ waiting: false });
+      expect(press('ArrowRight')).toBeTrue();
+      await settle();
+      expect(host.panelId).toBe('b');
+    });
+  });
+
+  describe('begin (the start screen’s Start)', () => {
+    it('shows the story at range.from and reports that first step once the start screen is gone', async () => {
+      context.configure(normalizeStageOptions({ range: { from: { panelId: 'c' } } }));
+      controller.attach(host);
+      expect(context.waiting).toBeTrue();
+      context.set({ cover: true });
+      await controller.begin();
+      expect(context.waiting).toBeFalse();
+      expect(context.live.cover).toBeFalse();
+      expect(host.panelId).toBe('c');
+      const steps = events.filter((e) => e.type === 'step');
+      expect(steps[steps.length - 1]).toEqual({ type: 'step', position: jasmine.objectContaining({ panelId: 'c' }) });
+    });
+
+    it('without a range start the story starts where the player stands; the next click steps at once', async () => {
+      context.configure(normalizeStageOptions(true));
+      controller.attach(host);
+      host.index = 1;
+      await controller.begin();
+      expect(host.calls).toEqual([]);
+      expect(events).toEqual([{ type: 'step', position: jasmine.objectContaining({ panelId: 'b' }) }]);
+      await controller.next(); // no bounce wait after Start
+      expect(host.panelId).toBe('c');
+    });
+  });
+
+  describe('autoplay', () => {
+    beforeEach(() => {
+      // Autoplay steps on its own: the bounce guard reads the (fake) wall clock.
+      controller.now = () => Date.now();
+    });
+
+    it('A switches it on: each step advances after its dwell; off, nothing moves', fakeAsync(() => {
+      setup();
+      host.dwellMs = 2000;
+      press('a');
+      expect(context.live.autoplay).toBeTrue();
+      advance(1999);
+      flushMicrotasks();
+      expect(host.panelId).toBe('a');
+      advance(1);
+      flushMicrotasks();
+      expect(host.panelId).toBe('b');
+      advance(2000);
+      flushMicrotasks();
+      expect(host.panelId).toBe('c');
+      press('A');
+      advance(10_000);
+      flushMicrotasks();
+      expect(host.panelId).toBe('c');
+    }));
+
+    it('pauses under the curtain and resumes with a full dwell when it lifts', fakeAsync(() => {
+      setup({ loop: true });
+      expect(context.live.autoplay).toBeTrue();
+      advance(1500);
+      context.set({ curtain: true });
+      advance(10_000);
+      flushMicrotasks();
+      expect(host.panelId).toBe('a');
+      context.set({ curtain: false });
+      advance(2999);
+      flushMicrotasks();
+      expect(host.panelId).toBe('a');
+      advance(1);
+      flushMicrotasks();
+      expect(host.panelId).toBe('b');
+      controller.attach(null);
+      context.configure(null);
+      advance(10_000);
+    }));
+
+    it('does not run on the start screen', fakeAsync(() => {
+      context.configure(normalizeStageOptions({ loop: true }));
+      controller.attach(host);
+      advance(10_000);
+      flushMicrotasks();
+      expect(host.calls).toEqual([]);
+      context.configure(null);
+    }));
+
+    it('booth loop: restarts at the range end and takes the first option at a decision', fakeAsync(() => {
+      host.decisionAfter = 'b';
+      host.dwellMs = 1000; // before the loop starts: its first wait is armed on attach
+      setup({ loop: true, range: { to: { panelId: 'd' } } });
+      advance(1000); // a → b
+      flushMicrotasks();
+      advance(1000); // b: the decision opens the chooser
+      flushMicrotasks();
+      expect(host.branchChooserVisible).toBeTrue();
+      advance(1000); // nobody chooses at a booth: the first option
+      flushMicrotasks();
+      expect(host.chosen?.label).toBe('Left');
+      expect(host.panelId).toBe('c');
+      advance(1000); // c → d
+      flushMicrotasks();
+      expect(host.panelId).toBe('d');
+      advance(1000); // d is the range end: start over
+      flushMicrotasks();
+      expect(host.panelId).toBe('a');
+      expect(events.some((e) => e.type === 'restart')).toBeTrue();
+      expect(controller.ended).toBeFalse();
+      context.configure(null);
+      advance(10_000);
+    }));
+
+    it('a reading on autoplay waits at a decision for the presenter', fakeAsync(() => {
+      setup();
+      host.decisionAfter = 'b';
+      host.dwellMs = 1000;
+      press('a');
+      advance(2000);
+      flushMicrotasks();
+      expect(host.branchChooserVisible).toBeTrue();
+      advance(10_000);
+      flushMicrotasks();
+      expect(host.chosen).toBeNull();
+      context.configure(null);
+      advance(10_000);
+    }));
+
+    it('steps through the cues of a panel before moving on', fakeAsync(() => {
+      host.context = context;
+      host.cues = { a: ['boom'] };
+      setup({ sfxCue: 'click', loop: true });
+      host.syncCue();
+      controller.attach(host); // the shell attaches once the panel (and its cues) are there
+      advance(STAGE_AUTOPLAY_CUE_MS);
+      flushMicrotasks();
+      expect(host.fired).toEqual(['a:boom']);
+      expect(host.panelId).toBe('a');
+      advance(3000);
+      flushMicrotasks();
+      expect(host.panelId).toBe('b');
+      context.configure(null);
+      advance(10_000);
+    }));
   });
 
   describe('pointer', () => {

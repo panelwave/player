@@ -3,16 +3,29 @@ import { stubExternalImages } from './player';
 
 /**
  * Stage mode (live readings) helpers: the demo app shows `pw-stage` for
- * `?stage=1…`. A stage drops a second step within 250 ms (clicker bounce)
- * and a click during a transition only finishes it — so every helper waits
- * until the step has landed and its transition has run out.
+ * `?stage=1…`, which opens on the start screen. A stage drops a second step
+ * within 250 ms (clicker bounce) and a click during a transition only
+ * finishes it — so every helper waits until the step has landed and its
+ * transition has run out.
  */
 
-/** Open the demo on stage (`query` without the leading `?`, e.g. `steps=pages`). */
-export async function openStage(page: Page, query = ''): Promise<void> {
+/**
+ * Open the demo on stage (`query` without the leading `?`, e.g. `steps=pages`)
+ * and press Start; `{ start: false }` stays on the start screen.
+ */
+export async function openStage(page: Page, query = '', options: { start?: boolean } = {}): Promise<void> {
   await stubExternalImages(page);
   await page.goto('/?stage=1' + (query ? '&' + query : ''));
   await expect(page.locator('pw-stage .player-shell.pw-on-stage')).toBeVisible({ timeout: 30_000 });
+  if (options.start !== false) await startStage(page);
+}
+
+/** Press Start on the start screen; the story is on screen once it is gone. */
+export async function startStage(page: Page): Promise<void> {
+  const start = page.locator('pw-stage-start [data-stage-start]');
+  await expect(start).toBeEnabled({ timeout: 30_000 });
+  await start.click();
+  await expect(page.locator('pw-stage-start')).toHaveCount(0);
 }
 
 /** No transition is running (panel view, page view, a view switch) and the bounce window has passed. */

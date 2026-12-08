@@ -266,6 +266,7 @@ export {
   DEFAULT_STAGE_TRANSITION,
   STAGE_SCREEN_FADE_MS,
   STAGE_CURTAIN_DUCK,
+  STAGE_END_MUSIC_FADE_MS,
   parseStageOptions,
   normalizeStageOptions,
   stageTransitionFor,
@@ -275,6 +276,7 @@ export {
   resolveStageRef,
   reachedRangeEnd,
   stageStepIndex,
+  stageRangeSteps,
   pageReadingOrder,
   stageSfxCues,
   type StageStep,
@@ -294,17 +296,53 @@ export {
   STAGE_SOUND_TEST_MS,
   STAGE_SOUND_TEST_FADE_MS,
 } from './lib/services/stage-sound-test.service';
-export { loadStageMemory, saveStageMemory, STAGE_MEMORY_PREFIX, type StageMemory } from './lib/utils/stage-memory';
+export {
+  loadStageMemory,
+  saveStageMemory,
+  stageChoicesOf,
+  applyStageChoices,
+  STAGE_MEMORY_PREFIX,
+  type StageMemory,
+  type StageChoices,
+  type StageTransitionChoice,
+} from './lib/utils/stage-memory';
+export { stageRangeReport, type StageRangeReport, type StageLockReason } from './lib/utils/stage-report';
+export {
+  stagePreloadPlan,
+  type StagePreloadItem,
+  type StagePreloadPlan,
+  type StagePreloadSources,
+} from './lib/utils/stage-preload';
+export {
+  StagePreloader,
+  STAGE_PRELOAD_BUDGET_BYTES,
+  STAGE_PRELOAD_CONCURRENCY,
+  STAGE_PRELOAD_KEEP_BEHIND,
+  type StagePreloadProgress,
+  type StagePreloadCount,
+  type StagePreloadFonts,
+} from './lib/services/stage-preloader.service';
+export { HeldAssetsService } from './lib/services/held-assets.service';
+export { StageKeepAwake } from './lib/services/stage-keep-awake.service';
 export { stageHotspotChoices, stageSkippedInteractions } from './lib/utils/stage-interactions';
 export {
   StageController,
   STAGE_BOUNCE_MS,
   STAGE_DIGIT_TIMEOUT_MS,
   STAGE_SWIPE_PX,
+  STAGE_AUTOPLAY_CUE_MS,
+  STAGE_AUTOPLAY_MIN_MS,
   type StageHost,
   type StageEvent,
 } from './lib/services/stage-controller.service';
-export { StageComponent, type StageStepEvent } from './lib/components/stage/stage.component';
+export { StageComponent, STAGE_LEAVE_CONFIRM_MS, type StageStepEvent } from './lib/components/stage/stage.component';
+export {
+  StageStartComponent,
+  type StageStartOption,
+  type StageStartCheck,
+} from './lib/components/stage/stage-start.component';
+export { StageEndCardComponent } from './lib/components/stage/stage-end-card.component';
+export { STAGE_TEXT_EN, stageText, stageFormatLabel } from './lib/components/stage/stage-text';
 // Panel footnotes (format 1.17)
 export {
   footnoteStartNumbers,

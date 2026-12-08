@@ -13,8 +13,14 @@
  * sound effect with a sound is a step of its own — *next* shows the next one
  * and fires its sound, *previous* hides the last one shown (no sound). A
  * panel entered by stepping back shows its cues as given.
+ *
+ * Autoplay (`A`, on from the start in the booth loop): each step advances on
+ * its own after its dwell (the panel's author timing, `stageDwellMs`); a cue
+ * after {@link STAGE_AUTOPLAY_CUE_MS}. Paused under the curtain, the cover
+ * card and the start screen. In the booth loop a decision takes its first
+ * option (nobody is there to choose); in a reading the chooser waits.
  */
-import { Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 import { Subject } from 'rxjs';
 import type { Page } from '../types/manifest.types';
 import type { ViewMode } from '../types/player.types';
@@ -55,20 +61,23 @@ export interface StageHost {
   /** Every step of the reading (scope and active page format applied). */
   stageSteps(mode: StageStepMode): StageStep[];
   resolveStageRef(ref: StageRef | null | undefined): ResolvedStageRef | null;
+  /** How long autoplay stays on the current step (author timing). */
+  stageDwellMs(): number;
 }
 
 /** Things the stage chrome (`pw-stage`) reacts to. */
 export type StageEvent =
   | { type: 'step'; position: StageStep }
   | { type: 'cue'; cue: StageCueState }
+  /** The chooser opened at a decision (the stage announces the options). */
+  | { type: 'choices'; choices: readonly BranchChoice[] }
   | { type: 'end' }
   | { type: 'resume' }
   | { type: 'restart' }
   | { type: 'exit' }
   | { type: 'fullscreen' }
   | { type: 'presenter' }
-  | { type: 'help' }
-  | { type: 'cover' };
+  | { type: 'help' };
 
 /** A second step within this many ms is a clicker double fire: dropped. */
 export const STAGE_BOUNCE_MS = 250;
@@ -76,6 +85,10 @@ export const STAGE_BOUNCE_MS = 250;
 export const STAGE_DIGIT_TIMEOUT_MS = 2000;
 /** A touch that travels this far sideways is a swipe, not a tap. */
 export const STAGE_SWIPE_PX = 50;
+/** Autoplay: time between two sound-effect cues of a panel. */
+export const STAGE_AUTOPLAY_CUE_MS = 1500;
+/** Autoplay never steps faster than this, whatever the dwell says. */
+export const STAGE_AUTOPLAY_MIN_MS = 1000;
 
 const NEXT_KEYS = new Set(['PageDown', 'ArrowRight', 'ArrowDown', ' ', 'Spacebar', 'Enter', 'n', 'N']);
 const PREVIOUS_KEYS = new Set(['PageUp', 'ArrowLeft', 'ArrowUp', 'Backspace', 'p', 'P']);
@@ -100,11 +113,29 @@ export class StageController {
   private digitsAt = 0;
   private pointer: { id: number; x: number; y: number; type: string; button: number } | null = null;
 
+  private autoplayTimer: ReturnType<typeof setTimeout> | null = null;
+  /** What autoplay last armed on (autoplay, start screen, curtain): a change re-arms it. */
+  private autoplayKey = '';
+
   /** Clock for the bounce guard (tests replace it). */
   now: () => number = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
+  constructor() {
+    const subscription = this.context.changes$.subscribe(() => {
+      const key = this.autoplayStateKey();
+      if (key === this.autoplayKey) return;
+      this.autoplayKey = key;
+      this.armAutoplay();
+    });
+    inject(DestroyRef, { optional: true })?.onDestroy(() => {
+      subscription.unsubscribe();
+      this.clearAutoplay();
+    });
+  }
+
   attach(host: StageHost | null): void {
     this.host = host;
+    this.armAutoplay();
   }
 
   /** Digits typed for a page jump (shown by the chrome while typing). */
@@ -119,16 +150,17 @@ export class StageController {
    * caller prevents its default — `F5` must not reload, `Space` not scroll).
    */
   handleKey(event: KeyboardEvent): boolean {
-    if (!this.context.active || !this.host) return false;
+    // The start screen has keys of its own (pw-stage).
+    if (!this.context.active || !this.host || this.context.waiting) return false;
     const target = event.target as Element | null;
     if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return false;
     if (event.ctrlKey || event.metaKey || event.altKey) return false;
     const key = event.key;
 
-    if (this.context.live.curtain) {
-      // Any key lifts the curtain — and only lifts it.
+    if (this.context.curtained) {
+      // Any key lifts the curtain (or the cover card) — and only lifts it.
       if (key === 'Shift') return false;
-      this.context.set({ curtain: false });
+      this.context.set({ curtain: false, cover: false });
       return true;
     }
     if (event.repeat && (NEXT_KEYS.has(key) || PREVIOUS_KEYS.has(key))) return true;
@@ -169,7 +201,11 @@ export class StageController {
         return true;
       case 'c':
       case 'C':
-        this.emit({ type: 'cover' });
+        this.context.set({ cover: true });
+        return true;
+      case 'a':
+      case 'A':
+        this.context.toggle('autoplay');
         return true;
       case 'l':
       case 'L':
@@ -244,9 +280,9 @@ export class StageController {
   pointerUp(event: PointerEvent, box: { left: number; width: number }): void {
     const down = this.pointer;
     this.pointer = null;
-    if (!down || down.id !== event.pointerId || !this.context.active) return;
-    if (this.context.live.curtain) {
-      this.context.set({ curtain: false });
+    if (!down || down.id !== event.pointerId || !this.context.active || this.context.waiting) return;
+    if (this.context.curtained) {
+      this.context.set({ curtain: false, cover: false });
       return;
     }
     if (this.host?.branchChooserVisible) return;
@@ -267,12 +303,32 @@ export class StageController {
 
   // ── Steps ─────────────────────────────────────────────────────────────────
 
+  /**
+   * Start the reading (the start screen's *Start*): the story appears on the
+   * step the reading starts on — `range.from`, else where the player stands —
+   * and the first step is reported once it shows. Nothing was drawn or heard
+   * under the start screen, so motion, sound effects and music begin now.
+   */
+  async begin(): Promise<void> {
+    const host = this.host;
+    if (!host || !this.context.active) return;
+    this.ended = false;
+    this.restartPending = false;
+    this.digits = '';
+    this.lastStepAt = Number.NEGATIVE_INFINITY;
+    if (this.context.settings?.range.from) await this.home();
+    this.context.set({ waiting: false, curtain: false, cover: false });
+    const position = host.stagePosition;
+    if (position) this.emit({ type: 'step', position });
+    this.armAutoplay();
+  }
+
   /** One step forward (end card at the range end; booth loop: restart). */
   async next(): Promise<void> {
     const host = this.host;
-    if (!host || !this.context.active) return;
-    if (this.context.live.curtain) {
-      this.context.set({ curtain: false });
+    if (!host || !this.context.active || this.context.waiting) return;
+    if (this.context.curtained) {
+      this.context.set({ curtain: false, cover: false });
       return;
     }
     if (this.ended) {
@@ -299,6 +355,7 @@ export class StageController {
         const peek = host.peekNextPage();
         if (peek === 'decision') {
           await host.navigateToNextPage(); // opens the chooser
+          this.announceChoices(host);
           return;
         }
         if (!peek || reachedRangeEnd(mode, position, peek, to)) return this.finish();
@@ -309,6 +366,7 @@ export class StageController {
       const peek = host.peekNextPanel();
       if (peek === 'decision') {
         host.onShowBranches();
+        this.announceChoices(host);
         return;
       }
       if (!peek || reachedRangeEnd(mode, position, peek, to)) return this.finish();
@@ -323,14 +381,15 @@ export class StageController {
   /** One step back (from the end card: back into the story). */
   async previous(): Promise<void> {
     const host = this.host;
-    if (!host || !this.context.active) return;
-    if (this.context.live.curtain) {
-      this.context.set({ curtain: false });
+    if (!host || !this.context.active || this.context.waiting) return;
+    if (this.context.curtained) {
+      this.context.set({ curtain: false, cover: false });
       return;
     }
     if (this.ended) {
       this.ended = false;
       this.emit({ type: 'resume' });
+      this.armAutoplay();
       return;
     }
     if (host.branchChooserVisible) {
@@ -424,6 +483,10 @@ export class StageController {
     else if (steps === 'pages') host.showView('page');
   }
 
+  private announceChoices(host: StageHost): void {
+    if (host.branchChooserVisible) this.emit({ type: 'choices', choices: host.branchChoices });
+  }
+
   // ── Sound effects on cue ──────────────────────────────────────────────────
 
   /** The cue state of the panel shown full screen, when cue mode is on. */
@@ -441,6 +504,7 @@ export class StageController {
     this.context.setCue(next);
     host.fireStageSfx(cue.panelId, cue.layers[cue.shown]);
     this.emit({ type: 'cue', cue: next });
+    this.armAutoplay();
     return true;
   }
 
@@ -451,7 +515,50 @@ export class StageController {
     const next = { ...cue, shown: cue.shown - 1 };
     this.context.setCue(next);
     this.emit({ type: 'cue', cue: next });
+    this.armAutoplay();
     return true;
+  }
+
+  // ── Autoplay ──────────────────────────────────────────────────────────────
+
+  /** (Re)start the wait for the next automatic step; clears it when autoplay cannot run now. */
+  private armAutoplay(): void {
+    this.clearAutoplay();
+    const host = this.host;
+    const live = this.context.live;
+    if (!host || !this.context.active || !live.autoplay || this.context.waiting || this.context.curtained || this.ended) {
+      return;
+    }
+    const cue = this.shownCue(host);
+    const ms = cue && cue.shown < cue.layers.length ? STAGE_AUTOPLAY_CUE_MS : host.stageDwellMs();
+    this.autoplayTimer = setTimeout(() => {
+      this.autoplayTimer = null;
+      void this.autoplayStep();
+    }, Math.max(STAGE_AUTOPLAY_MIN_MS, Number.isFinite(ms) ? ms : 0));
+  }
+
+  private async autoplayStep(): Promise<void> {
+    const host = this.host;
+    if (!host) return;
+    if (host.branchChooserVisible) {
+      // The booth loop has nobody to choose: the first option. A reading waits for the presenter.
+      const first = host.branchChoices[0];
+      if (this.context.settings?.loop && first) await this.choose(first);
+      return;
+    }
+    await this.next();
+    // A step that did not move (a decision opened its chooser) waits once more.
+    if (!this.autoplayTimer && !this.busy) this.armAutoplay();
+  }
+
+  private clearAutoplay(): void {
+    if (this.autoplayTimer !== null) clearTimeout(this.autoplayTimer);
+    this.autoplayTimer = null;
+  }
+
+  private autoplayStateKey(): string {
+    const live = this.context.live;
+    return `${this.context.active}|${live.autoplay}|${this.context.waiting}|${this.context.curtained}`;
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────
@@ -481,6 +588,7 @@ export class StageController {
     }
     const position = this.host?.stagePosition;
     if (position && !this.ended) this.emit({ type: 'step', position });
+    this.armAutoplay();
   }
 
   private finish(): void {
@@ -489,6 +597,7 @@ export class StageController {
       return;
     }
     this.ended = true;
+    this.clearAutoplay();
     this.emit({ type: 'end' });
   }
 

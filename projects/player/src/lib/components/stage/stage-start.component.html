@@ -1,0 +1,217 @@
+<div class="pw-stage-start" role="dialog" aria-modal="true" aria-labelledby="pw-stage-start-title" data-stage-ui>
+  @if (coverUrl) {
+    <img class="pw-stage-start-cover" [src]="coverUrl" alt="" aria-hidden="true" />
+  }
+
+  <div class="pw-stage-start-card">
+    <div class="pw-stage-start-main">
+      <header class="pw-stage-start-head">
+        <p class="pw-stage-start-eyebrow">{{ t('stage_label') }}</p>
+        <h1 id="pw-stage-start-title" class="pw-stage-start-title">{{ workTitle }}</h1>
+        @if (creators) {
+          <p class="pw-stage-start-creators">{{ creators }}</p>
+        }
+      </header>
+
+      <!-- Ready bar -->
+      <section class="pw-stage-start-ready" [attr.data-state]="readyState">
+        <div class="pw-stage-start-bar" aria-hidden="true">
+          <div class="pw-stage-start-bar-fill" [style.transform]="'scaleX(' + readyShare + ')'"></div>
+        </div>
+        <p class="pw-stage-start-ready-line" role="status" aria-live="polite">
+          {{ readyLine }}
+          @if (readyState === 'failed') {
+            <button type="button" class="pw-stage-start-link" (click)="retry.emit()">{{ t('ready_retry') }}</button>
+          }
+        </p>
+        @if (progress) {
+          <p class="pw-stage-start-counts">
+            @if (progress.images.total) {
+              <span>{{ t('ready_pictures', { done: progress.images.done, total: progress.images.total }) }}</span>
+            }
+            @if (progress.sounds.total) {
+              <span>{{ t('ready_sounds', { done: progress.sounds.done, total: progress.sounds.total }) }}</span>
+            }
+            @if (progress.fonts.total) {
+              <span>{{ t('ready_fonts', { done: progress.fonts.done, total: progress.fonts.total }) }}</span>
+            }
+          </p>
+        }
+      </section>
+
+      <!-- Checks: only what applies -->
+      @if (checks.length) {
+        <ul class="pw-stage-start-checks">
+          @for (check of checks; track check.key) {
+            <li [class.is-blocking]="check.blocking" [attr.data-check]="check.key">
+              {{ check.text }}
+              @if (check.key === 'age') {
+                <button #firstAction type="button" class="pw-stage-start-link" (click)="ageCheck.emit()">
+                  {{ t('check_age_answer') }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="pw-stage-start-actions">
+        <button
+          #startButton
+          type="button"
+          class="pw-stage-start-primary"
+          data-stage-start
+          [disabled]="blocked"
+          (click)="onStart()">
+          {{ t('start') }}
+        </button>
+        <button type="button" class="pw-stage-start-secondary" (click)="coverOnly.emit()">{{ t('cover_only') }}</button>
+      </div>
+
+      <section class="pw-stage-start-keys" [attr.aria-label]="t('keys_title')">
+        <h2>{{ t('keys_title') }}</h2>
+        <ul>
+          <li>{{ t('keys_next') }}</li>
+          <li>{{ t('keys_back') }}</li>
+          <li>{{ t('keys_curtain') }} · {{ t('keys_cover') }}</li>
+          <li>{{ t('keys_toggles') }}</li>
+          <li>{{ t('keys_sound') }}</li>
+          <li>{{ t('keys_jump') }}</li>
+          <li>{{ t('keys_more') }}</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Choices -->
+    @if (settings; as s) {
+      <form class="pw-stage-start-choices" (submit)="$event.preventDefault()">
+        @if (startOptions.length > 1) {
+          <label class="pw-stage-start-field">
+            <span>{{ t('choice_start') }}</span>
+            <select data-choice="start" (change)="pickStart($event)">
+              @for (group of groups; track $index) {
+                @if (group.label) {
+                  <optgroup [label]="group.label">
+                    @for (option of group.options; track option.value) {
+                      <option [value]="option.value" [selected]="option.value === startValue">{{ option.label }}</option>
+                    }
+                  </optgroup>
+                } @else {
+                  @for (option of group.options; track option.value) {
+                    <option [value]="option.value" [selected]="option.value === startValue">{{ option.label }}</option>
+                  }
+                }
+              }
+            </select>
+          </label>
+        }
+
+        <label class="pw-stage-start-field">
+          <span>{{ t('choice_steps') }}</span>
+          <select data-choice="steps" (change)="pick('steps', $event)">
+            @for (mode of stepModes; track mode) {
+              <option [value]="mode" [selected]="s.steps === mode">{{ t('steps_' + mode.split('-').join('_')) }}</option>
+            }
+          </select>
+        </label>
+
+        @if (formats.length > 1) {
+          <label class="pw-stage-start-field">
+            <span>{{ t('choice_format') }}</span>
+            <select data-choice="pageFormat" (change)="pick('pageFormat', $event)">
+              <option value="auto" [selected]="s.pageFormat === 'auto'">{{ t('format_auto') }}</option>
+              @for (format of formats; track format) {
+                <option [value]="format" [selected]="s.pageFormat === format">{{ formatLabel(format) }}</option>
+              }
+            </select>
+          </label>
+        }
+
+        <label class="pw-stage-start-field">
+          <span>{{ t('choice_motion') }}</span>
+          <select data-choice="motion" (change)="pick('motion', $event)">
+            @for (level of motionLevels; track level) {
+              <option [value]="level" [selected]="s.motion === level">{{ t('motion_' + level) }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="pw-stage-start-check">
+          <input type="checkbox" data-choice="drift" [checked]="s.drift" [disabled]="s.motion === 'none'" (change)="flag('drift', $event)" />
+          <span>{{ t('choice_drift') }}</span>
+        </label>
+
+        <label class="pw-stage-start-field">
+          <span>{{ t('choice_transition') }}</span>
+          <select data-choice="transition" (change)="pick('transition', $event)">
+            @if (givenTransition; as given) {
+              <option value="" selected>{{ t('transition_given', { type: given }) }}</option>
+            }
+            @for (type of transitions; track type) {
+              <option [value]="type" [selected]="s.transition.type === type">{{ t('transition_' + type) }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="pw-stage-start-field">
+          <span>{{ t('choice_sfx') }}</span>
+          <select data-choice="sfxCue" (change)="pick('sfxCue', $event)">
+            <option value="timed" [selected]="s.sfxCue === 'timed'">{{ t('sfx_timed') }}</option>
+            <option value="click" [selected]="s.sfxCue === 'click'">{{ t('sfx_click') }}</option>
+          </select>
+        </label>
+
+        @if (describedPanels > 0) {
+          <label class="pw-stage-start-check">
+            <input type="checkbox" data-choice="descriptions" [checked]="live?.descriptions ?? s.descriptions" (change)="flag('descriptions', $event)" />
+            <span>{{ t('choice_descriptions', { n: describedPanels }) }}</span>
+          </label>
+        }
+
+        <div class="pw-stage-start-field pw-stage-start-volume">
+          <label for="pw-stage-start-volume">{{ t('choice_volume') }}</label>
+          <div class="pw-stage-start-volume-row">
+            <input
+              id="pw-stage-start-volume"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              data-choice="volume"
+              [value]="volumePercent"
+              [attr.aria-valuetext]="volumePercent + ' %'"
+              (input)="onVolume($event)" />
+            <span class="pw-stage-start-volume-value" aria-hidden="true">{{ volumePercent }} %</span>
+            <button type="button" class="pw-stage-start-secondary" data-stage-sound-test [attr.aria-pressed]="soundTesting" (click)="soundTest.emit()">
+              {{ soundTesting ? t('sound_test_stop') : t('sound_test') }}
+            </button>
+          </div>
+          <div class="pw-stage-start-meter" [class.is-on]="soundTesting" aria-hidden="true">
+            <div #meterFill class="pw-stage-start-meter-fill"></div>
+          </div>
+        </div>
+
+        <label class="pw-stage-start-field">
+          <span>{{ t('choice_music_end') }}</span>
+          <select data-choice="musicOnEnd" (change)="pick('musicOnEnd', $event)">
+            <option value="loop" [selected]="s.music.onEnd === 'loop'">{{ t('music_loop') }}</option>
+            <option value="silence" [selected]="s.music.onEnd === 'silence'">{{ t('music_silence') }}</option>
+          </select>
+        </label>
+
+        <label class="pw-stage-start-field">
+          <span>{{ t('choice_surround') }}</span>
+          <select data-choice="surround" (change)="pick('surround', $event)">
+            <option value="black" [selected]="s.surround === 'black'">{{ t('surround_black') }}</option>
+            <option value="page" [selected]="s.surround === 'page'">{{ t('surround_page') }}</option>
+          </select>
+        </label>
+
+        <label class="pw-stage-start-check">
+          <input type="checkbox" data-choice="loop" [checked]="s.loop" (change)="flag('loop', $event)" />
+          <span>{{ t('choice_loop') }}</span>
+        </label>
+      </form>
+    }
+  </div>
+</div>

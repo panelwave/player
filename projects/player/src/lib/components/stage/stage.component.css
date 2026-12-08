@@ -1,6 +1,9 @@
 /**
  * pw-stage: the stage fills its host; everything it adds lies over the
- * player. Black is the stage colour (letterbox, curtain, end card).
+ * player. Black is the stage colour (letterbox, curtain, cards).
+ *
+ * Layers: end card 250, digits 260, start screen 280, cover card 290,
+ * curtain 300, the leave hint 310.
  */
 :host {
   display: block;
@@ -42,42 +45,37 @@
   pointer-events: auto;
 }
 
-.pw-stage-end {
+.pw-stage-cover {
   position: absolute;
   inset: 0;
-  z-index: 250;
+  z-index: 290;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.6em;
-  padding: 5vh 5vw;
+  padding: 3vh 3vw;
   background: #000;
-  text-align: center;
-  font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
-  font-size: clamp(16px, 2.2vw, 36px);
   animation: pw-stage-fade-in 800ms ease-in-out;
 }
 
-.pw-stage-end-label {
-  margin: 0;
-  opacity: 0.7;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-size: 0.8em;
+.pw-stage-cover img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }
 
-.pw-stage-end-title {
+.pw-stage-cover-title {
   margin: 0;
-  font-size: 2.2em;
+  font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
+  font-size: clamp(28px, 6vw, 96px);
   font-weight: 700;
-  line-height: 1.15;
+  text-align: center;
 }
 
-.pw-stage-end-made {
-  margin: 1.5em 0 0;
-  opacity: 0.6;
-  font-size: 0.75em;
+.pw-stage-blank {
+  position: absolute;
+  inset: 0;
+  z-index: 250;
+  background: #000;
 }
 
 .pw-stage-digits {
@@ -91,6 +89,21 @@
   font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
   font-size: clamp(16px, 2vw, 32px);
   pointer-events: none;
+}
+
+.pw-stage-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 4vh;
+  z-index: 310;
+  transform: translateX(-50%);
+  padding: 0.5em 1em;
+  border-radius: 0.5em;
+  background: rgba(0, 0, 0, 0.8);
+  font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
+  font-size: clamp(14px, 1.4vw, 24px);
+  pointer-events: none;
+  animation: pw-stage-fade-in 200ms ease-out;
 }
 
 .pw-stage-live {

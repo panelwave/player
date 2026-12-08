@@ -118,4 +118,10 @@ export interface StageLiveState {
   sfxVolume: number;
   /** Curtain down: black stage, music ducked. */
   curtain: boolean;
+  /** The cover card (`C`): the work's cover instead of the story, music ducked as under the curtain. */
+  cover: boolean;
+  /** The start screen is up: the story has not started (nothing drawn under it, no sound). */
+  waiting: boolean;
+  /** Steps advance on their own (`A`; the booth loop starts with it on). */
+  autoplay: boolean;
 }

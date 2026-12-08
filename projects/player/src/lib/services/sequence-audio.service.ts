@@ -128,10 +128,10 @@ export class SequenceAudioService implements OnDestroy {
     }
   }
 
-  /** Stop everything this service started. */
-  stopAll(): void {
+  /** Stop everything this service started (fading out over `fadeMs`). */
+  stopAll(fadeMs = 0): void {
     for (const id of Array.from(this.desired.keys())) {
-      this.release(id, 0);
+      this.release(id, fadeMs);
     }
     this.desired.clear();
   }

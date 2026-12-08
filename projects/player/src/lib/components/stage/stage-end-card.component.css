@@ -1,0 +1,144 @@
+/**
+ * The end card: cover beside the text on a landscape screen, above it on a
+ * portrait one; big enough to read from the back of the room.
+ */
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 250;
+  display: block;
+  color: #fff;
+}
+
+.pw-stage-end {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4vw;
+  padding: 5vh 5vw;
+  background: #000;
+  font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
+  font-size: clamp(14px, 1.8vw, 34px);
+  animation: pw-stage-end-in 800ms ease-in-out;
+  overflow: hidden;
+}
+
+@media (orientation: portrait) {
+  .pw-stage-end {
+    flex-direction: column;
+    gap: 3vh;
+    text-align: center;
+  }
+}
+
+.pw-stage-end-cover {
+  flex: 0 1 auto;
+  max-width: 40%;
+  max-height: 80%;
+  object-fit: contain;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.7);
+}
+
+@media (orientation: portrait) {
+  .pw-stage-end-cover {
+    max-width: 70%;
+    max-height: 40%;
+  }
+}
+
+.pw-stage-end-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  min-width: 0;
+  max-width: 50em;
+}
+
+@media (orientation: portrait) {
+  .pw-stage-end-body {
+    align-items: center;
+  }
+}
+
+.pw-stage-end-label {
+  margin: 0;
+  opacity: 0.7;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.8em;
+}
+
+.pw-stage-end-title {
+  margin: 0;
+  font-size: 2.2em;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.pw-stage-end-creators {
+  margin: 0;
+  opacity: 0.85;
+}
+
+.pw-stage-end-link {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin-top: 1em;
+}
+
+.pw-stage-end-qr {
+  width: 7em;
+  height: 7em;
+  flex: none;
+  border-radius: 0.2em;
+}
+
+.pw-stage-end-link-label {
+  margin: 0;
+  font-weight: 600;
+}
+
+.pw-stage-end-link-url {
+  margin: 0.2em 0 0;
+  opacity: 0.8;
+  word-break: break-all;
+}
+
+.pw-stage-end-credits {
+  margin-top: 1em;
+  font-size: 0.55em;
+  opacity: 0.75;
+}
+
+.pw-stage-end-credits h2 {
+  margin: 0 0 0.3em;
+  font-size: 1em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pw-stage-end-credits ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 2 18em;
+  column-gap: 2em;
+}
+
+.pw-stage-end-made {
+  margin: 1.5em 0 0;
+  opacity: 0.6;
+  font-size: 0.75em;
+}
+
+@keyframes pw-stage-end-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

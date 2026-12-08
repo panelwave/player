@@ -3,7 +3,8 @@
  * Manages audio playback with Web Audio API
  */
 
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { HeldAssetsService } from './held-assets.service';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { distinctUntilChanged } from 'rxjs/operators';
 import type { SequenceAudioTrack } from '../types';
@@ -100,6 +101,9 @@ export function needsCorsMode(url: string, pageHref: string = typeof location !=
   providedIn: 'root',
 })
 export class AudioEngineService {
+  /** Files a live reading holds in memory (stage preload): played from there. */
+  private readonly held = inject(HeldAssetsService);
+
   /**
    * Audio context
    */
@@ -282,10 +286,12 @@ export class AudioEngineService {
    */
   private createElement(url: string): HTMLAudioElement {
     const audio = new Audio();
-    if (needsCorsMode(url)) {
+    // A live reading plays the copy its preloader holds in memory (same origin).
+    const src = this.held.resolve(url);
+    if (needsCorsMode(src)) {
       audio.crossOrigin = 'anonymous';
     }
-    audio.src = url;
+    audio.src = src;
     return audio;
   }
 

@@ -1,4 +1,5 @@
-import { STAGE_MEMORY_PREFIX, loadStageMemory, saveStageMemory } from './stage-memory';
+import { STAGE_MEMORY_PREFIX, applyStageChoices, loadStageMemory, saveStageMemory, stageChoicesOf } from './stage-memory';
+import { normalizeStageOptions } from './stage-options';
 
 class MemoryStorage {
   readonly items = new Map<string, string>();
@@ -30,6 +31,32 @@ describe('stage-memory', () => {
     saveStageMemory(undefined, { musicVolume: 0.2 }, storage);
     expect(storage.items.size).toBe(1);
     expect(loadStageMemory(null, storage)).toEqual({});
+  });
+
+  it('remembers the start screen choices next to the volume, dropping what it does not know', () => {
+    saveStageMemory('w1', { musicVolume: 0.4 }, storage);
+    saveStageMemory('w1', { choices: { steps: 'pages', motion: 'calm', transition: 'cut', loop: true, bogus: 1 } as never }, storage);
+    expect(loadStageMemory('w1', storage)).toEqual({
+      musicVolume: 0.4,
+      choices: { steps: 'pages', motion: 'calm', transition: 'cut', loop: true },
+    });
+    storage.setItem(STAGE_MEMORY_PREFIX + 'w2', JSON.stringify({ choices: { steps: 'sideways', pageFormat: '../x' } }));
+    expect(loadStageMemory('w2', storage)).toEqual({});
+  });
+
+  it('turns settings into choices and back', () => {
+    const settings = normalizeStageOptions({ transition: { type: 'zoom', durationMs: 900 } }, { osReducedMotion: true })!;
+    const choices = stageChoicesOf(settings);
+    expect(choices.transition).toBeUndefined(); // zoom is not offered: the host's transition stays
+    expect(choices.motion).toBe('calm');
+
+    const patch = applyStageChoices(settings, { motion: 'full', transition: 'slide', musicOnEnd: 'silence', steps: 'page-then-panels' });
+    expect(patch.motion).toBe('full');
+    expect(patch.motionFromSystem).toBeFalse();
+    expect(patch.transition).toEqual({ type: 'slide', durationMs: 900, easing: 'ease-in-out', dir: 'left' });
+    expect(patch.music).toEqual({ volume: 1, onEnd: 'silence' });
+    expect(patch.steps).toBe('page-then-panels');
+    expect(applyStageChoices(settings, {})).toEqual({});
   });
 
   it('survives broken records and storage that refuses', () => {

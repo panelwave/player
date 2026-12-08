@@ -50,8 +50,34 @@ describe('StageContextService', () => {
       musicVolume: 0.4,
       sfxVolume: 1,
       curtain: false,
+      cover: false,
+      waiting: true,
+      autoplay: false,
     });
     expect(ctx.speaksDescriptions).toBeTrue();
+  });
+
+  it('waits for the start screen unless it is switched off; the booth loop starts with autoplay', () => {
+    ctx.configure(normalizeStageOptions(true));
+    expect(ctx.waiting).toBeTrue();
+    ctx.set({ waiting: false });
+    expect(ctx.waiting).toBeFalse();
+
+    const direct = new StageContextService();
+    direct.configure(normalizeStageOptions({ startScreen: false, loop: true }));
+    expect(direct.waiting).toBeFalse();
+    expect(direct.live.autoplay).toBeTrue();
+    // Off stage nothing waits.
+    expect(new StageContextService().waiting).toBeFalse();
+  });
+
+  it('the curtain and the cover card both hide the story', () => {
+    ctx.configure(normalizeStageOptions(true));
+    expect(ctx.curtained).toBeFalse();
+    ctx.toggle('cover');
+    expect(ctx.curtained).toBeTrue();
+    ctx.set({ cover: false, curtain: true });
+    expect(ctx.curtained).toBeTrue();
   });
 
   it('toggles and emits; toggles are no-ops off stage', () => {

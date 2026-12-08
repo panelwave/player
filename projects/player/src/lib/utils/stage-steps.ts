@@ -161,6 +161,35 @@ export function stageSfxCues(
 }
 
 /**
+ * The steps of a reading's range: from the first step at `from` (else the
+ * first step) to the last step at `to` (else the last). A reference matches a
+ * step by panel, by page, or by chapter — the most precise it names. Empty
+ * when `to` lies before `from`.
+ */
+export function stageRangeSteps(
+  steps: readonly StageStep[],
+  from: ResolvedStageRef | null | undefined,
+  to: ResolvedStageRef | null | undefined
+): StageStep[] {
+  const matches = (ref: ResolvedStageRef) => (step: StageStep): boolean =>
+    ref.panelId ? step.panelId === ref.panelId : ref.pageId ? step.pageId === ref.pageId : step.chapterId === ref.chapterId;
+  const start = from ? steps.findIndex(matches(from)) : 0;
+  if (start < 0) return [];
+  let end = steps.length - 1;
+  if (to) {
+    const match = matches(to);
+    end = -1;
+    for (let i = steps.length - 1; i >= 0; i--) {
+      if (match(steps[i])) {
+        end = i;
+        break;
+      }
+    }
+  }
+  return end < start ? [] : steps.slice(start, end + 1);
+}
+
+/**
  * Index of a position in a step list (for the counter and the presenter):
  * the step of that kind on that page (page steps) or of that panel. -1 when
  * the position is not listed.
