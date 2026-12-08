@@ -62,6 +62,12 @@ describe('sound credits', () => {
       expect(manifestHasSoundCredits(null)).toBeFalse();
       expect(manifestHasSoundCredits(undefined)).toBeFalse();
     });
+
+    it('is true for a work that credits a library voice (format 1.19 meta.voice_credits), and not for an empty list', () => {
+      const withVoices = (voice_credits: unknown): PanelWaveManifest => ({ meta: { voice_credits } }) as unknown as PanelWaveManifest;
+      expect(manifestHasSoundCredits(withVoices([{ name: 'Hamburg Harbour' }]))).toBeTrue();
+      expect(manifestHasSoundCredits(withVoices([]))).toBeFalse();
+    });
   });
 
   describe('loadSoundCredits', () => {

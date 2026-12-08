@@ -3,6 +3,8 @@
  * The sheet that names the sounds of a work and where they come from: per
  * sound its title and author, the licence and the source as links, and what
  * was changed. Required credits (the licence demands them, CC BY) come first.
+ * After the sounds, the voices from a voice library (format 1.19
+ * `meta.voice_credits`): the voice's name, who shared it and their page.
  *
  * A modal dialog like the player's other sheets — Esc, the close button or a
  * press on the backdrop closes it — that lies over the sheet it was opened
@@ -40,6 +42,7 @@ export const SOUND_CREDITS_TEXT_EN: Record<string, string> = {
   source: 'Source',
   changes: 'Changes',
   untitled: 'Untitled sound',
+  voice: 'Voice',
 };
 
 /** A credit with the texts of its two links. */

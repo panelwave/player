@@ -140,6 +140,9 @@ export interface Meta {
   /** Content warning definitions (optional) */
   content_warnings?: ContentWarning[];
 
+  /** Voices from a voice library the work's audio uses, with their owners (schema 1.19; listed in the sound credits) */
+  voice_credits?: VoiceCredit[];
+
   // --- Distribution metadata (schema 1.15.0, all optional; carried, not rendered yet) ---
   /** Subtitle */
   subtitle?: LocalizedString;
@@ -238,6 +241,20 @@ export interface Character {
 /**
  * Content warning definition
  */
+/** A voice from a voice library, credited with the person who shared it (`meta.voice_credits`, schema 1.19). */
+export interface VoiceCredit {
+  /** The voice's name in the library */
+  name: string;
+  /** Who shared the voice, as the library names them, e.g. a social handle */
+  owner?: string;
+  /** The owner's public page */
+  url?: string;
+  /** The library, e.g. "ElevenLabs Voice Library" */
+  library?: string;
+  /** The languages whose audio uses the voice; absent = all */
+  locales?: LocaleCode[];
+}
+
 export interface ContentWarning {
   /** Unique warning identifier */
   id: string;

@@ -35,6 +35,15 @@ semver. The reader-facing product changelog lives on the docs site
     `panelDescriptionText`, `layerAltText`. `AudioEngineService.setRoleDuck`
     takes a `source`: ducks of different sources (widget, description) no
     longer undo each other; the deepest applies.
+- **Library voice credits (format 1.19).** `meta.voice_credits` lists the
+  voices from a voice library that a work's audio uses, each with the person
+  who shared it. The Sound credits sheet names them after the sounds: the
+  voice's name, "by" its owner, a "Voice" line with the library, and the
+  owner's page as the source link (http(s) only). A work with voice credits
+  and no credited sound offers the sheet too (`manifestHasSoundCredits`).
+  `soundCredits()` returns them as entries with `library` set (ids `voice#1`,
+  `voice#2` …); `voiceCredits()` returns only them. Type `VoiceCredit`; new
+  text `sound_credits.voice` (en, de).
 - **Sound effects (format 1.18).** A new layer kind `sfx`: a word as display
   lettering — BOOM, KRAK, ドドド — with an optional sound.
   - **Lettering:** `pw-sfx-layer` draws it with the engine the CMS editor

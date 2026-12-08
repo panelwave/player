@@ -10,4 +10,4 @@
  * `size-limit` workflow fails on that).
  */
 export { SoundCreditsComponent, SOUND_CREDITS_TEXT_EN } from './sound-credits.component';
-export { soundCredits, licenseLabel, addressLabel, webAddress, type SoundCredit } from './sound-credits-list';
+export { soundCredits, voiceCredits, licenseLabel, addressLabel, webAddress, type SoundCredit } from './sound-credits-list';

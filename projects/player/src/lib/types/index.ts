@@ -13,6 +13,7 @@ export type {
   Creator,
   Character,
   ContentWarning,
+  VoiceCredit,
   SequenceAudioTrack,
   Chapter,
   Page,

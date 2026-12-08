@@ -110,6 +110,19 @@ describe('SoundCreditsComponent', () => {
       expect(risky.textContent).not.toContain('alert(2)');
     });
 
+    it('names a library voice with who shared it, the library and their page (format 1.19)', () => {
+      fixture.componentRef.setInput('credits', soundCredits({
+        meta: { voice_credits: [{ name: 'Hamburg Harbour', owner: '@HarbourReads (YouTube)', url: 'https://www.youtube.com/@HarbourReads', library: 'ElevenLabs Voice Library' }] },
+      } as unknown as PanelWaveManifest));
+      fixture.detectChanges();
+      const voice = row('voice#1');
+      expect(voice.querySelector('p')?.textContent).toBe('Hamburg Harbour by @HarbourReads (YouTube)');
+      expect(Array.from(voice.querySelectorAll('.k')).map((k) => k.textContent)).toEqual(['Voice', 'Source']);
+      expect(voice.textContent).toContain('ElevenLabs Voice Library');
+      expect(voice.querySelector('a')?.getAttribute('href')).toBe('https://www.youtube.com/@HarbourReads');
+      expect(voice.querySelector('a')?.textContent?.trim()).toBe('www.youtube.com/@HarbourReads');
+    });
+
     it('takes no list for an empty one', () => {
       fixture.componentRef.setInput('credits', null);
       fixture.detectChanges();
