@@ -148,19 +148,21 @@ bridge.disconnect();                                  // on destroy
 | `ActionModalComponent` | `pw-action-modal` | Localized title + text dialog (hotspot `openModal`). |
 | `PluginSandboxComponent` | `pw-plugin-sandbox` | Sandboxed iframe host for plugin layers. |
 | `PwIconComponent` | `pw-icon` | Inline Lucide icon by name. |
+| `StageComponent` | `pw-stage` | Stage mode for live readings: the shell's inputs plus `stage` (`StageOptions \| boolean`); outputs `stageStart`, `stageStep`, `stageEnd`, `stageExit`, `locationChange`. Loads the show (`pw-stage-show`) as a chunk of its own; `show` gives it once loaded. See [STAGE_MODE.md](STAGE_MODE.md). |
 
 Every modal follows the same contract: `visible` input, `close` output,
 Escape and backdrop click close it.
 
 ### Loaded on demand
 
-Two parts of the library are chunks of their own, reached through a loader
+Three parts of the library are chunks of their own, reached through a loader
 instead of an export, so a host's bundler keeps them out of its first load:
 
 | Loader | Gives | Fetched |
 |--------|-------|---------|
 | `loadSfxEngine()` | `SfxEngine`: the lettering engine of sound effects (`resolveSfxStyle`, `layoutSfx`, `sfxPaintToSvg`, …) for hosts that draw them themselves | by the player when a manifest with a `sfx` layer is loaded |
 | `loadSoundCredits()` | `SoundCreditsKit`: `soundCredits(manifest)` (the `SoundCredit[]` the sheet lists: audio catalog items with an `attribution`, required credits first), `licenseLabel(id)` and `SoundCreditsComponent` (`pw-sound-credits`: input `credits`, output `close`) | when a reader opens the "Sound credits" sheet |
+| `loadStage()` | `StageKit`: the stage show and its parts — `StageShowComponent`, `StageStartComponent`, `StageEndCardComponent`, `StagePresenterComponent`, the per-stage services (`StageController`, `StagePreloader`, `StageKeepAwake`, `StageSoundTestService`, `StageLink`), the memory of the presenter's choices, the stage texts and the two-window protocol helpers ([STAGE_MODE.md](STAGE_MODE.md#your-own-stage-chrome-loadstage)) | by `pw-stage` when it is rendered |
 
 `manifestHasSoundCredits(manifest)` and `isCreditedSound(item)` are part of
 the main bundle and answer without loading anything.
@@ -192,6 +194,7 @@ All services are `providedIn: 'root'` unless noted.
 | `TranslationService` | UI string translation (ngx-translate wrapper). |
 | `UserGestureService` | Tracks the first user gesture (autoplay policies). |
 | `CanvasCameraService` | Canvas-view camera state (provided by the shell). |
+| `StageContextService` | Stage mode: the settings (`configure`, `settings`) and the presenter's live toggles (`live`, `changes$`, `toggle`, `set`); `provideStageContext()` provides it per shell / stage. The pure helpers of stage mode — `parseStageOptions`, `normalizeStageOptions`, `buildStageSteps`, `stageRangeSteps`, `stageRangeReport`, `stagePreloadPlan`, … — are exports of the main bundle too ([STAGE_MODE.md](STAGE_MODE.md)). |
 
 ## Types
 

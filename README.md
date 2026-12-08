@@ -498,6 +498,28 @@ lazily loaded players, one chapter each:
 `npm run test:embed-loader` tests its logic. Attributes, events and the JS API:
 [docs/MULTI_CHAPTER_EMBED.md](docs/MULTI_CHAPTER_EMBED.md).
 
+### Stage mode (live readings)
+
+`pw-stage` shows a work as a display for a live reading: the artist reads,
+the work runs on a projector, a clicker steps through panels or pages. On
+stage, balloons and reader UI are off and music and sound effects play.
+Authored camera moves play, and a slow drift moves panels that have none.
+
+The reading starts on a start screen with a sound test, the checks and a
+preload. After the preload the reading runs without the network. A cover
+card, a curtain and an end card with a QR code are part of it. A
+**presenter window** puts the text to read, the next picture and a clock on
+the laptop while the stage window plays on the projector.
+
+```html
+<pw-stage [manifest]="manifest" [stage]="{ steps: 'pages' }" (stageExit)="backToReader()" />
+```
+
+The show is a lazy chunk of its own, so readers who never open a reading
+never download it. Hosts with their own chrome use `loadStage()`. The reader
+and the standalone package take `?stage=1`. Options, keys, the two-window
+protocol and the hosts: [docs/STAGE_MODE.md](docs/STAGE_MODE.md).
+
 ---
 
 ## 📚 Documentation
@@ -505,6 +527,7 @@ lazily loaded players, one chapter each:
 - [API reference](docs/API.md) - Public exports of `@panelwave/player`
 - [Standalone package](docs/STANDALONE.md) - Self-hosting a work: package layout, boot rules, build guards
 - [Chapter embeds](docs/MULTI_CHAPTER_EMBED.md) - One player per chapter on a host page, `panelwave-embed.js` attributes, events and JS API
+- [Stage mode](docs/STAGE_MODE.md) - Live readings: `pw-stage`, options, keys, preload, the presenter window and its protocol, `loadStage()`
 - [Embed bridge protocol](docs/EMBED_PROTOCOL.md) - postMessage protocol (v2) between an embedded player and its host
 - [Content widgets](docs/CONTENT_WIDGETS.md) - Download / audio / video / scroll text / iframe layers and the widget theme (`ui.theme`, `--pw-theme-*`)
 - [Balloon Renderer Sync](docs/BALLOON_RENDERER_SYNC.md) - Keeping ComicBalloon in sync with the CMS

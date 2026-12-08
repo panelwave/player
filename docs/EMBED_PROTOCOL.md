@@ -175,6 +175,12 @@ continue at each other's position. On stage the page forwards `stageStart`,
 reader) and `locationChange` as `pw:event`; `navigate`, `setVariable` and the
 `pw:state` shell fields do not reach the show.
 
+The page sets `presenter: false` on stage options that come over the bridge:
+the work came from the host, so a second window opened from the page (the
+presenter window's stage window) could not load it. A host's rehearsal window
+therefore offers no presenter window; the reader's stage link and the
+standalone package do.
+
 The reader and standalone pages take stage mode from their URL
 (`?stage=1&steps=&to=`) or `PANELWAVE_CONFIG.stage` instead — see
 [STAGE_MODE.md](STAGE_MODE.md).

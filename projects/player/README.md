@@ -63,6 +63,10 @@ it into a complete reading experience:
   `prefers-reduced-motion`, content warnings, and no serious axe violations.
 - **Reader toolbar:** table of contents, thumbnails, autoplay, settings,
   share, like and bookmark.
+- **Stage mode for live readings:** `pw-stage` puts a work on a projector,
+  without balloons, with music and sound effects. A clicker steps through it.
+  It has a start screen with a sound test and preload, an end card with a QR
+  code, and a presenter window with the text to read on the laptop.
 
 Stories are authored in the PanelWave CMS or written by hand against the
 [open JSON Schema](https://github.com/panelwave/schema). The player supports
@@ -299,6 +303,12 @@ page, load `embed/panelwave-embed.js` (also served at
 `https://read.panelwave.org/embed.js`) and add a placeholder per chapter.
 Attributes, events and the JS API are in
 [MULTI_CHAPTER_EMBED.md](https://github.com/panelwave/player/blob/master/docs/MULTI_CHAPTER_EMBED.md).
+
+**Live readings.** `<pw-stage [manifest] [stage]="{ steps: 'pages' }">` shows
+the work as a display for a reading. The show loads as a chunk of its own, so
+readers who never open a reading never download it. Options, keys and the
+presenter window are in
+[STAGE_MODE.md](https://github.com/panelwave/player/blob/master/docs/STAGE_MODE.md).
 
 **Services and building blocks.** The package also exports what the shell is
 built from: `PlayerStateService` (observable reading state),
