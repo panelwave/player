@@ -79,6 +79,12 @@ export interface StageOptions {
   loop?: boolean;
   /** Window role in a two-window reading (default `single`). */
   role?: StageRole;
+  /**
+   * Offer the presenter window (default true; only in a window of its own).
+   * False where a second window could not load the work by itself, e.g. a
+   * page that gets its manifest over the embed bridge.
+   */
+  presenter?: boolean;
 }
 
 /** Stage options with every default filled in. */
@@ -101,6 +107,7 @@ export interface StageSettings {
   endCard: false | StageEndCardOptions;
   loop: boolean;
   role: StageRole;
+  presenter: boolean;
 }
 
 /** The toggles a presenter can switch during a reading. Never persisted. */

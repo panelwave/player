@@ -145,7 +145,7 @@ function sanitizeOptions(v: Record<string, unknown>): StageOptions {
   if (typeof v['pageFormat'] === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(v['pageFormat'])) {
     out.pageFormat = v['pageFormat'];
   }
-  for (const key of ['balloons', 'sfxLettering', 'descriptions', 'drift', 'startScreen', 'loop'] as const) {
+  for (const key of ['balloons', 'sfxLettering', 'descriptions', 'drift', 'startScreen', 'loop', 'presenter'] as const) {
     const b = flag(v[key]);
     if (b !== undefined) out[key] = b;
   }
@@ -256,6 +256,7 @@ export function normalizeStageOptions(
     endCard: options.loop ? false : (options.endCard ?? {}),
     loop: options.loop ?? false,
     role: options.role ?? 'single',
+    presenter: options.presenter ?? true,
   };
 }
 

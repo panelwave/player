@@ -535,6 +535,18 @@ describe('StageShowComponent (pw-stage-show)', () => {
       });
     });
 
+    it('a host that feeds the work over the embed bridge (the CMS rehearsal) offers no presenter window', async () => {
+      const win = (linkWindow = new FakeLinkWindow());
+      await mount({ presenter: false });
+      expect(host.querySelector('pw-stage-start [data-stage-presenter]')).toBeNull();
+      expect(host.querySelector('[data-stage-presenter-note]')).toBeNull();
+      await press('s');
+      expect(win.opened).toEqual([]);
+      from(win, new LinkPartner(), { t: 'ping', role: 'stage' }); // nor does it become some stage's console
+      await settle();
+      expect(stage.role).toBe('single');
+    });
+
     it('a stage window without its console (a bookmark, the console closed) reads alone', async () => {
       linkWindow = new FakeLinkWindow(); // no opener
       await mount({ role: 'stage' });

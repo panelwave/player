@@ -540,7 +540,9 @@ export class AppComponent implements OnInit, OnDestroy {
     if (value !== null && typeof value !== 'boolean' && (typeof value !== 'object' || Array.isArray(value))) {
       return; // not a stage value: ignored, as other malformed options are
     }
-    const next = parseStageOptions(value as StageOptions | boolean | null);
+    const parsed = parseStageOptions(value as StageOptions | boolean | null);
+    // The work came over the bridge: a second window opened from here could not load it.
+    const next = parsed ? { ...parsed, presenter: false } : null;
     if (!next) {
       this.setStage(false);
     } else if (this.stage) {

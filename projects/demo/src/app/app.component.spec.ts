@@ -432,7 +432,7 @@ describe('AppComponent embed bridge (protocol v1)', () => {
     it('opens the work on stage from config (the CMS rehearsal window)', () => {
       const work = loadWork({ stage: { steps: 'pages', startScreen: false }, initialPanelId: 'p2' });
       expect(app.manifest).toBe(work);
-      expect(app.stage).toEqual({ steps: 'pages', startScreen: false });
+      expect(app.stage).toEqual({ steps: 'pages', startScreen: false, presenter: false }); // no presenter window: the work came over the bridge
       expect(app.stageAt).toBeNull();
       expect(app.initialPanelId).toBe('p2');
     });
@@ -441,12 +441,12 @@ describe('AppComponent embed bridge (protocol v1)', () => {
       loadWork();
       app.onLocationChange({ view: 'panel', chapterId: 'c1', panelId: 'p2' });
       post({ type: 'setOptions', data: { stage: true } });
-      expect(app.stage).toEqual({});
+      expect(app.stage).toEqual({ presenter: false });
       expect(app.stageAt).toEqual({ panelId: 'p2' });
 
       // New options for the running stage replace its options.
       post({ type: 'setOptions', data: { stage: { motion: 'calm' } } });
-      expect(app.stage).toEqual({ motion: 'calm' });
+      expect(app.stage).toEqual({ motion: 'calm', presenter: false });
 
       app.onLocationChange({ view: 'page', chapterId: 'c1', pageId: 'pg1', panelId: 'p1' });
       post({ type: 'setOptions', data: { stage: false } });
@@ -459,7 +459,7 @@ describe('AppComponent embed bridge (protocol v1)', () => {
       loadWork({ stage: true });
       post({ type: 'setOptions', data: { stage: 'yes' } });
       post({ type: 'setOptions', data: { stage: [1] } });
-      expect(app.stage).toEqual({});
+      expect(app.stage).toEqual({ presenter: false });
       post({ type: 'setOptions', data: { stage: null } });
       expect(app.stage).toBeNull();
     });

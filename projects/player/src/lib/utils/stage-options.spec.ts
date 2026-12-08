@@ -54,6 +54,7 @@ describe('stage-options', () => {
         endCard: { url: 'https://read.panelwave.org/t/w', label: { 'de-DE': 'Weiterlesen' } },
         loop: false,
         role: 'presenter',
+        presenter: false,
       } as StageOptions;
       expect(parseStageOptions(config)).toEqual(config);
     });
@@ -103,6 +104,7 @@ describe('stage-options', () => {
         endCard: {},
         loop: false,
         role: 'single',
+        presenter: true,
       });
       expect(normalizeStageOptions(null)).toBeNull();
       expect(normalizeStageOptions(false)).toBeNull();

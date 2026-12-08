@@ -304,7 +304,7 @@ export class StageShowComponent implements OnInit {
       // The console starts the reading: until then the room sees the cover.
       this.link.connect('stage', this.workId ?? '', this.link.opener);
       if (this.context.waiting) this.context.set({ cover: true });
-    } else if (this.role === 'single' && this.link.available) {
+    } else if (this.role === 'single' && this.twoWindows) {
       // A reloaded console comes back as a single window: its stage finds it.
       this.link.watch(this.workId ?? '');
     }
@@ -506,12 +506,18 @@ export class StageShowComponent implements OnInit {
 
   /** *Open presenter window* can be offered: a window of its own that is not itself the stage window. */
   get presenterAvailable(): boolean {
-    return this.role === 'single' && this.link.available;
+    return this.role === 'single' && this.twoWindows;
+  }
+
+  /** A second window can open here and load the work by itself (the host did not rule it out). */
+  private get twoWindows(): boolean {
+    return this.link.available && this.context.settings?.presenter !== false;
   }
 
   /** Why the start screen offers no presenter window, or what went wrong opening it. */
   get presenterNote(): string {
     if (this.popupBlocked) return this.t('presenter_popup_blocked');
+    if (this.context.settings?.presenter === false) return ''; // the host's choice: nothing to explain
     if (this.role === 'single' && !this.link.available) return this.t('presenter_unavailable');
     return '';
   }
