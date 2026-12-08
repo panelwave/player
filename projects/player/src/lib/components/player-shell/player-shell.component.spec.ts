@@ -24,6 +24,7 @@ import { VideoSequencerService } from '../../services/video-sequencer.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { PanelAudioService } from '../../services/panel-audio.service';
 import { BubbleVoiceService } from '../../services/bubble-voice.service';
+import { PanelDescriptionService } from '../../services/panel-description.service';
 import { PlayerEvent } from '../../types';
 import type { Chapter, Panel, PanelWaveManifest, PlayerPreferences } from '../../types';
 
@@ -312,6 +313,53 @@ describe('PlayerShellComponent auto-advance', () => {
       priv().startAutoplay();
       passComplete$.next('v1');
       expect(nav).not.toHaveBeenCalled();
+    });
+
+    describe('spoken panel descriptions (format 1.19)', () => {
+      let descriptions: PanelDescriptionService;
+      const speaking = (key: string | null): void =>
+        (descriptions as unknown as { host: { speaking(key: string | null): void } }).host.speaking(key);
+      const holdOn = (panelId: string | null): void => {
+        (shell as unknown as { autoplayHeldByDescription: string | null }).autoplayHeldByDescription = panelId;
+      };
+
+      beforeEach(() => {
+        descriptions = TestBed.inject(PanelDescriptionService);
+        (shell as unknown as { subscribeToWidgets(): void }).subscribeToWidgets();
+      });
+
+      it('adds the description to the panel time: the panel time starts after it', () => {
+        spyOn(descriptions, 'descriptionMs').and.returnValue(2000);
+        const nav = spyOn(shell, 'navigateNext').and.resolveTo();
+        priv().startAutoplay();
+        jasmine.clock().tick(2999);
+        expect(nav).not.toHaveBeenCalled();
+        jasmine.clock().tick(2);
+        expect(nav).toHaveBeenCalledTimes(1);
+      });
+
+      it('holds the advance while a description still speaks and advances when it ends', async () => {
+        const isSpeaking = spyOn(descriptions, 'isSpeaking').and.returnValue(true);
+        spyOn(shell, 'getCurrentPanelId').and.returnValue('p1');
+        const nav = spyOn(shell, 'navigateNext').and.resolveTo();
+        priv().startAutoplay();
+        jasmine.clock().tick(1001);
+        expect(nav).not.toHaveBeenCalled();
+
+        isSpeaking.and.returnValue(false);
+        speaking(null);
+        await Promise.resolve();
+        expect(nav).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not advance again when the description stopped because the reader moved on', async () => {
+        spyOn(shell, 'getCurrentPanelId').and.returnValue('p2');
+        const nav = spyOn(shell, 'navigateNext').and.resolveTo();
+        holdOn('p1');
+        speaking(null);
+        await Promise.resolve();
+        expect(nav).not.toHaveBeenCalled();
+      });
     });
 
     describe('panel animations', () => {
@@ -826,6 +874,7 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
   let engine: jasmine.SpyObj<AudioEngineService>;
   let panelAudio: jasmine.SpyObj<PanelAudioService>;
   let bubbleVoice: jasmine.SpyObj<BubbleVoiceService>;
+  let descriptions: jasmine.SpyObj<PanelDescriptionService>;
   let tracking: { track: jasmine.Spy };
   let manifest: Partial<PanelWaveManifest> | null;
   let prefs: PlayerPreferences;
@@ -893,6 +942,11 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       'stopAll',
     ]);
     bubbleVoice = jasmine.createSpyObj<BubbleVoiceService>('BubbleVoiceService', ['setEnabled', 'stopAll', 'attach', 'replay']);
+    descriptions = jasmine.createSpyObj<PanelDescriptionService>(
+      'PanelDescriptionService',
+      ['setEnabled', 'setCurrentPanel', 'stopAll', 'descriptionMs', 'isSpeaking'],
+      { speaking$: new Subject<string | null>() }
+    );
     tracking = { track: jasmine.createSpy('tracking.track') };
 
     TestBed.configureTestingModule({
@@ -916,6 +970,7 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
         { provide: AudioEngineService, useValue: engine },
         { provide: PanelAudioService, useValue: panelAudio },
         { provide: BubbleVoiceService, useValue: bubbleVoice },
+        { provide: PanelDescriptionService, useValue: descriptions },
       ],
     });
     TestBed.overrideComponent(PlayerShellComponent, {
@@ -971,6 +1026,32 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       expect(shell.voicesEnabled).toBe(true);
       expect(engine.setRoleMuted).toHaveBeenCalledWith('voiceover', false);
       expect(bubbleVoice.setEnabled).toHaveBeenCalledWith(true);
+    });
+
+    it('spoken panel descriptions are off unless the work sets descriptionsDefault (format 1.19)', () => {
+      priv().initializeAudioPreferences(null);
+      expect(shell.descriptionsEnabled).toBe(false);
+      expect(descriptions.setEnabled).toHaveBeenCalledWith(false);
+      // Any audio of role description (a panel's, a timeline track's) is silent while off.
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('description', true);
+
+      priv().initializeAudioPreferences({ settings: { ui: { descriptionsDefault: true } } } as Partial<PanelWaveManifest>);
+      expect(shell.descriptionsEnabled).toBe(true);
+      expect(descriptions.setEnabled).toHaveBeenCalledWith(true);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('description', false);
+    });
+
+    it('a Describe-panels choice the reader made wins over descriptionsDefault', () => {
+      explicit.add('descriptions');
+      prefs = { ...prefs, descriptions: false };
+      priv().initializeAudioPreferences({ settings: { ui: { descriptionsDefault: true } } } as Partial<PanelWaveManifest>);
+      expect(shell.descriptionsEnabled).toBe(false);
+    });
+
+    it('offers the Describe-panels toggle only when the work asks for it (ui.controls.showDescriptionsToggle)', () => {
+      expect(shell.descriptionsToggleOffered).toBe(false);
+      manifest = { ui: { controls: { showDescriptionsToggle: true } } } as Partial<PanelWaveManifest>;
+      expect(shell.descriptionsToggleOffered).toBe(true);
     });
 
     it('a preference the reader set wins over the work default', () => {
@@ -1041,6 +1122,21 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       expect(bubbleVoice.setEnabled).toHaveBeenCalledWith(true);
     });
 
+    it('Describe panels switches the spoken descriptions, persists and tracks', () => {
+      shell.onToggleDescriptions();
+
+      expect(shell.descriptionsEnabled).toBe(true);
+      expect(descriptions.setEnabled).toHaveBeenCalledWith(true);
+      expect(stateMock.updatePreference).toHaveBeenCalledWith('descriptions', true);
+      expect(tracking.track).toHaveBeenCalledWith('descriptions_toggle', { enabled: true });
+      // The Voices toggle is not involved: voices stay off, the voiceover bus muted.
+      expect(shell.voicesEnabled).toBe(false);
+      expect(engine.setRoleMuted).not.toHaveBeenCalledWith('voiceover', false);
+
+      shell.onToggleDescriptions();
+      expect(descriptions.setEnabled).toHaveBeenCalledWith(false);
+    });
+
     it('setting the same value again is a no-op', () => {
       shell.setAudioEnabled(true);
 
@@ -1058,8 +1154,25 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       shell.onOpenSettings();
 
       expect(shell.settingsPreferences).toEqual(
-        jasmine.objectContaining({ audio: false, sfx: true, speech: true, voices: false, secondsPerPanel: 7 })
+        jasmine.objectContaining({ audio: false, sfx: true, speech: true, voices: false, descriptions: false, secondsPerPanel: 7 })
       );
+    });
+
+    it('save applies Describe panels when the modal offers it', () => {
+      shell.onPreferencesChange({
+        speech: true,
+        audio: true,
+        sfx: true,
+        voices: false,
+        descriptions: true,
+        autoplay: false,
+        secondsPerPanel: 5,
+        mangaMode: false,
+        reducedMotion: false,
+        highContrast: false,
+      });
+      expect(shell.descriptionsEnabled).toBe(true);
+      expect(descriptions.setEnabled).toHaveBeenCalledWith(true);
     });
 
     it('save applies audio/sfx/speech/voices, timing and persists the rest', () => {
@@ -1105,12 +1218,26 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       const args = panelAudio.syncPanel.calls.mostRecent().args;
       expect(args[0]).toBe('p1');
       expect(args[1]).toBe(panel);
+      // Only the current panel is described (format 1.19).
+      expect(descriptions.setCurrentPanel).toHaveBeenCalledWith('p1');
+    });
+
+    it('describes no panel under the cover', () => {
+      const panel = { layers: [] } as unknown as Panel;
+      shell.currentChapter = { id: 'c1', panels: { p1: panel }, graph: { entry: 'p1', edges: [] } } as unknown as Chapter;
+      shell.currentPanel = panel;
+      shell.coverVisible = true;
+
+      priv().refreshResolvedPanels();
+
+      expect(descriptions.setCurrentPanel).toHaveBeenCalledWith(undefined);
     });
 
     it('stops panel audio on destroy', () => {
       shell.ngOnDestroy();
 
       expect(panelAudio.stopAll).toHaveBeenCalled();
+      expect(descriptions.stopAll).toHaveBeenCalled();
     });
   });
 });

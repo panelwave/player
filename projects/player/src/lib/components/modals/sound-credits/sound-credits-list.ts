@@ -1,7 +1,9 @@
 /**
  * The list of the "Sound credits" sheet: the audio catalog items of a
  * manifest that carry an `attribution` (format 1.18), required credits
- * first. Part of the sound-credits chunk (`sound-credits-sheet.ts`).
+ * first; then the voices from a voice library with the people who shared
+ * them (`meta.voice_credits`, format 1.19). Part of the sound-credits chunk
+ * (`sound-credits-sheet.ts`).
  *
  * The rules are those of the CMS exports (`worker-export`
  * `generators/soundCredits.ts`: `CREDITS-sounds.txt` of a package, the
@@ -30,6 +32,11 @@ export interface SoundCredit {
   changes: string;
   /** The licence demands this credit (CC BY). */
   required: boolean;
+  /**
+   * Set for a voice from a voice library (format 1.19 `meta.voice_credits`): the library's name, '' when not said.
+   * Such an entry has the voice's name as `title`, the person who shared it as `author` and their page as `source`.
+   */
+  library?: string;
 }
 
 /** One line of text: control characters and runs of white space become one space. */
@@ -60,9 +67,9 @@ export function addressLabel(url: string): string {
 /**
  * The credits of a manifest: one entry per audio catalog item that has
  * something to credit (`isCreditedSound`), required credits first, then by
- * title (else id).
+ * title (else id); after them the library voices (`voiceCredits`).
  */
-export function soundCredits(manifest: Pick<PanelWaveManifest, 'assets'> | null | undefined): SoundCredit[] {
+export function soundCredits(manifest: Pick<PanelWaveManifest, 'assets' | 'meta'> | null | undefined): SoundCredit[] {
   const catalog: unknown = manifest?.assets?.catalog;
   const credits = new Map<string, SoundCredit>();
   for (const item of (Array.isArray(catalog) ? catalog : []) as { id?: unknown; attribution: Record<string, unknown> }[]) {
@@ -83,10 +90,45 @@ export function soundCredits(manifest: Pick<PanelWaveManifest, 'assets'> | null 
     });
   }
   const label = (c: SoundCredit): string => (c.title || c.id).toLowerCase();
-  return [...credits.values()].sort((a, b) => {
+  const sounds = [...credits.values()].sort((a, b) => {
     if (a.required !== b.required) return a.required ? -1 : 1;
     const la = label(a);
     const lb = label(b);
     return la < lb ? -1 : la > lb ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
+  return [...sounds, ...voiceCredits(manifest)];
+}
+
+/**
+ * The library voices of a manifest (`meta.voice_credits`, format 1.19), in
+ * the manifest's order, each once: the voice's name as `title`, who shared
+ * it as `author`, their page as `source`, the library as `library`. Ids are
+ * `voice#1`, `voice#2` … (no catalog id has a '#').
+ */
+export function voiceCredits(manifest: Pick<PanelWaveManifest, 'meta'> | null | undefined): SoundCredit[] {
+  const list: unknown = manifest?.meta?.voice_credits;
+  const out: SoundCredit[] = [];
+  const seen = new Set<string>();
+  for (const v of (Array.isArray(list) ? list : []) as Record<string, unknown>[]) {
+    const title = line(v?.['name']);
+    if (!title) continue;
+    const author = line(v['owner']);
+    const source = line(v['url'], 2000);
+    const key = `${title}\n${author}\n${source}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      id: `voice#${out.length + 1}`,
+      title,
+      author,
+      source,
+      sourceUrl: webAddress(v['url']),
+      license: '',
+      licenseUrl: null,
+      changes: '',
+      required: false,
+      library: line(v['library'], 100),
+    });
+  }
+  return out;
 }

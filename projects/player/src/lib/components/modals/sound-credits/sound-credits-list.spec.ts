@@ -2,7 +2,7 @@
  * The list of the "Sound credits" sheet: which sounds it names, in which
  * order, and what of an attribution may become a link.
  */
-import { addressLabel, licenseLabel, soundCredits, webAddress } from './sound-credits-list';
+import { addressLabel, licenseLabel, soundCredits, voiceCredits, webAddress } from './sound-credits-list';
 import type { PanelWaveManifest } from '../../../types';
 
 const manifestWith = (catalog: unknown): PanelWaveManifest => ({ assets: { catalog } }) as unknown as PanelWaveManifest;
@@ -112,6 +112,44 @@ describe('webAddress', () => {
 
   it('does not let a line break hide another scheme behind an address', () => {
     expect(webAddress('javascript:alert(1)//\nhttps://example.org')).toBeNull();
+  });
+});
+
+describe('voiceCredits (format 1.19 meta.voice_credits)', () => {
+  const manifest = {
+    assets: { catalog: [audio('aud-zap', { title: 'Zap', license: 'CC0-1.0' })] },
+    meta: {
+      voice_credits: [
+        { name: 'Hamburg Harbour', owner: '@HarbourReads (YouTube)', url: 'https://www.youtube.com/@HarbourReads', library: 'ElevenLabs Voice Library' },
+        { name: 'Anna', url: 'javascript:alert(1)', locales: ['de-DE'] },
+        { name: 'Hamburg Harbour', owner: '@HarbourReads (YouTube)', url: 'https://www.youtube.com/@HarbourReads', library: 'ElevenLabs Voice Library' },
+        { name: ' ' },
+        null,
+      ],
+    },
+  } as unknown as PanelWaveManifest;
+
+  it('lists each library voice once, after the sounds: name, who shared it, their page, the library', () => {
+    expect(soundCredits(manifest).map((c) => c.id)).toEqual(['aud-zap', 'voice#1', 'voice#2']);
+    expect(voiceCredits(manifest)[0]).toEqual({
+      id: 'voice#1',
+      title: 'Hamburg Harbour',
+      author: '@HarbourReads (YouTube)',
+      source: 'https://www.youtube.com/@HarbourReads',
+      sourceUrl: 'https://www.youtube.com/@HarbourReads',
+      license: '',
+      licenseUrl: null,
+      changes: '',
+      required: false,
+      library: 'ElevenLabs Voice Library',
+    });
+  });
+
+  it('never links a page that is no web address, and says "" for a library that is not named', () => {
+    const anna = voiceCredits(manifest)[1];
+    expect(anna.sourceUrl).toBeNull();
+    expect(anna.library).toBe('');
+    expect(soundCredits(manifestWith([audio('a', { title: 'A' })]))[0].library).toBeUndefined();
   });
 });
 

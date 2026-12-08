@@ -103,6 +103,8 @@ describe('PanelAudioService', () => {
       expect(busForRole('voiceover')).toBe('voiceover');
       expect(busForRole('sfx')).toBe('sfx');
       expect(busForRole('ui')).toBe('sfx');
+      // Schema 1.19: plays only with Describe panels on (the shell mutes the bus while off).
+      expect(busForRole('description')).toBe('description');
       expect(busForRole('none')).toBe('music');
       expect(busForRole(undefined)).toBe('music');
     });

@@ -18,7 +18,9 @@
  * switching the language re-reads the current panel in the new one.
  *
  * The reader's Voices toggle (`setEnabled`) stops and starts everything;
- * the shell also mutes the `voiceover` bus with it. Browser autoplay
+ * the shell also mutes the `voiceover` bus with it. While a panel's
+ * description is spoken (`PanelDescriptionService`, schema 1.19) the lines
+ * wait (`setHeld`), and a line it cut short is spoken again after it. Browser autoplay
  * policy: a line refused before the first user gesture is retried on
  * that gesture, like panel audio.
  */
@@ -87,6 +89,9 @@ export class BubbleVoiceService implements OnDestroy {
   private blocked: { session: VoiceSession; cue: VoiceCue } | null = null;
 
   private enabled = true;
+
+  /** A panel description is being spoken: no line starts. */
+  private held = false;
 
   private locale: string | undefined;
 
@@ -185,9 +190,32 @@ export class BubbleVoiceService implements OnDestroy {
     return this.enabled;
   }
 
-  /** Speak one balloon's line again (a tap on the balloon). No-op while voices are off. */
+  /**
+   * Hold the lines while a panel description is spoken: the line being
+   * spoken stops and is spoken again when the hold ends.
+   */
+  setHeld(held: boolean): void {
+    if (this.held === held) {
+      return;
+    }
+    this.held = held;
+    if (!held) {
+      this.tick();
+      return;
+    }
+    const current = this.speaking;
+    if (current) {
+      current.session.spoken.delete(current.cue.bubbleId);
+      this.stopSpeaking(BUBBLE_VOICE_STOP_FADE_MS);
+    }
+    for (const session of this.sessions) {
+      this.clearTimer(session);
+    }
+  }
+
+  /** Speak one balloon's line again (a tap on the balloon). No-op while voices are off or a description is spoken. */
   replay(bubble: Pick<SpeechBubble, 'id'>): void {
-    if (!this.enabled) {
+    if (!this.enabled || this.held) {
       return;
     }
     for (const session of this.sessions) {
@@ -275,7 +303,7 @@ export class BubbleVoiceService implements OnDestroy {
    * for it — the panels after it wait their turn, so a page reads in order.
    */
   private tick(): void {
-    if (!this.enabled || this.speaking || this.blocked) {
+    if (!this.enabled || this.held || this.speaking || this.blocked) {
       return;
     }
     for (const session of this.sessions) {
@@ -382,7 +410,7 @@ export class BubbleVoiceService implements OnDestroy {
     void this.engine.resumeContext().catch(() => undefined);
     const blocked = this.blocked;
     this.blocked = null;
-    if (blocked && this.enabled && !this.speaking && this.sessions.includes(blocked.session)) {
+    if (blocked && this.enabled && !this.held && !this.speaking && this.sessions.includes(blocked.session)) {
       this.speak(blocked.session, blocked.cue);
       return;
     }

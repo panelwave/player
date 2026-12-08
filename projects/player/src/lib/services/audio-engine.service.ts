@@ -9,9 +9,12 @@ import { distinctUntilChanged } from 'rxjs/operators';
 import type { SequenceAudioTrack } from '../types';
 
 /**
- * Audio role/bus type
+ * Audio role/bus type. `description` (schema 1.19) carries spoken panel
+ * descriptions: a bus of its own, so the Voices toggle (which mutes
+ * `voiceover`) does not silence them. Describe panels mutes it while off, so
+ * any audio of that role (a panel's, a timeline track's) plays only with it on.
  */
-export type AudioRole = 'ambient' | 'music' | 'voiceover' | 'sfx';
+export type AudioRole = 'ambient' | 'music' | 'voiceover' | 'sfx' | 'description';
 
 /**
  * Audio track definition
@@ -57,7 +60,7 @@ interface ActiveTrack {
   onEnded?: () => void;
 }
 
-const ROLES: AudioRole[] = ['ambient', 'music', 'voiceover', 'sfx'];
+const ROLES: AudioRole[] = ['ambient', 'music', 'voiceover', 'description', 'sfx'];
 
 /** At most this many files wait fetched ahead of their start (see `prepare`). */
 export const AUDIO_PREPARED_MAX = 6;
@@ -133,12 +136,13 @@ export class AudioEngineService {
     ['music', 1.0],
     ['voiceover', 1.0],
     ['sfx', 1.0],
+    ['description', 1.0],
   ]);
 
   /** Master mute flag (independent of the master volume). */
   private readonly masterMutedSubject = new BehaviorSubject<boolean>(false);
-  /** Per-bus duck factors (1 = none), see {@link setRoleDuck}. */
-  private readonly duckFactors = new Map<AudioRole, number>();
+  /** Per-bus duck factors by source (1 = none), see {@link setRoleDuck}. */
+  private readonly duckFactors = new Map<AudioRole, Map<string, number>>();
 
   /** Muted buses (independent of their volumes). */
   private mutedRoles = new Set<AudioRole>();
@@ -422,16 +426,24 @@ export class AudioEngineService {
 
   /**
    * Duck one bus (schema 1.10 audio player widgets lower music and ambient
-   * while they play): `factor` 0..1 multiplies the bus gain on top of the
-   * reader's volume and mute, 1 = no ducking. Ramps over `rampMs` so the
-   * music fades instead of jumping.
+   * while they play; a spoken panel description lowers them too): `factor`
+   * 0..1 multiplies the bus gain on top of the reader's volume and mute,
+   * 1 = no ducking. Each `source` keeps its own factor and the lowest one
+   * applies, so one source letting go never lifts another's duck. Ramps over
+   * `rampMs` so the music fades instead of jumping.
    */
-  setRoleDuck(role: AudioRole, factor: number, rampMs = 250): void {
+  setRoleDuck(role: AudioRole, factor: number, rampMs = 250, source = 'widget'): void {
     const next = Math.max(0, Math.min(1, factor));
+    const sources = this.duckFactors.get(role) ?? new Map<string, number>();
     if (next >= 1) {
-      this.duckFactors.delete(role);
+      sources.delete(source);
     } else {
-      this.duckFactors.set(role, next);
+      sources.set(source, next);
+    }
+    if (sources.size) {
+      this.duckFactors.set(role, sources);
+    } else {
+      this.duckFactors.delete(role);
     }
     const gainNode = this.roleGains.get(role);
     if (!gainNode || !this.audioContext) return;
@@ -441,9 +453,11 @@ export class AudioEngineService {
     gainNode.gain.linearRampToValueAtTime(this.effectiveRoleGain(role), now + Math.max(0, rampMs) / 1000);
   }
 
-  /** Current duck factor of a bus (1 = not ducked). */
+  /** Current duck factor of a bus: the lowest of its sources (1 = not ducked). */
   getRoleDuck(role: AudioRole): number {
-    return this.duckFactors.get(role) ?? 1;
+    let factor = 1;
+    for (const value of this.duckFactors.get(role)?.values() ?? []) factor = Math.min(factor, value);
+    return factor;
   }
 
   /**
@@ -731,7 +745,7 @@ export class AudioEngineService {
   }
 
   private effectiveRoleGain(role: AudioRole): number {
-    return this.mutedRoles.has(role) ? 0 : this.getRoleVolume(role) * (this.duckFactors.get(role) ?? 1);
+    return this.mutedRoles.has(role) ? 0 : this.getRoleVolume(role) * this.getRoleDuck(role);
   }
 
   private applyMasterGain(): void {

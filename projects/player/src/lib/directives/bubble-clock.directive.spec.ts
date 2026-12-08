@@ -6,6 +6,7 @@ import type { Panel } from '../types';
 import { BubbleClockDirective } from './bubble-clock.directive';
 import { SpeechBubblesComponent } from '../components/overlays/speech-bubbles/speech-bubbles.component';
 import { BubbleVoiceService } from '../services/bubble-voice.service';
+import { PanelDescriptionService } from '../services/panel-description.service';
 
 const timedBubbles = [
   { id: 'b1', text: { 'en-US': 'You came back.' }, shape: { x: 0.55, y: 0.05, w: 0.35, h: 0.2 } },
@@ -57,6 +58,8 @@ describe('BubbleClockDirective', () => {
   let originalObserver: typeof IntersectionObserver;
   let detach: jasmine.Spy;
   let voices: { attach: jasmine.Spy; replay: jasmine.Spy };
+  /** The fake description service: holds every clock whose panel has a description. */
+  let descriptions: { shown: jasmine.Spy; reset: jasmine.Spy; leave: jasmine.Spy; release: (() => void) | null };
 
   const clock = () => host.directive.clock;
   const el = (selector: string): HTMLMediaElement => fixture.nativeElement.querySelector(selector) as HTMLMediaElement;
@@ -99,9 +102,24 @@ describe('BubbleClockDirective', () => {
     };
     detach = jasmine.createSpy('detach');
     voices = { attach: jasmine.createSpy('attach').and.returnValue(detach), replay: jasmine.createSpy('replay') };
+    descriptions = {
+      release: null,
+      leave: jasmine.createSpy('leave'),
+      reset: jasmine.createSpy('reset'),
+      shown: jasmine.createSpy('shown').and.callFake((_key: string, panel: Panel, release: (() => void) | null) => {
+        if (panel.accessibility?.audioAssetId && release) descriptions.release = release;
+        else release?.();
+        return descriptions.leave;
+      }),
+    };
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: BubbleVoiceService, useValue: voices }],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: BubbleVoiceService, useValue: voices },
+        { provide: PanelDescriptionService, useValue: descriptions },
+      ],
     });
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
@@ -117,6 +135,50 @@ describe('BubbleClockDirective', () => {
     fixture.detectChanges();
     expect(clock().state).toBe('done');
     expect(observerCallback).toBeNull(); // nothing observed
+  });
+
+  describe('spoken panel description (schema 1.19)', () => {
+    const describedPanel = { ...imagePanel, accessibility: { audioAssetId: 'voice-panel:p1' } } as unknown as Panel;
+
+    it('a shown panel waits for its description: balloons start when it ends', () => {
+      host.panel = describedPanel;
+      fixture.detectChanges();
+      expect(descriptions.reset).toHaveBeenCalledWith('p1');
+      setShown(true);
+
+      expect(descriptions.shown).toHaveBeenCalledWith('p1', describedPanel, jasmine.any(Function));
+      expect(clock().state).toBe('waiting');
+
+      descriptions.release?.();
+      expect(clock().state).toBe('running');
+    });
+
+    it('follows the panel even without timed balloons when it has a description', () => {
+      host.panel = { layers: [], accessibility: { audioAssetId: 'voice-panel:p1' } } as unknown as Panel;
+      fixture.detectChanges();
+      expect(clock().state).toBe('waiting');
+    });
+
+    it('hiding the panel stops its description; a clock that already ran resumes without waiting again', () => {
+      host.panel = describedPanel;
+      fixture.detectChanges();
+      setShown(true);
+      descriptions.release?.();
+      setShown(false);
+      expect(descriptions.leave).toHaveBeenCalled();
+      expect(clock().state).toBe('paused');
+
+      setShown(true);
+      expect(descriptions.shown.calls.mostRecent().args[2]).toBeNull();
+      expect(clock().state).toBe('running');
+    });
+
+    it('a panel without a description starts its clock when shown, as before', () => {
+      host.panel = imagePanel;
+      fixture.detectChanges();
+      setShown(true);
+      expect(clock().state).toBe('running');
+    });
   });
 
   describe('sound effects (schema 1.18 sfx layers)', () => {

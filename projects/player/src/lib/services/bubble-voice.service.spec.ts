@@ -460,6 +460,28 @@ describe('BubbleVoiceService', () => {
     detach();
   });
 
+  it('waits while a panel description is spoken and says a line it cut short again afterwards', fakeAsync(() => {
+    const clock = new BubbleClock(() => now);
+    service.attach('p1', panel({ id: 'a', audioAssetId: 'v-a' }), clock);
+    service.setHeld(true);
+    clock.start();
+    tick();
+    expect(engine.play).not.toHaveBeenCalled();
+
+    service.setHeld(false);
+    tick();
+    expect(playedIds().length).toBe(1);
+
+    service.setHeld(true); // a description starts over the line
+    tick();
+    expect(engine.stop).toHaveBeenCalled();
+    service.setHeld(false);
+    tick();
+    expect(playedIds().length).toBe(2);
+    expect(played[1].url).toBe(played[0].url);
+    flush();
+  }));
+
   it('exposes the balloon being spoken', fakeAsync(() => {
     const seen: (string | null)[] = [];
     service.speaking$.subscribe((id) => seen.push(id));

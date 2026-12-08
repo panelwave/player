@@ -42,10 +42,13 @@ export function isCreditedSound(item: unknown): boolean {
   return category === 'audio' && !!a && typeof a === 'object' && (said(a['title']) || said(a['author']) || said(a['source']) || said(a['license']));
 }
 
-/** Does the manifest have a sound with something to credit? Then the player offers "Sound credits". */
-export function manifestHasSoundCredits(manifest: Pick<PanelWaveManifest, 'assets'> | null | undefined): boolean {
+/**
+ * Does the manifest have a sound with something to credit, or a library voice to credit (`meta.voice_credits`,
+ * format 1.19)? Then the player offers "Sound credits".
+ */
+export function manifestHasSoundCredits(manifest: Pick<PanelWaveManifest, 'assets' | 'meta'> | null | undefined): boolean {
   const catalog: unknown = manifest?.assets?.catalog;
-  return Array.isArray(catalog) && catalog.some(isCreditedSound);
+  return (Array.isArray(catalog) && catalog.some(isCreditedSound)) || !!manifest?.meta?.voice_credits?.length;
 }
 
 let pending: Promise<SoundCreditsKit> | null = null;

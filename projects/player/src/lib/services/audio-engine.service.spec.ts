@@ -92,7 +92,7 @@ describe('AudioEngineService', () => {
       await service.initialize();
 
       expect((window as any).AudioContext).toHaveBeenCalled();
-      expect(mockAudioContext.createGain).toHaveBeenCalledTimes(5); // 1 master + 4 roles
+      expect(mockAudioContext.createGain).toHaveBeenCalledTimes(6); // 1 master + 5 roles (incl. description, schema 1.19)
     });
 
     it('should not reinitialize if already initialized', async () => {
@@ -333,6 +333,18 @@ describe('AudioEngineService', () => {
     it('works before the context exists (applied on initialize)', () => {
       expect(() => service.setRoleDuck('music', 0.3)).not.toThrow();
       expect(service.getRoleDuck('music')).toBe(0.3);
+    });
+
+    it('keeps the ducks of different sources apart: the deepest wins, lifting one keeps the other', () => {
+      service.setRoleDuck('music', 0.2, 250, 'widget');
+      service.setRoleDuck('music', 0.5, 250, 'description');
+      expect(service.getRoleDuck('music')).toBe(0.2);
+
+      service.setRoleDuck('music', 1, 400, 'widget');
+      expect(service.getRoleDuck('music')).toBe(0.5);
+
+      service.setRoleDuck('music', 1, 400, 'description');
+      expect(service.getRoleDuck('music')).toBe(1);
     });
   });
 

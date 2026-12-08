@@ -8,6 +8,42 @@ semver. The reader-facing product changelog lives on the docs site
 ## [Unreleased]
 
 ### Added
+- **Panel descriptions (format 1.19).** `Panel.accessibility`:
+  - **Alt text:** `accessibility.alt` is the `alt` of the panel's main image
+    (its first image layer) in panel, page and canvas view, and the name of
+    its page-view tile; without it the image keeps its asset's alt.
+  - **Spoken description:** `accessibility.audioAssetId` (an audio item,
+    role `description`, a take per locale) plays when the reader enters the
+    panel, before the panel clock starts: timed balloons, their spoken lines
+    and sound effects follow it. Music and ambience are lowered by 6 dB
+    under it; the balloons' lines wait (`BubbleVoiceService.setHeld`). Only
+    the current panel is described; leaving it stops the description; a
+    language switch reads the panel again. It plays on the new
+    `description` bus, which the Voices toggle does not mute.
+  - **Other audio of role `description`** (a `Panel.audio` track, a timeline
+    track) plays on that bus too, and Describe panels mutes the bus while
+    off, so it is heard only with the toggle on, as the schema says.
+  - **Describe panels** toggle in the toolbar and the settings sheet, offered
+    when the work sets `ui.controls.showDescriptionsToggle`; it starts from
+    `settings.ui.descriptionsDefault` (off) and keeps the reader's choice
+    (`PlayerPreferences.descriptions`), tracked as `descriptions_toggle`.
+  - **Autoplay** adds the description's `durationMs` to the panel's time and
+    holds a panel while its description still speaks.
+  - **Loaded on demand:** the playback is a chunk of its own (about 1.2 KB
+    minified + gzipped), fetched the first time Describe panels is on.
+  - Exports `PanelDescriptionService`, `panelDescriptionAssetId`,
+    `panelDescriptionText`, `layerAltText`. `AudioEngineService.setRoleDuck`
+    takes a `source`: ducks of different sources (widget, description) no
+    longer undo each other; the deepest applies.
+- **Library voice credits (format 1.19).** `meta.voice_credits` lists the
+  voices from a voice library that a work's audio uses, each with the person
+  who shared it. The Sound credits sheet names them after the sounds: the
+  voice's name, "by" its owner, a "Voice" line with the library, and the
+  owner's page as the source link (http(s) only). A work with voice credits
+  and no credited sound offers the sheet too (`manifestHasSoundCredits`).
+  `soundCredits()` returns them as entries with `library` set (ids `voice#1`,
+  `voice#2` …); `voiceCredits()` returns only them. Type `VoiceCredit`; new
+  text `sound_credits.voice` (en, de).
 - **Sound effects (format 1.18).** A new layer kind `sfx`: a word as display
   lettering — BOOM, KRAK, ドドド — with an optional sound.
   - **Lettering:** `pw-sfx-layer` draws it with the engine the CMS editor

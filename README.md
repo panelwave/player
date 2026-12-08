@@ -124,11 +124,12 @@ All configuration is passed as individual inputs on the shell component (see [Co
 - **Preloading** - Intelligent lookahead with configurable distance
 - **Image Cache** - LRU cache with memory budget management
 - **Responsive Images** - Selects the best fit from the manifest's variant ladder (e.g. `w640`–`w2560`) per display size
-- **Audio Engine** - WebAudio mixer with 4 channels (ambient, music, voiceover, SFX)
+- **Audio Engine** - WebAudio mixer with 5 channels (ambient, music, voiceover, description, SFX)
 - **Timeline Audio** - `chapter.sequenceAudio` music and ambience follow the reader at the offset of the panel being entered, keep playing inside their range and fade out on leaving it; `span: 'work'` continues across chapters (`SequenceAudioService`)
 - **Spoken Lines** - a balloon's `audioAssetId` plays when the balloon appears, one line after another in reading order, in the reader's language (one `AudioVariant` per `locale`; a line without a take in the reader's language stays silent). The **Voices** toggle (`settings.ui.voicesDefault`, off unless the work sets it) lets readers listen without reading, and a tap on a balloon replays its line (format 1.12)
 - **Sound Effects** (format 1.18) - `sfx` layers: a word as display lettering fitted to its box, styled by the work's SFX style sheet, appearing on the panel clock with its sound; the lettering engine loads on demand ([details](#sound-effects-format-118))
 - **Sound Credits** (format 1.18) - a sheet that names the sounds whose catalog item carries an `attribution` — author, licence, source — required credits first; reached from Settings and Contents, loaded on demand, switched off by hosts that print the credits themselves ([details](#sound-credits-format-118))
+- **Panel Descriptions** (format 1.19) - `Panel.accessibility.alt` is the alt text of the panel's main image; with **Describe panels** on, the panel's spoken description (`accessibility.audioAssetId`) plays when the reader enters it, before its balloons and lines ([details](#panel-descriptions-format-119))
 - **Video Controller** - Single active video policy with state management
 
 ### ✅ Internationalization
@@ -145,6 +146,7 @@ All configuration is passed as individual inputs on the shell component (see [Co
 - **High Contrast** - Support for high contrast mode
 - **Content Warnings** - Blur overlays with dismiss option
 - **Age Gates** - Age verification before mature content
+- **Panel Descriptions** - a panel's description (`accessibility.alt`, format 1.19) is the alt text of its main image and the name of its page-view tile; readers can hear it spoken (Describe panels)
 
 ### ✅ Monetization & Analytics
 - **Paywall System** - Work, chapter, panel-level entitlement checks
@@ -452,6 +454,30 @@ and the folder opens by double-click (`file://`) or from any static web space.
 The PanelWave CMS export "Package with player (.zip)" produces exactly this.
 Details: [docs/STANDALONE.md](docs/STANDALONE.md).
 
+### Panel descriptions (format 1.19)
+
+A panel may describe itself for readers who cannot see it:
+
+```json
+"p001": {
+  "layers": [{ "kind": "image", "id": "art", "assetId": "img-p001" }],
+  "accessibility": {
+    "alt": { "en-US": "Mo stands at an iron gate in the rain.", "de-DE": "Mo steht im Regen vor einem eisernen Tor." },
+    "audioAssetId": "voice-panel:ch1-p001"
+  }
+}
+```
+
+- **Alt text:** `accessibility.alt` (in the reader's language) is the `alt` of the panel's main image, its first image layer, in every view, and the accessible name of its tile in page view. Without it the image keeps its catalog item's `alt`.
+- **Spoken:** `audioAssetId` names an `audio` catalog item, typically `role: "description"`, with one `AudioVariant` per `locale` (the take for the reader's language or its base language; none in another language). With **Describe panels** on, entering the panel plays the description first; the panel clock (timed balloons, their spoken lines, sound effects) starts when it ends. Music and ambience are lowered by 6 dB under it, and it plays on a bus of its own, so the Voices toggle does not silence it.
+- **Only the current panel** is described: in page and canvas view the other panels stay silent. Leaving the panel stops its description, and coming back plays it again. A language switch reads the panel again. A take the browser refuses before the first tap or keypress (autoplay policy) does not hold the panel: it plays on that first gesture.
+- **The toggle** appears in the toolbar and in the settings sheet when the work sets `ui.controls.showDescriptionsToggle: true`. It starts from `settings.ui.descriptionsDefault` (off unless the work sets it); the reader's own choice is kept like the other preferences (`PlayerPreferences.descriptions`). Turning it on describes the panel being shown.
+- **Autoplay** adds the description's length (the catalog item's `durationMs`) to the panel's time and does not leave a panel while its description is still speaking.
+- **Loaded on demand:** the playback is a chunk of its own (`fesm2022/panelwave-player-panel-description-player-<hash>.mjs`, about 1.2 KB minified + gzipped) that is fetched the first time Describe panels is turned on. Until it is there, a panel with a description waits for it.
+- **Hosts with a shell of their own** drive `PanelDescriptionService` (`setEnabled`, `setCurrentPanel`); `panelDescriptionText(panel, locale)` and `layerAltText(...)` give the texts.
+
+Players before the 1.19 release ignore `accessibility`.
+
 ### Chapter embeds on a course page
 
 `panelwave-embed.js` (ships in the npm package as `embed/panelwave-embed.js`,
@@ -541,6 +567,7 @@ The player renders **PanelWave manifest format 1.17** (the schema lives at `sche
 | 1.16 | Scroll text reading layout (`ScrollTextLayer.layout: "reading"`, `---` column break) | ✅ |
 | 1.17 | Panel footnotes (`Panel.footnotes`) and the work's source list (`sources`): numbered marks on a balloon, at a point or in the panel corner, numbered through the chapter for the page format shown; the footnote sheet, the "Notes & sources" overview, the Footnotes toggle (`settings.ui.footnotesDefault`, `ui.controls.showFootnotesToggle`), `footnoteOpen` tracking; print renders draw the marks with `printOptions.footnotes: "show"`; balloon styles (`strokeStyle`, `fillFade`, `fillOpacity`); fonts the work declares (`font` catalog items, `assets.base.fontsBase`) | ✅ |
 | 1.18 | Sound effects (`sfx` layers: lettering fitted to its box from the work's SFX style sheet, `showAtMs` on the panel clock, a sound on the SFX bus) and static `rotation` for every layer kind; asset `attribution` on audio catalog items, shown in the "Sound credits" sheet (`showSoundCredits`) | ✅ |
+| 1.19 | Panel descriptions: `Panel.accessibility.alt` as the main image's alt text and the page-view tile's name; the spoken description (`accessibility.audioAssetId`, audio role `description`) before the panel's clock, the Describe-panels toggle (`settings.ui.descriptionsDefault`, `ui.controls.showDescriptionsToggle`) | ✅ |
 
 ---
 
@@ -699,7 +726,7 @@ cd dist/player && npm pack --dry-run
 | `ci.yml` (reader / standalone steps) | same | lints, tests and builds the public reader app (`projects/reader`) and the standalone player (`projects/standalone`, incl. its classic-script build guards) after the library build |
 | `ci.yml` (`consumer-smoke`) | same | matrix over Angular 21 and 22: installs the built library into a fresh app of that major and renders a work (same Playwright image as E2E); also checks that the sound-effect lettering stays a lazy chunk of that app's build, requested only by a work with a sound effect, and the "Sound credits" sheet one that is requested when a reader opens it |
 | `demo-pages.yml` | push to `master` | builds the demo app and deploys it to [panelwave.github.io/player](https://panelwave.github.io/player/) |
-| `size-limit.yml` | PRs | fails when the FESM entry file (`fesm2022/panelwave-player.mjs`), minified + gzipped (what a host ships), exceeds 195 KB; reports the chunks loaded on demand (sound-effect lettering, sound credits) and fails when the entry file is no longer the library itself |
+| `size-limit.yml` | PRs | fails when the FESM entry file (`fesm2022/panelwave-player.mjs`), minified + gzipped (what a host ships), exceeds 196 KB; reports the chunks loaded on demand (sound-effect lettering, sound credits, panel descriptions) and fails when the entry file is no longer the library itself |
 | `release.yml` | manual | npm release (above) |
 
 ---
@@ -987,7 +1014,7 @@ chore: Build/tooling changes
 
 | Metric | Target | Guarded by | Last measured |
 |--------|--------|------------|---------------|
-| Bundle size (minified + gzipped) | ≤195KB | `size-limit` workflow on every PR (fails above budget) | 194KB entry file, plus what is loaded on demand: 7.5KB by works with sound effects, 3KB when a reader opens the sound credits (2026-12-04) |
+| Bundle size (minified + gzipped) | ≤196KB | `size-limit` workflow on every PR (fails above budget) | 196KB entry file (raised from 195KB for panel descriptions, 2026-12-08); plus what is loaded on demand: 7.5KB by works with sound effects, 3KB when a reader opens the sound credits, 1.2KB when a reader turns on Describe panels (2026-12-08) |
 | Lighthouse Performance | >85 | manual run | desktop ✓; mobile 74, accepted for 1.0 (2026-09-26) |
 | Accessibility | no serious/critical axe violations | `e2e/accessibility.spec.ts` (every modal, overlay and view) | ✓ in CI |
 | Test Coverage | >80% statements | coverage report uploaded by CI | 80.4% (2026-09-27); 2154 unit specs (2026-10-28) |

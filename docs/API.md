@@ -180,6 +180,7 @@ All services are `providedIn: 'root'` unless noted.
 | `TrackingService` | `track(type, data)`, consent + whitelist, endpoint batching. |
 | `AudioEngineService` | WebAudio buses (music/sfx/voiceover), master/role mute, fades. |
 | `BubbleVoiceService` | Speaks the balloons' lines (`audioAssetId`, format 1.12) as they appear, one after another, in the reader's language; `setEnabled()` is the Voices toggle, `replay(bubble)` a tap on a balloon. |
+| `PanelDescriptionService` | Speaks a panel's description (`accessibility.audioAssetId`, format 1.19) when the reader enters it, before the panel clock starts; `setEnabled()` is the Describe-panels toggle, `setCurrentPanel()` names the panel to describe. The playback loads on demand. |
 | `PanelAudioService` | Plays `panel.audio` tracks on enter/leave (internal, not exported). |
 | `VideoControllerService` | Single-active-video policy, play/pause state. |
 | `VisibilityService` | IntersectionObserver-based panel visibility (page view). |

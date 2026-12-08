@@ -22,6 +22,7 @@ describe('SettingsModalComponent', () => {
     audio: true,
     sfx: true,
     voices: false,
+    descriptions: false,
     footnotes: true,
     autoplay: false,
     secondsPerPanel: 5,
@@ -167,6 +168,20 @@ describe('SettingsModalComponent', () => {
       footnotes!.click();
       await render();
       expect(component.preferences.footnotes).toBeFalse();
+    });
+
+    it('shows the Describe-panels switch only for works that offer it (format 1.19)', async () => {
+      await render();
+      expect(fixture.nativeElement.textContent).not.toContain('settings.enable_descriptions');
+      fixture.componentRef.setInput('showDescriptions', true);
+      await render();
+      const boxes = Array.from(fixture.nativeElement.querySelectorAll('.setting-checkbox')) as HTMLInputElement[];
+      const describe = boxes.find((b) => b.closest('label')?.textContent?.includes('settings.enable_descriptions'));
+      expect(describe).toBeTruthy();
+      expect(describe!.checked).toBeFalse();
+      describe!.click();
+      await render();
+      expect(component.preferences.descriptions).toBeTrue();
     });
 
     it('offers "Sound credits" only for works whose sounds carry an attribution (format 1.18)', async () => {

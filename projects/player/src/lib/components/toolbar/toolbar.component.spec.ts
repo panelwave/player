@@ -38,6 +38,8 @@ describe('ToolbarComponent', () => {
         sfx_toggle: 'Toggle SFX',
         audio_sfx_toggle: 'Toggle music and SFX',
         voices_toggle: 'Toggle voices',
+        descriptions: 'Describe panels',
+        descriptions_toggle: 'Hear/mute the panel descriptions',
         autoplay_toggle: 'Toggle autoplay',
         decrease_speed: 'Slower',
         increase_speed: 'Faster',
@@ -218,6 +220,18 @@ describe('ToolbarComponent', () => {
       expect(sfx).toHaveBeenCalledTimes(1);
       expect(voices).toHaveBeenCalledTimes(1);
       expect(thumbs).toHaveBeenCalledTimes(1);
+    });
+
+    it('offer Describe panels only when the work asks for it (format 1.19)', () => {
+      expect(btn('Hear/mute the panel descriptions')).toBeNull();
+      set({ descriptionsToggleOffered: true, descriptionsEnabled: true });
+      const describe = btn('Hear/mute the panel descriptions') as HTMLButtonElement;
+      expect(describe.getAttribute('aria-pressed')).toBe('true');
+      expect(iconName('Hear/mute the panel descriptions')).toBe('lucideImage');
+      const toggled = jasmine.createSpy('descriptions');
+      component.toggleDescriptions.subscribe(toggled);
+      describe.click();
+      expect(toggled).toHaveBeenCalledTimes(1);
     });
   });
 

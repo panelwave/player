@@ -31,6 +31,21 @@ export interface PanelBorderSettings {
  * on the speech bubble `bubbleId` while it is shown, else at `anchor`, else in
  * the panel corner.
  */
+/**
+ * A panel's description for readers who cannot see it (schema `AccessibilityHints`
+ * on `Panel.accessibility`). `alt` is the panel's accessible name: the image `alt`
+ * of its main image and the label of its page-view tile, falling back to the
+ * asset's alt text. `audioAssetId` (1.19.0+) names an audio item of role
+ * `description` that speaks it, one source per locale: with the reader's
+ * Describe-panels toggle on, entering the panel plays it before the panel's
+ * clock starts (`PanelDescriptionService`).
+ */
+export interface PanelAccessibility {
+  alt?: LocalizedString;
+  audioAssetId?: string;
+  labels?: Record<string, LocalizedString>;
+}
+
 export interface PanelFootnote {
   /** Unique within the panel. */
   id: string;
@@ -118,6 +133,9 @@ export interface Panel {
    */
   footnotes?: PanelFootnote[];
 
+  /** The panel's description for readers who cannot see it, written and spoken (schema 1.19.0 adds `audioAssetId`). */
+  accessibility?: PanelAccessibility;
+
   /** Content warnings that apply to this panel (optional) */
   contentWarnings?: string[];
   
@@ -145,7 +163,7 @@ export interface Panel {
  * Manifest audio role (schema `AudioTrack.role`). `ui` plays on the SFX bus,
  * `none` (the schema default) on the music bus.
  */
-export type PanelAudioRole = 'ambient' | 'music' | 'voiceover' | 'sfx' | 'ui' | 'none';
+export type PanelAudioRole = 'ambient' | 'music' | 'voiceover' | 'sfx' | 'ui' | 'none' | 'description';
 
 /**
  * Panel-scoped audio track (schema `AudioTrack`, `panels.<id>.audio[]`).

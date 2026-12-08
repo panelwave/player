@@ -105,6 +105,7 @@ import { SettingsModalComponent, type Preferences } from '../modals/settings-mod
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { PanelAudioService } from '../../services/panel-audio.service';
 import { BubbleVoiceService } from '../../services/bubble-voice.service';
+import { PanelDescriptionService } from '../../services/panel-description.service';
 import { SequenceAudioService } from '../../services/sequence-audio.service';
 import { isLockedPanel } from '../../utils/panel-lock';
 import { CharacterRosterComponent } from '../modals/character-roster/character-roster.component';
@@ -819,6 +820,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     return this.hasFootnotes && this.manifestService.getManifest()?.ui?.controls?.showFootnotesToggle !== false;
   }
 
+  /** The reader may switch the spoken panel descriptions (ui.controls.showDescriptionsToggle, format 1.19). */
+  get descriptionsToggleOffered(): boolean {
+    return this.manifestService.getManifest()?.ui?.controls?.showDescriptionsToggle === true;
+  }
+
   /** Marks drawn: the reader's toggle, or in a print render the print option. */
   get footnoteMarksShown(): boolean {
     if (isPrintRender()) return this.printContext.footnotes === 'show';
@@ -964,6 +970,14 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   voicesEnabled = false;
 
   /**
+   * Describe-panels toggle state (format 1.19): each panel's spoken
+   * description (`accessibility.audioAssetId`) plays when the reader enters
+   * it (PanelDescriptionService). Reader preference when set, else the
+   * manifest's settings.ui.descriptionsDefault (off unless the work sets it).
+   */
+  descriptionsEnabled = false;
+
+  /**
    * Footnotes toggle state (format 1.17): whether the footnote marks show on
    * the panels. Reader preference when set, else the manifest's
    * settings.ui.footnotesDefault (default on). A print render follows the
@@ -1101,6 +1115,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   private readonly audioEngine = inject(AudioEngineService);
   private readonly panelAudio = inject(PanelAudioService);
   private readonly bubbleVoice = inject(BubbleVoiceService);
+  private readonly panelDescription = inject(PanelDescriptionService);
   private readonly sequenceAudio = inject(SequenceAudioService);
 
   /**
@@ -1143,6 +1158,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   readonly widgetPlayback = inject(WidgetPlaybackService);
   /** Autoplay reached its advance while a widget played: advance once it stops. */
   private autoplayHeldByWidget = false;
+  /**
+   * Autoplay reached its advance while a panel description spoke: the panel
+   * it waits on (advance once the description ends there), else null.
+   */
+  private autoplayHeldByDescription: string | null = null;
   /** The open video modal of a `videoPlayer` widget (schema 1.10+), or null. */
   videoModal: VideoModalRequest | null = null;
 
@@ -1237,6 +1257,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.panelAudio.stopAll();
     this.sequenceAudio.stopAll();
     this.bubbleVoice.stopAll();
+    this.panelDescription.stopAll();
     this.endAnalyticsSession();
     this.analyticsSessionStarted = this.analyticsSessionEnded = this.workCompleteTracked = false;
     this.lastTrackedPanelId = undefined;
@@ -1326,6 +1347,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.panelAudio.stopAll();
     this.sequenceAudio.stopAll();
     this.bubbleVoice.stopAll();
+    this.panelDescription.stopAll();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -1401,6 +1423,22 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         if (this.autoplayEnabled) {
           this.startAutoplay();
           this.cdr.markForCheck();
+        }
+      }
+    });
+    // A description still speaking when autoplay was due: advance once it ends.
+    this.panelDescription.speaking$.pipe(takeUntil(this.destroy$)).subscribe((key) => {
+      const held = this.autoplayHeldByDescription;
+      if (key === null && held !== null) {
+        this.autoplayHeldByDescription = null;
+        // Ended on the panel autoplay waits on (not cut short by the reader moving on).
+        if (this.autoplayEnabled && held === (this.getCurrentPanelId() ?? '')) {
+          void this.autoplayAdvance().then(() => {
+            if (this.autoplayEnabled && !this.autoplayTimer && this.pendingVideoPasses.size === 0) {
+              this.startAutoplay();
+            }
+            this.cdr.markForCheck();
+          });
         }
       }
     });
@@ -2126,6 +2164,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     // Timeline music/ambience follows the reader's position on the work line
     // (silent under the cover and on locked panels too).
     this.sequenceAudio.syncPanel(locked || this.coverVisible ? undefined : panelId, this.activePageFormat);
+    // The spoken description (format 1.19) is the current panel's only.
+    this.panelDescription.setCurrentPanel(locked || this.coverVisible ? undefined : panelId);
   }
 
   /**
@@ -2681,6 +2721,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.setVoicesEnabled(!this.voicesEnabled);
   }
 
+  onToggleDescriptions(): void {
+    this.setDescriptionsEnabled(!this.descriptionsEnabled);
+  }
+
   /**
    * Speech bubbles on/off. Since format 1.12 this only hides the balloons;
    * their spoken lines follow the Voices toggle, so a reader can listen
@@ -2737,10 +2781,24 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   }
 
   /**
+   * Describe panels on/off (format 1.19): on plays the current panel's
+   * spoken description now, off stops one that is speaking.
+   */
+  setDescriptionsEnabled(enabled: boolean): void {
+    if (this.descriptionsEnabled === enabled) {
+      return;
+    }
+    this.descriptionsEnabled = enabled;
+    this.playerState.updatePreference('descriptions', enabled);
+    this.applyAudioPreferences();
+    this.trackingService.track('descriptions_toggle', { enabled });
+  }
+
+  /**
    * Seed the toggle states once the manifest is loaded: a preference the
    * reader set explicitly (this or an earlier session) wins over the work's
    * `settings.ui.speechDefault` / `audioDefault` / `sfxDefault` (default on) /
-   * `voicesDefault` (default off).
+   * `voicesDefault` (default off) / `descriptionsDefault` (default off).
    */
   private initializeAudioPreferences(manifest: PanelWaveManifest | null): void {
     const ui = manifest?.settings?.ui;
@@ -2753,6 +2811,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.sfxEnabled = pick('sfx', ui?.sfxDefault);
     // Voices are off unless the work says otherwise (voicesDefault defaults to false).
     this.voicesEnabled = this.playerState.hasPersistedPreference('voices') ? prefs.voices : ui?.voicesDefault === true;
+    // Spoken panel descriptions (format 1.19): off unless the work or the reader says otherwise.
+    this.descriptionsEnabled = this.playerState.hasPersistedPreference('descriptions')
+      ? prefs.descriptions === true
+      : ui?.descriptionsDefault === true;
     // Footnote marks (format 1.17) show unless the work or the reader says otherwise.
     this.footnotesEnabled = this.playerState.hasPersistedPreference('footnotes') ? prefs.footnotes !== false : ui?.footnotesDefault !== false;
     this.applyAudioPreferences();
@@ -2769,7 +2831,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.audioEngine.setMasterMuted(!this.audioEnabled);
     this.audioEngine.setRoleMuted('sfx', !this.sfxEnabled);
     this.audioEngine.setRoleMuted('voiceover', !this.voicesEnabled);
+    this.audioEngine.setRoleMuted('description', !this.descriptionsEnabled);
     this.bubbleVoice.setEnabled(this.voicesEnabled);
+    this.panelDescription.setEnabled(this.descriptionsEnabled);
   }
 
   /**
@@ -2783,6 +2847,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.setAudioEnabled(prefs.audio);
     this.setSfxEnabled(prefs.sfx);
     this.setVoicesEnabled(prefs.voices);
+    if (typeof prefs.descriptions === 'boolean') {
+      this.setDescriptionsEnabled(prefs.descriptions);
+    }
     if (typeof prefs.footnotes === 'boolean') {
       this.setFootnotesEnabled(prefs.footnotes);
     }
@@ -2870,6 +2937,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       audio: this.audioEnabled,
       sfx: this.sfxEnabled,
       voices: this.voicesEnabled,
+      descriptions: this.descriptionsEnabled,
       footnotes: this.footnotesEnabled,
       autoplay: this.autoplayEnabled,
       secondsPerPanel: this.secondsPerPanel,
@@ -3437,6 +3505,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       }
     }
 
+    // A spoken description (format 1.19) comes first: the panel's own time
+    // starts after it. One still speaking when the time is up holds the
+    // advance (see armAutoplayTimer).
+    durationMs += this.panelDescription.descriptionMs(this.effectivePanel ?? this.currentPanel);
+
     this.armAutoplayTimer(durationMs);
   }
 
@@ -3468,6 +3541,12 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       if (this.autoplayEnabled && this.footnoteSheetOpen) {
         this.autoplayTimer = undefined;
         this.autoplayHeldByFootnote = true;
+        return;
+      }
+      // Nor is a panel description cut short: the advance waits for its end.
+      if (this.autoplayEnabled && this.panelDescription.isSpeaking()) {
+        this.autoplayTimer = undefined;
+        this.autoplayHeldByDescription = this.getCurrentPanelId() ?? '';
         return;
       }
       // Continue autoplay if still enabled
@@ -3578,6 +3657,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       this.autoplayTimer = undefined;
     }
     this.autoplayHeldByWidget = false;
+    this.autoplayHeldByDescription = null;
     this.pendingVideoPasses.clear();
     this.clearVideoWatchdog();
     this.stopAutoplayProgress();

@@ -1,10 +1,13 @@
 # Bundle-size check on pull requests: builds the library and fails when the
 # player grows past the budget. The budget applies to what a host app ships:
 # the FESM bundle minified (as every host build minifies it) and gzipped.
-# 195 KB is the accepted target (raised from 180 KB on 2026-12-03 for panel
-# footnotes; 180 KB was decided 2026-09-25); raise it only on an explicit
-# decision. The raw (unminified, comment-carrying) gzipped size is reported
-# for reference only.
+# 196 KB is the accepted target (raised from 195 KB on 2026-12-08 for panel
+# descriptions, format 1.19, as the ElevenLabs-grant concept §8.8 provides:
+# their playback is a lazy chunk, the entry keeps the toggle, the alt texts
+# and the clock that waits for a description, about 1.6 KB; 195 KB came on
+# 2026-12-03 for panel footnotes, 180 KB was decided 2026-09-25); raise it
+# only on an explicit decision. The raw (unminified, comment-carrying) gzipped
+# size is reported for reference only.
 #
 # The budget is for the ENTRY file (fesm2022/panelwave-player.mjs): what every
 # host loads. Chunk files next to it (fesm2022/panelwave-player-<name>-<hash>.mjs,
@@ -37,7 +40,7 @@ jobs:
 
       - name: Check minified + gzipped size of the FESM bundle
         run: |
-          BUDGET_KB=195
+          BUDGET_KB=196
           FILE=dist/player/fesm2022/panelwave-player.mjs
           if grep -qE "^(import|export) .*'\./[^']+\.mjs'" "$FILE"; then
             echo "::error::$(basename "$FILE") imports a chunk statically: the library is no longer in the entry file, so its size cannot be checked. A lazy chunk may import only what the public API exports."

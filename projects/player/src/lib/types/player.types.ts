@@ -174,6 +174,9 @@ export interface PlayerPreferences {
   /** Footnote marks on the panels (schema 1.17 Footnotes toggle; on unless the work's footnotesDefault says otherwise) */
   footnotes?: boolean;
 
+  /** Spoken panel descriptions (schema 1.19 Describe-panels toggle; off unless the work's descriptionsDefault says so) */
+  descriptions?: boolean;
+
   /** Enable autoplay */
   autoplay: boolean;
   
