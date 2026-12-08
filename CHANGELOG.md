@@ -39,7 +39,7 @@ semver. The reader-facing product changelog lives on the docs site
   - **Presenter window:** with two screens, the laptop shows the console
     (`pw-stage-presenter`): the text to read in speaking order with
     speakers and manner words, the next picture, a clock with a target, all
-    controls, volumes and a jump list. The stage window plays on the
+    controls, volumes, a jump list and the sound credits. The stage window plays on the
     projector. They talk over `postMessage` on the window reference
     (protocol v1, also between `file://` windows). The stage window is the
     single executor. A lost stage window can be opened again where the

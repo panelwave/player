@@ -97,6 +97,8 @@ export class StagePresenterComponent implements OnChanges {
   @Input() popupBlocked = false;
   @Input() locale: LocaleCode = 'en-US';
   @Input() workTitle = '';
+  /** The work's sound credits, one line each (concept §13: on the end card and here). */
+  @Input() credits: readonly string[] = [];
 
   /** A command for the stage window. */
   @Output() command = new EventEmitter<StageCommand>();
@@ -118,6 +120,7 @@ export class StagePresenterComponent implements OnChanges {
   // ── The console's own state ───────────────────────────────────────────────
   helpOpen = false;
   jumpOpen = false;
+  creditsOpen = false;
   fontScale = 1;
   /** Target length of the reading in minutes (null: none). */
   targetMinutes: number | null = null;
@@ -266,12 +269,17 @@ export class StagePresenterComponent implements OnChanges {
 
   toggleJump(): void {
     this.jumpOpen = !this.jumpOpen;
-    this.helpOpen = false;
+    this.helpOpen = this.creditsOpen = false;
   }
 
   toggleHelp(): void {
     this.helpOpen = !this.helpOpen;
-    this.jumpOpen = false;
+    this.jumpOpen = this.creditsOpen = false;
+  }
+
+  toggleCredits(): void {
+    this.creditsOpen = !this.creditsOpen;
+    this.helpOpen = this.jumpOpen = false;
   }
 
   speakerOf(line: StageScriptLine): string {
@@ -309,8 +317,8 @@ export class StagePresenterComponent implements OnChanges {
   private key(event: KeyboardEvent): boolean {
     const key = event.key;
     if (key === 'Escape') {
-      const open = this.helpOpen || this.jumpOpen;
-      this.helpOpen = this.jumpOpen = false;
+      const open = this.helpOpen || this.jumpOpen || this.creditsOpen;
+      this.helpOpen = this.jumpOpen = this.creditsOpen = false;
       return open;
     }
     if (event.repeat && (NEXT_KEYS.has(key) || PREVIOUS_KEYS.has(key))) return true;

@@ -831,6 +831,7 @@ export class StageShowComponent implements OnInit {
   private loadConsoleManifest(): void {
     const done = (): void => {
       this.loaded = true;
+      this.loadCredits(this.manifestService.getManifest());
       this.ready.emit();
       this.cdr.markForCheck();
     };

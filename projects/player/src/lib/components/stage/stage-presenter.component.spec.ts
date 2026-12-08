@@ -282,6 +282,19 @@ describe('StagePresenterComponent (pw-stage-presenter)', () => {
     expect(commands.length).toBe(1); // Ctrl + is the console's own
   });
 
+  it('the sound credits open from the controls (concept §13) and close with Escape', () => {
+    show(state());
+    expect(host.querySelector('[data-presenter-credits]')).toBeNull(); // a work without credits: no button
+    fixture.componentRef.setInput('credits', ['Rain · Jane Doe · CC BY 4.0 · sounds.example.org']);
+    show(state());
+    (host.querySelector('[data-presenter-credits]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(text('[data-presenter-credits-list] li')).toBe('Rain · Jane Doe · CC BY 4.0 · sounds.example.org');
+    key('Escape');
+    expect(host.querySelector('[data-presenter-credits-list]')).toBeNull();
+    expect(commands).toEqual([]);
+  });
+
   it('the clock: time since Start; amber in the last two minutes before the target, red after it', () => {
     show(state({ startedAt: Date.now() - (18 * 60 + 30) * 1000 }));
     expect(text('[data-presenter-elapsed]')).toBe('00:18:30');

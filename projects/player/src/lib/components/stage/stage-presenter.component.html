@@ -215,6 +215,11 @@
       <button type="button" data-presenter-help [attr.aria-expanded]="helpOpen" (click)="toggleHelp()">
         {{ t('keys_title') }}
       </button>
+      @if (credits.length) {
+        <button type="button" data-presenter-credits [attr.aria-expanded]="creditsOpen" (click)="toggleCredits()">
+          {{ t('sound_credits') }}
+        </button>
+      }
     </div>
 
     <div class="pw-presenter-sound">
@@ -277,6 +282,22 @@
             </li>
           }
         </ol>
+      </div>
+    </div>
+  }
+
+  @if (creditsOpen) {
+    <div class="pw-presenter-overlay" role="dialog" aria-modal="true" [attr.aria-label]="t('sound_credits')" data-presenter-credits-list>
+      <div class="pw-presenter-overlay-card">
+        <header>
+          <h2>{{ t('sound_credits') }}</h2>
+          <button type="button" class="pw-presenter-link" (click)="creditsOpen = false">{{ t('presenter_close') }}</button>
+        </header>
+        <ul class="pw-presenter-keys">
+          @for (line of credits; track $index) {
+            <li>{{ line }}</li>
+          }
+        </ul>
       </div>
     </div>
   }

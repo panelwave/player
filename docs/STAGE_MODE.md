@@ -161,7 +161,7 @@ The `StageController` turns clicker, keyboard, pointer and touch into steps:
 | `Home` / `End` | first / last step of the range |
 | `F`, `F5` | fullscreen |
 | `S` | presenter window (start screen) |
-| `?`, `H` | the key sheet |
+| `?`, `H` | the key sheet — in the presenter console only, never on the stage (the controller emits a `help` event a host may use; the start screen lists the keys) |
 | `Escape` | closes an open chooser; otherwise asks once ("Press Esc again", 3 s), the second Escape leaves |
 
 These are the keys that common clickers send (Logitech R-series: `PageDown` /
@@ -270,7 +270,8 @@ and turns the first window into the console.
 - **Controls:**
   - every stage key, as a button and on the keyboard;
   - music and sound-effect sliders;
-  - a jump list (`J`);
+  - a jump list (`J`) and the key sheet (`?`);
+  - the work's sound credits, when it has any;
   - `Ctrl +` / `Ctrl −` for the text size.
 
 **Placement.** Where the Window Management API is permitted
