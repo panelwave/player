@@ -157,6 +157,50 @@ test.describe('stage mode', () => {
     await expect(page.locator('pw-stage pw-speech-bubbles')).toHaveCount(0);
   });
 
+  test('a cross-fade to a panel of another shape: the outgoing panel keeps its size and place', async ({ page }) => {
+    // s1 is wide (16:9), s2 tall (9:16): a box that took the next panel's size would shrink mid-fade.
+    const manifest = stageManifest() as { assets: { catalog: { id: string; variants?: { w: number; h: number }[] }[] } };
+    const tall = manifest.assets.catalog.find((asset) => asset.id === 'img-s2')!;
+    tall.variants = tall.variants!.map((variant) => ({ ...variant, w: 720, h: 1280 }));
+    await stubManifest(page, manifest);
+    await openStage(page);
+    await expectStagePanel(page, 's1');
+    await settled(page);
+    const shown = (await page.locator('pw-stage .t-frame .panel-container').boundingBox())!;
+
+    // Every frame of the fade: the outgoing panel's box on screen.
+    const watching = page.evaluate(
+      () =>
+        new Promise<{ x: number; y: number; width: number; height: number }[]>((done) => {
+          const frames: { x: number; y: number; width: number; height: number }[] = [];
+          const since = performance.now();
+          const look = () => {
+            const leaving = document.querySelector('pw-stage .t-frame-leave .panel-container');
+            if (leaving) {
+              const r = leaving.getBoundingClientRect();
+              frames.push({ x: r.x, y: r.y, width: r.width, height: r.height });
+            }
+            if ((frames.length > 0 && !leaving) || performance.now() - since > 5000) done(frames);
+            else requestAnimationFrame(look);
+          };
+          requestAnimationFrame(look);
+        })
+    );
+    await page.keyboard.press('ArrowRight');
+    const frames = await watching;
+    await expectStagePanel(page, 's2');
+
+    expect(frames.length).toBeGreaterThan(5);
+    for (const frame of frames) {
+      expect(Math.abs(frame.width - shown.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(frame.height - shown.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(frame.x - shown.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(frame.y - shown.y)).toBeLessThanOrEqual(1);
+    }
+    const next = (await page.locator('pw-stage .t-frame .panel-container').boundingBox())!;
+    expect(next.width).toBeLessThan(shown.width / 2);
+  });
+
   test('page then panels: each page whole, then its panels', async ({ page }) => {
     await stubManifest(page, stageManifest());
     await openStage(page, 'steps=page-then-panels');

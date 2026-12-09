@@ -9,6 +9,7 @@ import { provideHttpClient } from '@angular/common/http';
 import type { SimpleChanges } from '@angular/core';
 import { ViewportComponent } from './viewport.component';
 import { StageContextService } from '../../services/stage-context.service';
+import { ManifestService } from '../../services/manifest.service';
 import { normalizeStageOptions } from '../../utils/stage-options';
 import { STAGE_DRIFT_MS } from '../../utils/stage-drift';
 import type { Page, Panel, StageOptions } from '../../types';
@@ -126,6 +127,75 @@ describe('ViewportComponent on stage', () => {
         expect(viewport.finishTransitionNow()).toBeTrue();
         expect(viewport.leavingAnimations).toBeNull();
         expect(viewport.leavingHoldMs).toBeNull();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('a cross-fade keeps the outgoing panel at its own size, centred; the next one gets its own', () => {
+      jasmine.clock().install();
+      try {
+        // A wide panel (16:9) followed by a tall one (9:16) on a 1000 x 500 screen.
+        spyOn(TestBed.inject(ManifestService), 'getAsset').and.callFake(((id: string) =>
+          id === 'wide' ? { id, width: 1600, height: 900 } : { id, width: 900, height: 1600 }) as never);
+        const wide: Panel = { title: { 'en-US': 'Wide' }, layers: [{ kind: 'image', id: 'l1', assetId: 'wide', z: 0 }] } as Panel;
+        const tall: Panel = { title: { 'en-US': 'Tall' }, layers: [{ kind: 'image', id: 'l2', assetId: 'tall', z: 0 }] } as Panel;
+        const host = fixture.nativeElement as HTMLElement;
+        Object.assign(host.style, { display: 'block', width: '1000px', height: '500px' });
+        onStage();
+        fixture.componentRef.setInput('viewMode', 'panel');
+        fixture.componentRef.setInput('panel', wide);
+        fixture.componentRef.setInput('currentPanelId', 'p-wide');
+        fixture.detectChanges();
+        viewport.updateFocusTransform();
+        fixture.detectChanges();
+        expect(viewport.panelBox).toEqual({ width: 889, height: 500 });
+
+        fixture.componentRef.setInput('panel', tall);
+        fixture.componentRef.setInput('currentPanelId', 'p-tall');
+        fixture.detectChanges();
+        viewport.updateFocusTransform(); // the next frame's measurement
+        fixture.detectChanges();
+
+        expect(viewport.leavingPanel).toBe(wide);
+        expect(viewport.panelBox).toEqual({ width: 281, height: 500 });
+        const leaving = host.querySelector<HTMLElement>('.t-frame-leave .panel-container')!;
+        const entering = host.querySelector<HTMLElement>('.t-frame .panel-container')!;
+        expect(leaving.getBoundingClientRect().width).toBeCloseTo(889, 0);
+        expect(leaving.getBoundingClientRect().height).toBeCloseTo(500, 0);
+        expect(entering.getBoundingClientRect().width).toBeCloseTo(281, 0);
+        const centre = (el: HTMLElement) => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+        expect(centre(leaving)).toBeCloseTo(centre(entering), 0);
+        // Balloons and frame px follow each panel's own box.
+        expect(viewport.getContainerWidth()).toBe(281);
+        expect(viewport.leavingBorderBox.width / viewport.leavingBorderBox.height).toBeCloseTo(889 / 500, 2);
+
+        expect(viewport.finishTransitionNow()).toBeTrue();
+        expect(viewport.leavingBox).toBeNull();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('the outgoing panel keeps the box it is shown at, even when the screen has changed since', () => {
+      jasmine.clock().install();
+      try {
+        spyOn(TestBed.inject(ManifestService), 'getAsset').and.returnValue({ id: 'img', width: 1600, height: 900 } as never);
+        const wide: Panel = { title: { 'en-US': 'Wide' }, layers: [{ kind: 'image', id: 'l1', assetId: 'img', z: 0 }] } as Panel;
+        const host = fixture.nativeElement as HTMLElement;
+        Object.assign(host.style, { display: 'block', width: '1000px', height: '500px' });
+        onStage();
+        fixture.componentRef.setInput('viewMode', 'panel');
+        fixture.componentRef.setInput('panel', wide);
+        fixture.componentRef.setInput('currentPanelId', 'p-wide');
+        fixture.detectChanges();
+        viewport.updateFocusTransform();
+        expect(viewport.panelBox).toEqual({ width: 889, height: 500 });
+
+        // Measured on this screen now it would be 1000 x 563; it is shown at 889 x 500.
+        host.style.height = '600px';
+        showPanel(wide, other, ['p-wide', 'p-other']);
+        expect(viewport.leavingBox).toEqual({ width: 889, height: 500 });
       } finally {
         jasmine.clock().uninstall();
       }

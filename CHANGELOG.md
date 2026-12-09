@@ -38,6 +38,19 @@ semver. The reader-facing product changelog lives on the docs site
   "1 video panel streams" instead of "1 video panels stream". New texts:
   `stage.*_one` for `ready_failed`, `check_locked`, `check_age`,
   `check_videos` and `choice_descriptions`.
+- **Panel transitions keep the outgoing panel's size.** During a cross-fade or
+  slide in panel view, the outgoing panel took the next panel's box. When the
+  two panels had different shapes, it visibly shrank or grew before it faded.
+  It now keeps its own box, centred where it was shown, and its balloons and
+  border keep it too. This affects stage mode and the reader alike. Overlays
+  of the incoming panel now measure its own container
+  (`getContainerWidth()` / `getContainerHeight()`), not the outgoing one,
+  which comes first in the DOM.
+- **The panel box follows its container.** Panel view measured the panel's
+  box only on a window resize. A container that changed size on its own (a
+  host's layout, the stage show going full-window) left the panel at its old
+  size until the next step, and the step then resized it. The viewport now
+  watches its container with a `ResizeObserver`.
 
 ## [2.8.0] — 2026-12-09
 

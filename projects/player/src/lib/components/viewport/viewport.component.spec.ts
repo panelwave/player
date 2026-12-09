@@ -1045,6 +1045,31 @@ describe('ViewportComponent', () => {
     });
   });
 
+  describe('Panel box follows the viewport container', () => {
+    /** Wait `n` animation frames (the resize report, then the measurement). */
+    const frames = (n: number) =>
+      new Promise<void>((done) => {
+        let left = n;
+        const next = () => (--left <= 0 ? done() : requestAnimationFrame(next));
+        requestAnimationFrame(next);
+      });
+
+    it('measures again when the container alone changes size (no window resize)', async () => {
+      spyOn(TestBed.inject(ManifestService), 'getAsset').and.returnValue({ id: 'img-1', width: 1600, height: 900 } as never);
+      const host = fixture.nativeElement as HTMLElement;
+      Object.assign(host.style, { display: 'block', width: '1000px', height: '400px' });
+      fixture.componentRef.setInput('viewMode', 'panel');
+      fixture.componentRef.setInput('panel', mockPanel);
+      fixture.detectChanges();
+      await frames(3);
+      expect(component.panelBox).toEqual({ width: 711, height: 400 });
+
+      host.style.height = '500px';
+      await frames(3);
+      expect(component.panelBox).toEqual({ width: 889, height: 500 });
+    });
+  });
+
   describe('Panel Dimensions', () => {
     it('should return default dimensions when no panel', () => {
       component.panel = null;

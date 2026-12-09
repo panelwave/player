@@ -4,6 +4,7 @@
  */
 
 import {
+  AfterViewInit,
   Component,
   Input,
   Output,
@@ -34,7 +35,7 @@ import { LockedPanelComponent } from '../locked-panel/locked-panel.component';
 import { isLockedPanel } from '../../utils/panel-lock';
 import { PaywallService } from '../../services/paywall.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { Panel, PanelAnimations, ViewMode, LocaleCode, Page, PanelPlacement, Layer, LocalizedString, AssetCatalogItem, BalloonConfig, Character, Graph, PreloadSettings, Transition, Hotspot, VariableContext } from '../../types';
+import type { Panel, PanelAnimations, ViewMode, LocaleCode, Page, PanelPlacement, Layer, LocalizedString, AssetCatalogItem, BalloonConfig, Character, Graph, PreloadSettings, Transition, Hotspot, VariableContext, NormalizedRect } from '../../types';
 import { StageContextService } from '../../services/stage-context.service';
 import { stageTransitionFor } from '../../utils/stage-options';
 import { stageDriftApplies, stageDriftFocusRect, stageDriftFor, withStageDrift } from '../../utils/stage-drift';
@@ -108,7 +109,7 @@ export interface ViewportPreloadTarget {
       '[attr.data-pw-frame-h]': 'readingFrameOf(page)?.height ?? null',
     },
 })
-export class ViewportComponent implements OnChanges, OnDestroy {
+export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
   private manifestService = inject(ManifestService);
   private assetUrlService = inject(AssetUrlService);
   private preloadService = inject(PreloadService);
@@ -421,6 +422,13 @@ export class ViewportComponent implements OnChanges, OnDestroy {
   // frames carry CSS keyframe animation classes.
   leavingPanel: Panel | null = null;
   leavingPanelId = '';
+  /**
+   * The outgoing panel's own box and border box: it keeps the size it was
+   * shown at while it fades or slides out, centred where it was, instead of
+   * taking the next panel's box (a visible resize mid-crossfade).
+   */
+  leavingBox: { width: number; height: number } | null = null;
+  leavingBorderBox: { width: number; height: number } = { width: 0, height: 0 };
   enterAnimationClass = '';
   leaveAnimationClass = '';
   transitionDuration = '400ms';
@@ -489,6 +497,16 @@ export class ViewportComponent implements OnChanges, OnDestroy {
   /** Viewport size (CSS px) at the last panel-view measurement; scales the panel-view border. */
   viewportSize: { width: number; height: number } | null = null;
 
+  /** The panel `panelBox` was measured for: the box it is shown at. */
+  private panelBoxPanel: Panel | null = null;
+
+  /**
+   * Watches the viewport container: its size can change without a window
+   * resize (a host's layout, a stage show going full-window), and the panel
+   * box must follow it.
+   */
+  private containerObserver: ResizeObserver | null = null;
+
   /**
    * Aspect ratio (w / h) of the current panel's artwork: its background
    * image's largest variant, else the first image or video asset with known
@@ -504,6 +522,21 @@ export class ViewportComponent implements OnChanges, OnDestroy {
     if (!(viewportWidth > 0) || !(viewportHeight > 0) || !(aspect > 0)) return null;
     const width = Math.min(viewportWidth, viewportHeight * aspect);
     return { width: Math.round(width), height: Math.round(width / aspect) };
+  }
+
+  /**
+   * The panel-view box of `panel` in `viewport`, and the focus rect it was
+   * sized for (compact hosts only; null elsewhere).
+   */
+  private panelBoxOn(panel: Panel, viewport: HTMLElement): { box: { width: number; height: number } | null; rect: NormalizedRect | null } {
+    const aspect = panelArtworkAspect(panel.layers ?? [], (id) => this.manifestService.getAsset(id));
+    const rect = panel.formatViews && this.isCompactHost()
+      ? pickFocusRect(panel.formatViews, viewport.clientWidth, viewport.clientHeight)
+      : null;
+    const box = rect && rect.w > 0 && rect.h > 0
+      ? ViewportComponent.fitBox(viewport.clientWidth / rect.w, viewport.clientHeight / rect.h, aspect)
+      : ViewportComponent.fitBox(viewport.clientWidth, viewport.clientHeight, aspect);
+    return { box, rect };
   }
 
   /**
@@ -541,13 +574,8 @@ export class ViewportComponent implements OnChanges, OnDestroy {
       // screen (phone) with a focus rect, the panel is enlarged so that the
       // rect fills the screen instead — a larger image part on a small
       // screen — and the crop is centred on the rect below.
-      const aspect = this.panelAspect;
-      const rect = this.panel.formatViews && this.isCompactHost()
-        ? pickFocusRect(this.panel.formatViews, viewport.clientWidth, viewport.clientHeight)
-        : null;
-      const box = rect && rect.w > 0 && rect.h > 0
-        ? ViewportComponent.fitBox(viewport.clientWidth / rect.w, viewport.clientHeight / rect.h, aspect)
-        : ViewportComponent.fitBox(viewport.clientWidth, viewport.clientHeight, aspect);
+      const { box, rect } = this.panelBoxOn(this.panel, viewport);
+      if (box) this.panelBoxPanel = this.panel;
       if (box && (box.width !== this.panelBox?.width || box.height !== this.panelBox?.height)) {
         this.panelBox = box;
         changed = true;
@@ -593,7 +621,8 @@ export class ViewportComponent implements OnChanges, OnDestroy {
           this.beginPanelTransition(
             previousPanel,
             (changes['currentPanelId']?.previousValue as string | null) ?? this.leavingPanelId,
-            animations
+            animations,
+            changes['page'] ? (changes['page'].previousValue as Page | null) : this.page
           );
         } else {
           this.endPanelTransition();
@@ -640,7 +669,21 @@ export class ViewportComponent implements OnChanges, OnDestroy {
     }
   }
 
+  ngAfterViewInit(): void {
+    const container = (this.elementRef.nativeElement as HTMLElement).querySelector<HTMLElement>('.viewport-container');
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    this.containerObserver = new ResizeObserver(() => {
+      // Nothing to do when the panel box was measured at this size already.
+      const measured = this.viewportSize;
+      if (measured && container.clientWidth === measured.width && container.clientHeight === measured.height) return;
+      this.onWindowResize();
+    });
+    this.containerObserver.observe(container);
+  }
+
   ngOnDestroy(): void {
+    this.containerObserver?.disconnect();
+    this.containerObserver = null;
     if (this.transitionTimer !== null) {
       clearTimeout(this.transitionTimer);
       this.transitionTimer = null;
@@ -663,6 +706,7 @@ export class ViewportComponent implements OnChanges, OnDestroy {
   /**
    * Re-resolve variants after the viewport size changed (debounced like the
    * canvas stage's camera settle), and re-place the panel on its focus rect.
+   * Also called when the viewport container alone changes size.
    */
   @HostListener('window:resize')
   onWindowResize(): void {
@@ -992,10 +1036,20 @@ export class ViewportComponent implements OnChanges, OnDestroy {
   private beginPanelTransition(
     previousPanel: Panel,
     previousPanelId: string,
-    animations: { enter: string; leave: string }
+    animations: { enter: string; leave: string },
+    previousPage: Page | null | undefined
   ): void {
     this.leavingPanel = previousPanel;
     this.leavingPanelId = previousPanelId;
+    // The box the outgoing panel is shown at. After two quick steps the
+    // measured box may still be an earlier panel's: then its box on this
+    // viewport; unmeasured, the last measured box.
+    const host = this.elementRef.nativeElement as HTMLElement;
+    const viewport = host.querySelector<HTMLElement>('.viewport-container') ?? host;
+    this.leavingBox = this.panelBoxPanel === previousPanel && this.panelBox
+      ? this.panelBox
+      : this.panelBoxOn(previousPanel, viewport).box ?? this.panelBox;
+    this.leavingBorderBox = this.borderBoxFor(this.leavingBox, previousPage);
     this.enterAnimationClass = animations.enter;
     this.leaveAnimationClass = animations.leave;
 
@@ -1024,6 +1078,8 @@ export class ViewportComponent implements OnChanges, OnDestroy {
     }
     this.leavingPanel = null;
     this.leavingPanelId = '';
+    this.leavingBox = null;
+    this.leavingBorderBox = { width: 0, height: 0 };
     this.leavingAnimations = null;
     this.leavingHoldMs = null;
     this.enterAnimationClass = '';
@@ -1286,7 +1342,7 @@ export class ViewportComponent implements OnChanges, OnDestroy {
    * Used by pw-speech-bubbles to convert normalized coordinates to pixels.
    */
   getContainerWidth(): number {
-    const container = this.elementRef.nativeElement.querySelector('.panel-container');
+    const container = this.currentPanelContainer();
     return container ? container.clientWidth : 0;
   }
 
@@ -1294,8 +1350,23 @@ export class ViewportComponent implements OnChanges, OnDestroy {
    * Get the container height in pixels (panel view).
    */
   getContainerHeight(): number {
-    const container = this.elementRef.nativeElement.querySelector('.panel-container');
+    const container = this.currentPanelContainer();
     return container ? container.clientHeight : 0;
+  }
+
+  /**
+   * The current panel's container: during a transition the outgoing panel's
+   * comes first in the DOM, with a box of its own.
+   */
+  private currentPanelContainer(): HTMLElement | null {
+    const host = this.elementRef.nativeElement as HTMLElement;
+    return host.querySelector<HTMLElement>('.t-frame .panel-container') ?? host.querySelector<HTMLElement>('.panel-container');
+  }
+
+  /** Lettering scale of the outgoing panel: from its own box (see getPanelReadingScale). */
+  getLeavingReadingScale(): number {
+    const box = this.leavingBox;
+    return box ? artworkLetteringScale(box.width, box.height) : this.getPanelReadingScale();
   }
 
   /** Width / height of the current page's frame (its output format). */
@@ -1807,9 +1878,13 @@ export class ViewportComponent implements OnChanges, OnDestroy {
    * panel view as in page view on one screen.
    */
   get panelBorderBox(): { width: number; height: number } {
-    const box = this.panelBox;
+    return this.borderBoxFor(this.panelBox, this.page);
+  }
+
+  /** A panel-view box in frame px of `page` (see panelBorderBox). */
+  private borderBoxFor(box: { width: number; height: number } | null, page: Page | null | undefined): { width: number; height: number } {
     if (!box) return { width: 0, height: 0 };
-    const frame = formatFramePx(this.page?.layout?.format, this.page?.layout?.canvasSize, pageAspectRatio(this.page ?? null));
+    const frame = formatFramePx(page?.layout?.format, page?.layout?.canvasSize, pageAspectRatio(page ?? null));
     const viewport = this.viewportSize;
     const scale = viewport ? pageScaleOnScreen(frame, viewport.width, viewport.height) : 1;
     return { width: box.width / scale, height: box.height / scale };

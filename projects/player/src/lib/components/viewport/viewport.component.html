@@ -29,10 +29,11 @@
       <!-- Outgoing panel during a manifest edge transition -->
       @if (leavingPanel) {
         <div [class]="'t-frame-leave ' + leaveAnimationClass" aria-hidden="true">
-          <!-- The outgoing panel holds the end state of its animation (stage: where its drift was). -->
+          <!-- The outgoing panel holds the end state of its animation (stage: where its drift was)
+               and its own box: it does not take the next panel's size while it fades. -->
           <div class="panel-container"
-               [style.width.px]="panelBox?.width"
-               [style.height.px]="panelBox?.height"
+               [style.width.px]="leavingBox?.width"
+               [style.height.px]="leavingBox?.height"
                [pwPanelAnimation]="leavingAnimations"
                [pwPanelAnimationKey]="leavingPanelId || ''"
                [pwPanelAnimationStatic]="true"
@@ -59,9 +60,9 @@
                   <pw-speech-bubbles
                     [bubbles]="leavingPanel.speechBubbles"
                     [locale]="locale"
-                    [containerWidth]="getContainerWidth()"
-                    [containerHeight]="getContainerHeight()"
-                    [readingScale]="getPanelReadingScale()"
+                    [containerWidth]="leavingBox?.width ?? getContainerWidth()"
+                    [containerHeight]="leavingBox?.height ?? getContainerHeight()"
+                    [readingScale]="getLeavingReadingScale()"
                     [anchorTailTip]="true"
                     [scaleTailWithBoost]="true"
                     [workBalloonConfig]="workBalloonConfig"
@@ -72,8 +73,8 @@
             </div>
             <pw-panel-border
               [border]="panelBorderOf(leavingPanel)"
-              [width]="panelBorderBox.width"
-              [height]="panelBorderBox.height"
+              [width]="leavingBorderBox.width"
+              [height]="leavingBorderBox.height"
               [seed]="leavingPanelId || ''">
             </pw-panel-border>
           </div>
