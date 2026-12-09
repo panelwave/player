@@ -7,7 +7,10 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.8.0] — 2026-12-09
+
 ### Added
+
 - **Stage mode (live readings).** `pw-stage` shows a work as a display for a
   live reading: projector, clicker, no balloons, music and sound effects.
   - **Options:** `StageOptions` on `pw-stage` / the shell's `stage` input,
@@ -92,6 +95,11 @@ semver. The reader-facing product changelog lives on the docs site
   `soundCredits()` returns them as entries with `library` set (ids `voice#1`,
   `voice#2` …); `voiceCredits()` returns only them. Type `VoiceCredit`; new
   text `sound_credits.voice` (en, de).
+
+## [2.7.0] — 2026-12-04
+
+### Added
+
 - **Sound effects (format 1.18).** A new layer kind `sfx`: a word as display
   lettering — BOOM, KRAK, ドドド — with an optional sound.
   - **Lettering:** `pw-sfx-layer` draws it with the engine the CMS editor
@@ -189,6 +197,32 @@ semver. The reader-facing product changelog lives on the docs site
     consumer smoke checks that the chunk stays lazy in a host's build
     (Angular 21 and 22).
 
+### Fixed
+
+- **Licence of four bundled balloon fonts.** Coming Soon, Luckiest Guy,
+  Permanent Marker and Rock Salt are under the Apache License 2.0, not the
+  SIL OFL 1.1 that `LICENSES.md`, both READMEs, the standalone docs and the
+  font stylesheet named for all fourteen families (the font files say so
+  themselves; the other ten are OFL 1.1). `LICENSES.md` now gives the licence
+  and the copyright notice of every family as its files state them. The
+  Apache License asks that a copy of its text goes with every copy of the
+  fonts, and the folder shipped no licence text at all — the OFL was a link:
+  `src/assets/fonts/balloon/LICENSE-Apache-2.0.txt` is new and part of the
+  npm package. The standalone package and the demo and reader builds copy
+  `LICENSES.md` and that text into `media/`, next to the font files
+  (`angular.json`); `build:standalone` fails when they are missing. Hosts
+  that build the fonts into their own app copy the two files the same way
+  (README → Balloon Fonts).
+- **Layer rotation.** A layer's static `rotation` (degrees, about the centre
+  of its box) is applied for every layer kind. Manifests have carried the
+  field since 1.0 and the CMS editor lets authors turn layers, but the
+  player drew them unturned. The background layer stays as it is; a
+  keyframed rotation adds to the static one.
+
+## [2.6.0] — 2026-12-03
+
+### Added
+
 - **Panel footnotes and sources (format 1.17).** `Panel.footnotes` holds
   notes and source references; the top-level `sources` list holds sources
   that footnotes cite with a place (`locator`, e.g. "p. 45").
@@ -250,6 +284,7 @@ semver. The reader-facing product changelog lives on the docs site
   unused one and a missing file.
 
 ### Changed
+
 - `strokeWidth: 0` draws no line (it used to fall back to 2 px).
 - The SVG of a balloon paints the fill and the line as separate elements
   (`<g class="pw-balloon-fill">` when the fill fades or is see-through);
@@ -258,25 +293,7 @@ semver. The reader-facing product changelog lives on the docs site
   circles scale with it, as in the editor.
 
 ### Fixed
-- **Licence of four bundled balloon fonts.** Coming Soon, Luckiest Guy,
-  Permanent Marker and Rock Salt are under the Apache License 2.0, not the
-  SIL OFL 1.1 that `LICENSES.md`, both READMEs, the standalone docs and the
-  font stylesheet named for all fourteen families (the font files say so
-  themselves; the other ten are OFL 1.1). `LICENSES.md` now gives the licence
-  and the copyright notice of every family as its files state them. The
-  Apache License asks that a copy of its text goes with every copy of the
-  fonts, and the folder shipped no licence text at all — the OFL was a link:
-  `src/assets/fonts/balloon/LICENSE-Apache-2.0.txt` is new and part of the
-  npm package. The standalone package and the demo and reader builds copy
-  `LICENSES.md` and that text into `media/`, next to the font files
-  (`angular.json`); `build:standalone` fails when they are missing. Hosts
-  that build the fonts into their own app copy the two files the same way
-  (README → Balloon Fonts).
-- **Layer rotation.** A layer's static `rotation` (degrees, about the centre
-  of its box) is applied for every layer kind. Manifests have carried the
-  field since 1.0 and the CMS editor lets authors turn layers, but the
-  player drew them unturned. The background layer stays as it is; a
-  keyframed rotation adds to the static one.
+
 - **Page view: video panels whose layers share an id play again.** Layer ids
   are only unique within their panel, and a video import names every
   panel's video layer `layer-video`. The video sequencer and the video
