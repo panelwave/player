@@ -112,4 +112,58 @@ test.describe('Stage mode: presenter window', () => {
     await expect(page.locator('pw-stage-presenter')).toBeVisible();
     await expect(stage.locator('.pw-stage-cover')).toBeVisible();
   });
+
+  /**
+   * The CMS practice window: the CMS opens its player page (`?embed=1`) and
+   * puts the unpublished draft on stage over the embed bridge. *Use two
+   * screens* there opens the stage window, which cannot load the draft by
+   * itself: the practice window answers its hello with the work it holds.
+   */
+  test('the practice window a host opened uses two screens: the stage window gets the draft from it', async ({ page, context }) => {
+    await stubContext(context);
+    await page.goto('/assets/sample-manifest.json'); // the "CMS": any page on the player's origin
+    const practiceOpened = context.waitForEvent('page');
+    await page.evaluate((manifest) => {
+      const host = window as unknown as { practice: Window | null };
+      // Like the CMS: every hello from the practice window gets the draft (a reload says hello again).
+      window.addEventListener('message', (event) => {
+        if (event.source === host.practice && event.origin === window.location.origin && event.data?.type === 'pw:hello') {
+          host.practice?.postMessage({ type: 'config', data: { manifest, locale: 'en-US', stage: true } }, window.location.origin);
+        }
+      });
+      host.practice = window.open('/?embed=1', 'pw-rehearsal', 'popup');
+    }, stageManifest());
+    const practice = await practiceOpened;
+
+    const twoScreens = practice.locator('pw-stage-start [data-stage-presenter]');
+    await expect(twoScreens).toHaveText(/Use two screens/, { timeout: 30_000 });
+    await expect(practice.locator('[data-stage-presenter-hint]')).toContainText('the text to read');
+    await expect(practice.locator('.pw-stage-start-keys')).toContainText('Two screens: S');
+    await expect(twoScreens).toBeEnabled();
+
+    const stage = await opensStage(context, () => twoScreens.click());
+    const stageUrl = new URL(stage.url());
+    expect(stageUrl.searchParams.get('embed')).toBe('1');
+    expect(stageUrl.searchParams.get('role')).toBe('stage');
+
+    // The practice window is the console now, with the text to read; the stage window shows the cover.
+    const presenter = practice.locator('pw-stage-presenter');
+    await expect(presenter).toBeVisible();
+    await expect(practice.locator('pw-player-shell')).toHaveCount(0);
+    await expect(presenter.locator('[data-presenter-lines]')).toContainText('You are late.');
+    await expect(presenter.locator('[data-presenter-counter]')).toHaveText('1 / 5');
+    await expect(stage.locator('.pw-stage-cover')).toBeVisible();
+
+    // The console starts and steps the stage window.
+    const start = presenter.locator('[data-presenter-start]');
+    await expect(start).toBeEnabled({ timeout: 30_000 });
+    await start.click();
+    await expect(stage.locator('.pw-stage-cover')).toHaveCount(0);
+    await settled(stage);
+    await expectStagePanel(stage, 's1');
+    await practice.keyboard.press('ArrowRight');
+    await settled(stage);
+    await expectStagePanel(stage, 's2');
+    await expect(presenter.locator('[data-presenter-counter]')).toHaveText('2 / 5');
+  });
 });

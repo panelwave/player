@@ -209,4 +209,31 @@ describe('StageStartComponent (pw-stage-start)', () => {
     expect(el.querySelector('[data-stage-sound-test]')?.textContent).toContain('Stop test');
     level = 0.8;
   });
+
+  it('two screens: the button, which window is which, and `S` in the keys only where they are offered', () => {
+    const keys = (): string => el.querySelector('.pw-stage-start-keys')?.textContent ?? '';
+    render({ report: report(), presenterAvailable: true });
+    expect(el.querySelector('[data-stage-presenter]')?.textContent).toContain('Use two screens');
+    expect(el.querySelector('[data-stage-presenter-hint]')?.textContent).toContain('This one becomes your presenter window, with the text to read');
+    expect(keys()).toContain('Fullscreen: F · Two screens: S · Leave: Esc');
+
+    // A note (pop-up blocked, no window of its own) replaces the hint.
+    render({ report: report(), presenterAvailable: true, presenterNote: 'The browser blocked the stage window.' });
+    expect(el.querySelector('[data-stage-presenter-hint]')).toBeNull();
+    expect(el.querySelector('[data-stage-presenter-note]')?.textContent).toContain('blocked');
+
+    // Not offered (the CMS preview frame, the stage window itself): no button, no hint, no `S`.
+    render({ report: report() });
+    expect(el.querySelector('[data-stage-presenter]')).toBeNull();
+    expect(el.querySelector('[data-stage-presenter-hint]')).toBeNull();
+    expect(keys()).toContain('Fullscreen: F · Leave: Esc');
+    expect(keys()).not.toContain('Two screens');
+  });
+
+  it('a count of one reads in the singular', () => {
+    render({ report: report({ videos: 1 }) });
+    expect(el.textContent).toContain('1 video panel streams during the reading.');
+    render({ report: report({ videos: 3 }) });
+    expect(el.textContent).toContain('3 video panels stream during the reading.');
+  });
 });

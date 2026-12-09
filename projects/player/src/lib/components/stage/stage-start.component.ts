@@ -77,7 +77,7 @@ export class StageStartComponent implements AfterViewInit, OnChanges, OnDestroy 
   @Input() soundTesting = false;
   /** The output level, 0–1, for the meter. */
   @Input() level: (() => number) | null = null;
-  /** *Open presenter window* is offered (two windows: console here, stage on the projector). */
+  /** *Use two screens* is offered (two windows: console here, stage on the projector). */
   @Input() presenterAvailable = false;
   /** Why the presenter window is not offered, or what went wrong opening it ('' = nothing to say). */
   @Input() presenterNote = '';

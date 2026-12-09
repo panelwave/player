@@ -93,11 +93,11 @@ the defaults (`StageSettings`).
 | `music` | `{ volume: 1, onEnd: 'loop' }` | Music volume; whether the music loops or falls silent at the end of its track. |
 | `surround` | `'black'` | The letterbox area; `'page'` uses the work's page colour. |
 | `range` | whole work | `{ from?, to? }`, each a `StageRef` (`{ pageId }`, `{ panelId }`, `{ chapterId }` or `{ id }`). Without `from`, the reading starts where the player opened (deep link, chapter). |
-| `startScreen` | `true` | `false` starts at once (rehearsal, tests). |
+| `startScreen` | `true` | `false` starts at once (practice, tests). |
 | `endCard` | `{}` | `{ url?, label? }`: the end card's QR code and its label; `false` leaves the end card out (a black stage). |
 | `loop` | `false` | Booth loop: autoplay on, restart at the end, no end card. |
 | `role` | `'single'` | `'stage'` / `'presenter'` in a two-window reading (see below). |
-| `presenter` | `true` | Offer the presenter window. `false` where a second window could not load the work by itself, e.g. a page that gets its manifest over the embed bridge. |
+| `presenter` | `true` | Offer two screens (the presenter window). `false` where a second window could not load the work by itself, e.g. a framed page that gets its manifest over the embed bridge. |
 
 **`parseStageOptions(source)`** reads options from a host config (`true` or
 an object) or from a URL (`URLSearchParams` or a query string). Unknown keys
@@ -115,7 +115,7 @@ The first step comes from the player's usual `?page=` / `?panel=`.
 The presenter's choices on the start screen are remembered per work on the
 device, in `localStorage` under `pw-stage:v1:<workId>`: step mode, page
 format, motion, drift, transition, sound-effect cue, descriptions, music at
-the end, surround and loop, plus the music volume. A rehearsal and the show then start the same way. Options a host
+the end, surround and loop, plus the music volume. A practice run and the show then start the same way. Options a host
 gives count as initial values the first time.
 
 ## What the stage shows
@@ -160,7 +160,7 @@ The `StageController` turns clicker, keyboard, pointer and touch into steps:
 | digits, then `Enter` | jump to that page (the digits expire after 2 s) |
 | `Home` / `End` | first / last step of the range |
 | `F`, `F5` | fullscreen |
-| `S` | presenter window (start screen) |
+| `S` | two screens: the presenter window (start screen; listed in the keys only where offered) |
 | `?`, `H` | the key sheet — in the presenter console only, never on the stage (the controller emits a `help` event a host may use; the start screen lists the keys) |
 | `Escape` | closes an open chooser; otherwise asks once ("Press Esc again", 3 s), the second Escape leaves |
 
@@ -176,7 +176,7 @@ These are the keys that common clickers send (Logitech R-series: `PageDown` /
 - **Authored camera moves** (`PanelAnimations` start/end viewport rects) play as in the reader, then hold.
 - **Drift** (`stage-drift.ts`): a slow push-in or pull-back for panels without a camera move of their own:
   - 92 % of the panel, 95 % with *Calm*, eased out over 24 s, then it holds;
-  - centred on the panel's focus rect or one of five anchors, seeded by the panel id (rehearsal and show look the same);
+  - centred on the panel's focus rect or one of five anchors, seeded by the panel id (practice and show look the same);
   - not applied to panels flagged `x-stage-still`, video panels, page view, canvas view, small panels, or with motion *None*.
 - **Transitions:**
   - the authored transition plays (edge, else the format default);
@@ -204,7 +204,7 @@ These are the keys that common clickers send (Logitech R-series: `PageDown` /
 - the choices;
 - the sound test;
 - the preload progress;
-- *Open presenter window* where it is possible.
+- *Use two screens* where it is possible, with a line that says which window is which.
 
 Nothing of the work is drawn or heard under it, and keys do not step until
 Start. *Show cover only* (`C`) puts up the cover card while the room fills.
@@ -248,8 +248,11 @@ two windows of the same page:
 - the **stage window** on the projector: fullscreen, it makes the sound;
 - the **presenter console** on the laptop.
 
-*Open presenter window* on the start screen, or `S`, opens the stage window
-and turns the first window into the console.
+*Use two screens* on the start screen, or `S`, opens the stage window and
+turns the first window into the console: the window the presenter clicked in
+stays on the laptop and shows the text. Up to 2.8.0 the button read *Open
+presenter window*, which made people put the new window, the stage, in front
+of themselves.
 
 **Roles** (`StageOptions.role`):
 
@@ -343,7 +346,9 @@ zone-based host app stays stable.
 **Not offered:**
 
 - inside a frame (`window.top !== window.self`: e.g. the CMS preview), since there is no address the stage window could open;
-- where the host sets `presenter: false`. The demo app (the CMS preview and rehearsal page) does this for stage options that arrive over the embed bridge.
+- where the host sets `presenter: false`. The demo app does this for stage options that arrive over the embed bridge in a frame (the CMS preview).
+
+**From a host's window** (the CMS practice window, player 2.9.0): the page got the work over the embed bridge, so the stage window cannot load it by itself. The page answers the stage window's `pw:hello` with the work it holds, in the stage role (EMBED_PROTOCOL.md → "Two screens from a host's window").
 
 A single mirrored screen stays fully supported: the artist reads from the
 book.

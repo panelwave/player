@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ManifestService } from 'player';
 import type { PanelWaveManifest, PlayerPanelChangeEvent } from 'player';
-import { AppComponent, embedHostWindow } from './app.component';
+import { AppComponent, embedHostOrigin, embedHostWindow, openedBy } from './app.component';
 
 /** Dispatch a host message the way the browser delivers a cross-document postMessage. */
 function post(data: unknown, origin = window.location.origin): void {
@@ -484,6 +484,86 @@ describe('AppComponent embed bridge (protocol v1)', () => {
       const alone: { parent: unknown; opener: unknown } = { parent: null, opener: null };
       alone.parent = alone;
       expect(embedHostWindow(alone, true)).toBeNull();
+    });
+
+    describe('two screens in the rehearsal window (a window of its own)', () => {
+      /** This suite runs framed (the CMS preview); the rehearsal window is a window of its own. */
+      const ownWindow = (): void => {
+        (app as unknown as { isFramed: jasmine.Spy }).isFramed.and.returnValue(false);
+      };
+      const hello = (source: unknown, origin = ORIGIN, type = 'pw:hello'): void => {
+        (app as unknown as { onStageWindowHello(event: unknown): void }).onStageWindowHello({ origin, data: { type, protocol: 4 }, source });
+      };
+      const stageWindow = (opener: unknown = window) => ({ opener, postMessage: jasmine.createSpy('stageWindow.postMessage') });
+
+      it('keeps the presenter window on offer; a framed page offers none', () => {
+        ownWindow();
+        loadWork({ stage: { steps: 'pages' } });
+        expect(app.stage).toEqual({ steps: 'pages' });
+        post({ type: 'setOptions', data: { stage: { presenter: false } } });
+        expect(app.stage).toEqual({ presenter: false }); // the host may still rule it out
+      });
+
+      it('hands its work to the stage window it opened, on stage in the stage role', () => {
+        ownWindow();
+        const work = loadWork({ stage: { motion: 'calm' }, entitlements: ['age-verified'] });
+        const win = stageWindow();
+        hello(win);
+        expect(win.postMessage).toHaveBeenCalledOnceWith(
+          {
+            type: 'config',
+            data: {
+              manifest: work,
+              locale: 'de-DE',
+              entitlements: ['age-verified'],
+              variables: { tries: 1 },
+              autoplay: false,
+              showCover: false,
+              restart: true,
+              stage: { motion: 'calm', role: 'stage' },
+            },
+          },
+          ORIGIN
+        );
+      });
+
+      it('answers only a window it opened, on its own origin, and only its hello', () => {
+        ownWindow();
+        loadWork({ stage: true });
+        const stranger = stageWindow(null);
+        hello(stranger);
+        const opened = stageWindow();
+        hello(opened, 'https://evil.example');
+        hello(opened, ORIGIN, 'pw:state');
+        expect(stranger.postMessage).not.toHaveBeenCalled();
+        expect(opened.postMessage).not.toHaveBeenCalled();
+      });
+
+      it('has nothing to hand on while framed, before a work or off stage', () => {
+        expect(app.stageWindowConfig()).toBeNull(); // no work yet
+        loadWork({ stage: true });
+        expect(app.stageWindowConfig()).toBeNull(); // framed: the CMS preview
+        ownWindow();
+        expect(app.stageWindowConfig()).not.toBeNull();
+        post({ type: 'setOptions', data: { stage: false } });
+        expect(app.stageWindowConfig()).toBeNull();
+      });
+
+      it('the stage window trusts its opener, the same player page, on its own origin', () => {
+        const host = encodeURIComponent('https://app.example');
+        expect(embedHostOrigin(`?embed=1&origin=${host}&stage=1&role=stage`, 'https://player.example')).toBe('https://player.example');
+        expect(embedHostOrigin(`?embed=1&origin=${host}`, 'https://player.example')).toBe('https://app.example');
+        expect(embedHostOrigin(`?origin=${host}&role=stage`, 'https://player.example')).toBe('https://app.example');
+      });
+
+      it('knows the windows it opened', () => {
+        expect(openedBy({ opener: window }, window)).toBeTrue();
+        expect(openedBy({ opener: null }, window)).toBeFalse();
+        expect(openedBy(null, window)).toBeFalse();
+        const sealed = {};
+        Object.defineProperty(sealed, 'opener', { get: () => { throw new Error('cross-origin'); } });
+        expect(openedBy(sealed, window)).toBeFalse();
+      });
     });
   });
 });

@@ -14,7 +14,7 @@
  * and the start screen's choices are remembered per work on the device
  * (`utils/stage-memory.ts`). See docs/STAGE_MODE.md.
  *
- * Two windows (concept §9.4, §10.4): *Open presenter window* (or `S`) opens
+ * Two windows (concept §9.4, §10.4): *Use two screens* (or `S`) opens
  * this page again in the stage role and turns this window into the
  * presenter console (`pw-stage-presenter`, no shell). The stage window runs
  * the reading and is the single executor: it runs the console's commands
@@ -43,7 +43,7 @@ import { PlayerShellComponent, type EntitlementAdapter } from '../player-shell/p
 import { StageStartComponent, type StageStartOption } from './stage-start.component';
 import { StageEndCardComponent } from './stage-end-card.component';
 import { StagePresenterComponent } from './stage-presenter.component';
-import { stageText } from './stage-text';
+import { stageText, stageTextChanges } from './stage-text';
 import { StageContextService } from '../../services/stage-context.service';
 import { StageController, type StageEvent } from '../../services/stage-controller.service';
 import { StageSoundTestService } from '../../services/stage-sound-test.service';
@@ -215,6 +215,12 @@ export class StageShowComponent implements OnInit {
       this.cdr.markForCheck();
     });
     this.watchLink(destroyRef);
+    stageTextChanges(this.translate)
+      .pipe(takeUntilDestroyed(destroyRef))
+      .subscribe(() => {
+        if (this.loaded) this.startOptions = this.buildStartOptions();
+        this.cdr.markForCheck();
+      });
     destroyRef.onDestroy(() => {
       this.clearLeaveHint();
       this.stopSoundTestPoll();
@@ -504,7 +510,7 @@ export class StageShowComponent implements OnInit {
 
   // ── Two windows ───────────────────────────────────────────────────────────
 
-  /** *Open presenter window* can be offered: a window of its own that is not itself the stage window. */
+  /** *Use two screens* can be offered: a window of its own that is not itself the stage window. */
   get presenterAvailable(): boolean {
     return this.role === 'single' && this.twoWindows;
   }
@@ -543,7 +549,7 @@ export class StageShowComponent implements OnInit {
   }
 
   /**
-   * Open the stage window and become its console (*Open presenter window*,
+   * Open the stage window and become its console (*Use two screens*,
    * `S`). Runs in the click or key press that asks for it: browsers allow a
    * pop-up only then.
    */

@@ -8,7 +8,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideTranslateService } from '@ngx-translate/core';
+import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { StageShowComponent, type StageStepEvent } from './stage-show.component';
 import { TrackingService } from '../../services/tracking.service';
@@ -226,6 +226,15 @@ describe('StageShowComponent (pw-stage-show)', () => {
       expect(shell().stagePosition?.panelId).toBe('p2');
     });
 
+    it('builds the Start at list again when the UI language arrives after the work', () => {
+      const build = spyOn(stage as unknown as { buildStartOptions(): unknown[] }, 'buildStartOptions').and.callThrough();
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', { stage: { choice_start_here: 'Wohin der Link zeigt' } });
+      translate.use('de');
+      expect(build).toHaveBeenCalled();
+      expect(stage.t('choice_start_here')).toBe('Wohin der Link zeigt');
+    });
+
     it('says the range is loaded (a work without files is ready at once)', async () => {
       await settle();
       expect(host.querySelector('.pw-stage-start-ready')?.getAttribute('data-state')).toBe('ready');
@@ -392,7 +401,7 @@ describe('StageShowComponent (pw-stage-show)', () => {
 
     beforeEach(() => (seq = 0));
 
-    it('Open presenter window: the stage window opens in the stage role, this window becomes its console', async () => {
+    it('Use two screens: the stage window opens in the stage role, this window becomes its console', async () => {
       const win = (linkWindow = new FakeLinkWindow());
       await mount(true);
       const button = host.querySelector('pw-stage-start [data-stage-presenter]') as HTMLButtonElement;
@@ -535,7 +544,7 @@ describe('StageShowComponent (pw-stage-show)', () => {
       });
     });
 
-    it('a host that feeds the work over the embed bridge (the CMS rehearsal) offers no presenter window', async () => {
+    it('a host that rules out a second window (the CMS preview frame: presenter false) offers none', async () => {
       const win = (linkWindow = new FakeLinkWindow());
       await mount({ presenter: false });
       expect(host.querySelector('pw-stage-start [data-stage-presenter]')).toBeNull();

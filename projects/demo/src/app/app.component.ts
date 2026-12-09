@@ -46,6 +46,28 @@ export function embedHostWindow(win: { parent: unknown; opener: unknown }, embed
   return null;
 }
 
+/**
+ * The origin the bridge trusts: `?origin=`, else this page's own. The stage
+ * window of a two-screen rehearsal (`embed=1&role=stage`, opened by *Use two
+ * screens*) has the same player page as its host, so its own origin.
+ */
+export function embedHostOrigin(search: string, ownOrigin: string): string {
+  const params = new URLSearchParams(search);
+  if (params.get('embed') === '1' && params.get('role') === 'stage') {
+    return ownOrigin;
+  }
+  return hostOriginFromSearch(search, ownOrigin);
+}
+
+/** `source` is a window `win` opened (its `opener`); false when that cannot be read. */
+export function openedBy(source: unknown, win: Window): boolean {
+  try {
+    return !!source && (source as Window).opener === win;
+  } catch {
+    return false;
+  }
+}
+
 @Component({
     selector: 'app-root',
     imports: [PlayerShellComponent, StageComponent, DevToolsComponent],
@@ -153,7 +175,7 @@ export class AppComponent implements OnInit, OnDestroy {
    * `?origin=<host origin>`, else this app's own origin (same-origin embed,
    * which is how the CMS serves `/player/`). Never `'*'`.
    */
-  readonly hostOrigin = hostOriginFromSearch(window.location.search, window.location.origin);
+  readonly hostOrigin = embedHostOrigin(window.location.search, window.location.origin);
 
   /** The running shell (undefined while no manifest is loaded). */
   readonly shell = viewChild(PlayerShellComponent);
@@ -183,6 +205,31 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     this.embedMode = true;
     this.handleEmbedMessage(message);
+  };
+
+  /**
+   * Two-screen rehearsal: the stage window this page opened (*Use two
+   * screens*) says hello like any embedded player. This page holds the work
+   * its own host gave it, so it answers in the host's place: the stage window
+   * gets the same work, on stage in the stage role. Only a window this page
+   * opened, on this page's origin, is answered.
+   */
+  private readonly onStageWindowHello = (event: MessageEvent): void => {
+    if (event.origin !== window.location.origin || (event.data as { type?: unknown } | null)?.type !== 'pw:hello') {
+      return;
+    }
+    if (!openedBy(event.source, window)) {
+      return;
+    }
+    const config = this.stageWindowConfig();
+    if (!config) {
+      return;
+    }
+    try {
+      (event.source as Window).postMessage({ type: 'config', data: config }, window.location.origin);
+    } catch {
+      // the stage window closed meanwhile
+    }
   };
 
   /** Available demo manifests (the player is re-created on switch). */
@@ -277,6 +324,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     window.addEventListener('message', this.onEmbedMessage);
+    window.addEventListener('message', this.onStageWindowHello);
 
     const params = new URLSearchParams(window.location.search);
     this.devToolsOpen = params.get('devtools') === '1';
@@ -342,6 +390,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     window.removeEventListener('message', this.onEmbedMessage);
+    window.removeEventListener('message', this.onStageWindowHello);
     if (this.stateTimer !== null) {
       window.clearTimeout(this.stateTimer);
       this.stateTimer = null;
@@ -541,8 +590,9 @@ export class AppComponent implements OnInit, OnDestroy {
       return; // not a stage value: ignored, as other malformed options are
     }
     const parsed = parseStageOptions(value as StageOptions | boolean | null);
-    // The work came over the bridge: a second window opened from here could not load it.
-    const next = parsed ? { ...parsed, presenter: false } : null;
+    // The work came over the bridge. A window of its own (the rehearsal) hands it on to the
+    // stage window it opens (onStageWindowHello); a framed page (the CMS preview) opens none.
+    const next = parsed && this.isFramed() ? { ...parsed, presenter: false } : parsed;
     if (!next) {
       this.setStage(false);
     } else if (this.stage) {
@@ -550,6 +600,29 @@ export class AppComponent implements OnInit, OnDestroy {
     } else {
       this.setStage(true, next);
     }
+  }
+
+  /**
+   * The `config` the stage window of a two-screen rehearsal gets from this
+   * page: the work, language, entitlements and variables this page holds from
+   * its host, on stage in the stage role (the console then sends the start
+   * screen's choices over the stage link). Null unless this page is a window
+   * of its own that got its work over the bridge and shows it on stage.
+   */
+  stageWindowConfig(): EmbedConfigData | null {
+    if (!this.embedMode || !this.stage || !this.lastManifest || this.isFramed()) {
+      return null;
+    }
+    return {
+      manifest: this.lastManifest,
+      locale: this.locale,
+      ...(this.entitlementTokens ? { entitlements: this.entitlementTokens } : {}),
+      variables: this.lastVariables,
+      autoplay: false,
+      showCover: false,
+      restart: true,
+      stage: { ...this.stage, role: 'stage' },
+    };
   }
 
   /** The host's `muted` wins over the work default and the stored preference. */

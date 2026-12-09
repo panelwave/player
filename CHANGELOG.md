@@ -7,6 +7,38 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Added
+
+- **Two screens in a host's practice window.** A top-level embedded page (the
+  CMS *Practice now* window) offers two screens. The stage window it opens
+  says `pw:hello` to it, and the page answers with the work it got from its
+  host (manifest, locale, entitlements, variables), on stage in the stage
+  role. It answers only a window it opened, on its own origin. A framed page
+  (the CMS preview) still offers no second window. See EMBED_PROTOCOL.md →
+  "Two screens from a host's window".
+
+### Changed
+
+- **Start screen:**
+  - *Open presenter window* is now **Use two screens**.
+  - A line under it says which window is which: a second window opens for
+    the projector, this one becomes the presenter window with the text to
+    read.
+  - The key list names `S` only where two screens are offered.
+  - New texts: `stage.open_presenter_hint`, `stage.keys_presenter`,
+    `stage.keys_leave`.
+
+### Fixed
+
+- **Start at list language.** The *Start at* list and the console's jump list
+  were built before a late language file arrived, so they stayed in English
+  ("Where the link points"). They are now built again when the language or
+  its texts change (`stageTextChanges`).
+- **Singular forms.** A count of one now reads in the singular, for example
+  "1 video panel streams" instead of "1 video panels stream". New texts:
+  `stage.*_one` for `ready_failed`, `check_locked`, `check_age`,
+  `check_videos` and `choice_descriptions`.
+
 ## [2.8.0] — 2026-12-09
 
 ### Added

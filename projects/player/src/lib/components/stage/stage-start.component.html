@@ -74,6 +74,8 @@
       </div>
       @if (presenterNote) {
         <p class="pw-stage-start-note" role="status" data-stage-presenter-note>{{ presenterNote }}</p>
+      } @else if (presenterAvailable) {
+        <p class="pw-stage-start-note" data-stage-presenter-hint>{{ t('open_presenter_hint') }}</p>
       }
 
       <section class="pw-stage-start-keys" [attr.aria-label]="t('keys_title')">
@@ -85,7 +87,7 @@
           <li>{{ t('keys_toggles') }}</li>
           <li>{{ t('keys_sound') }}</li>
           <li>{{ t('keys_jump') }}</li>
-          <li>{{ t('keys_more') }}</li>
+          <li>{{ t('keys_more') }}@if (presenterAvailable) { · {{ t('keys_presenter') }}} · {{ t('keys_leave') }}</li>
         </ul>
       </section>
     </div>

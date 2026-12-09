@@ -22,7 +22,8 @@ import {
   inject,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { stageText } from './stage-text';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { stageText, stageTextChanges } from './stage-text';
 import { ManifestService } from '../../services/manifest.service';
 import { AssetUrlService } from '../../services/asset-url.service';
 import type { StageWindowPlacement } from '../../services/stage-link.service';
@@ -140,7 +141,16 @@ export class StagePresenterComponent implements OnChanges {
         });
       }, 1000)
     );
-    inject(DestroyRef).onDestroy(() => clearInterval(clock));
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => clearInterval(clock));
+    // The jump list keeps its chapter names: build it again in the language that arrived.
+    stageTextChanges(this.translate)
+      .pipe(takeUntilDestroyed(destroyRef))
+      .subscribe(() => {
+        this.jumpsKey = '';
+        this.derive();
+        this.cdr.markForCheck();
+      });
   }
 
   ngOnChanges(): void {

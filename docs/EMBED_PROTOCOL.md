@@ -38,7 +38,7 @@ simulator) in `app.component.ts`. Tests: `player-embed-bridge.spec.ts`,
 ## Loading the iframe
 
 ```
-/player/index.html?embed=1&origin=<encodeURIComponent(parent origin)>                (CMS preview; also its rehearsal window, top-level)
+/player/index.html?embed=1&origin=<encodeURIComponent(parent origin)>                (CMS preview; also its practice window, top-level)
 https://read.panelwave.org/<team>/<work>?embed=1&origin=…&chapter=<id|uuid>&autoplay=0  (chapter embed, hosted)
 ./course/index.html?embed=1&origin=…&chapter=<id|uuid>&autoplay=0                    (chapter embed, package)
 ```
@@ -57,7 +57,7 @@ standalone page speaks the bridge only over http(s), never from `file://`.
   host must pass it, or nothing comes back.
 - The demo app also works as a **top-level window** its host opened with
   `window.open(url)` (without `noopener`): with `embed=1` and no framing page
-  it answers `window.opener`. The CMS opens its live-reading rehearsal window
+  it answers `window.opener`. The CMS opens its live-reading practice window
   this way.
 
 ## Outbound (iframe → host)
@@ -175,11 +175,28 @@ continue at each other's position. On stage the page forwards `stageStart`,
 reader) and `locationChange` as `pw:event`; `navigate`, `setVariable` and the
 `pw:state` shell fields do not reach the show.
 
-The page sets `presenter: false` on stage options that come over the bridge:
-the work came from the host, so a second window opened from the page (the
-presenter window's stage window) could not load it. A host's rehearsal window
-therefore offers no presenter window; the reader's stage link and the
-standalone package do.
+**Two screens from a host's window.** The work came from the host, so the
+stage window that *Use two screens* opens (the same page with
+`stage=1&role=stage`, see [STAGE_MODE.md](STAGE_MODE.md)) cannot load it by
+itself. A top-level page (the CMS practice window) hands it on (from player
+2.9.0):
+
+- The stage window is an embedded page like any other: it says `pw:hello` to
+  its opener. With `embed=1&role=stage` it trusts its own origin, because its
+  opener is the same player page.
+- The page that opened it answers in its host's place. It sends `config` with
+  the manifest, locale, entitlements and variables it holds, `autoplay:
+  false`, `showCover: false`, `restart: true` and its stage options with
+  `role: 'stage'`.
+- It answers only a window it opened (`event.source.opener === window`) on its
+  own origin. The console then sends the start screen's choices over the
+  stage link.
+
+A framed page (the CMS preview) sets `presenter: false` on stage options that
+come over the bridge and offers no second window. A host can rule it out
+anywhere with `stage: { presenter: false }`. Up to player 2.8.0 every page set
+`presenter: false` on bridged stage options, so the CMS practice window
+offered no presenter window.
 
 The reader and standalone pages take stage mode from their URL
 (`?stage=1&steps=&to=`) or `PANELWAVE_CONFIG.stage` instead — see

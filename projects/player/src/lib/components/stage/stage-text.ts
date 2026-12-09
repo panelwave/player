@@ -3,6 +3,7 @@
  * English fallback a host without ngx-translate sees.
  */
 import type { TranslateService } from '@ngx-translate/core';
+import { EMPTY, merge, type Observable } from 'rxjs';
 import { uiText } from '../../utils/ui-text';
 
 export const STAGE_TEXT_EN: Record<string, string> = {
@@ -18,18 +19,22 @@ export const STAGE_TEXT_EN: Record<string, string> = {
   ready_done: 'Ready. From here on the reading does not need the network.',
   ready_rolling: 'Ready. The first part is loaded; the rest loads while you read.',
   ready_failed: '{{n}} files could not be loaded.',
+  ready_failed_one: '{{n}} file could not be loaded.',
   ready_retry: 'Retry',
   ready_pictures: 'Pictures {{done}} / {{total}}',
   ready_sounds: 'Sounds {{done}} / {{total}}',
   ready_fonts: 'Fonts {{done}} / {{total}}',
   check_locked: '{{n}} panels of this range are locked in this link. Use your stage link from the CMS.',
+  check_locked_one: '{{n}} panel of this range is locked in this link. Use your stage link from the CMS.',
   check_age: 'This work asks for the age of its readers before {{n}} panels.',
+  check_age_one: 'This work asks for the age of its readers before {{n}} panel.',
   check_age_answer: 'Answer the age check',
   check_interactions: 'This work has interactions that do not run in a live reading.',
   check_warnings: 'Content warnings in this range: {{list}}',
   check_motion: 'Your system asks for less motion — set to Calm.',
   check_fullscreen: 'Fullscreen is not available in this browser.',
   check_videos: '{{n}} video panels stream during the reading.',
+  check_videos_one: '{{n}} video panel streams during the reading.',
   check_empty: 'This range has no panels.',
   choice_start: 'Start at',
   choice_start_here: 'Where the link points',
@@ -65,6 +70,7 @@ export const STAGE_TEXT_EN: Record<string, string> = {
   sfx_timed: 'With the panel',
   sfx_click: 'On my cue',
   choice_descriptions: 'Inclusive reading: speak the panel descriptions ({{n}} panels)',
+  choice_descriptions_one: 'Inclusive reading: speak the panel descriptions ({{n}} panel)',
   choice_volume: 'Music volume',
   sound_test: 'Test sound',
   sound_test_stop: 'Stop test',
@@ -85,15 +91,18 @@ export const STAGE_TEXT_EN: Record<string, string> = {
   keys_toggles: 'Balloons: L · Lettering: K · Descriptions: D',
   keys_sound: 'Music: M · All sound: Shift+M · Volume: − +',
   keys_jump: 'Page: number, then Enter · First / last: Home / End',
-  keys_more: 'Step mode: V · Autoplay: A · Fullscreen: F · Presenter window: S · Leave: Esc',
+  keys_more: 'Step mode: V · Autoplay: A · Fullscreen: F',
+  keys_presenter: 'Two screens: S',
+  keys_leave: 'Leave: Esc',
   // During the reading
   leave_hint: 'Press Esc again to leave the reading.',
   // End card
   end_link: 'Read it yourself',
   sound_credits: 'Sound credits',
   // Presenter window (two windows)
-  open_presenter: 'Open presenter window',
-  presenter_unavailable: 'Presenter window: open the reading in a browser window of its own.',
+  open_presenter: 'Use two screens',
+  open_presenter_hint: 'A second window opens for the projector. This one becomes your presenter window, with the text to read.',
+  presenter_unavailable: 'Two screens: open the reading in a browser window of its own.',
   presenter_popup_blocked: 'The browser blocked the stage window. Allow pop-ups for this page, then try again.',
   arm_hint: 'Click here once: sound on, fullscreen. The presenter window starts the reading.',
   presenter_no_stage: 'No stage window is open.',
@@ -152,7 +161,20 @@ export function stageFormatLabel(translate: TranslateService | null, format: str
   return STAGE_TEXT_EN[key] ? stageText(translate, key) : format;
 }
 
-/** A stage text in the reader's language (English when none is loaded). */
+/**
+ * A stage text in the reader's language (English when none is loaded). A
+ * count of one (`n: 1`) takes the singular `<key>_one` where there is one.
+ */
 export function stageText(translate: TranslateService | null, key: string, params?: Record<string, unknown>): string {
-  return uiText(translate, 'stage.' + key, STAGE_TEXT_EN[key], params);
+  const one = params?.['n'] === 1 && STAGE_TEXT_EN[key + '_one'] ? key + '_one' : key;
+  return uiText(translate, 'stage.' + one, STAGE_TEXT_EN[one], params);
+}
+
+/**
+ * Fires when the reader's language or its texts change. Texts kept in fields
+ * (the *Start at* list, the jump list) are built again then: a language file
+ * can arrive after the work, as in a window the host sets up over the bridge.
+ */
+export function stageTextChanges(translate: TranslateService | null): Observable<unknown> {
+  return translate ? merge(translate.onLangChange, translate.onTranslationChange) : EMPTY;
 }
