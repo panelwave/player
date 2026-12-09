@@ -94,9 +94,9 @@ the package, so a reading runs offline from disk.
 URL parameters refine the config's options: `steps=panels|pages|page-then-panels`,
 `to=<page or panel id>` (last step), `motion=full|calm|none`, `loop=1` (booth
 loop), and `?page=` / `?panel=` for the first step; `?stage=0` turns a
-config's stage off. The CMS export writes the config's `stage` (with the
-work's reader URL as `endCard.url` for the end card's QR code) into the
-package's `stage.html`.
+config's stage off. The CMS export writes `stage` into the package's
+`stage.html`: `{ "endCard": { "url": … } }` with the work's public reader
+URL for the end card's QR code when the work is published, else `true`.
 
 ```json
 { "stage": { "steps": "pages", "endCard": { "url": "https://read.panelwave.org/acme/night-shift" } } }

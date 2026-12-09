@@ -356,7 +356,7 @@ book.
   - `Escape` twice goes back to the reader at the position.
 - **Standalone package** (`projects/standalone`):
   - `PANELWAVE_CONFIG.stage` or `?stage=1`, see [STANDALONE.md](STANDALONE.md#stage-mode-live-readings);
-  - the CMS export writes a `stage.html` into the package;
+  - the CMS export writes a `stage.html` into the package; its end card links the work's public reader URL when the work was published at export time;
   - everything is in the package, so a reading runs offline from disk, also with the presenter window.
 - **Demo / embed bridge:**
   - pages that announce the `stage` capability take `stage` in `config` and `setOptions`, see [EMBED_PROTOCOL.md](EMBED_PROTOCOL.md#stage-mode-live-readings);
