@@ -1,0 +1,42 @@
+<div class="pw-stage-end" role="status" data-stage-end>
+  @if (coverUrl) {
+    <img class="pw-stage-end-cover" [src]="coverUrl" alt="" aria-hidden="true" />
+  }
+  <div class="pw-stage-end-body">
+    <p class="pw-stage-end-label">{{ t('the_end') }}</p>
+    @if (workTitle) {
+      <h1 class="pw-stage-end-title">{{ workTitle }}</h1>
+    }
+    @if (creators) {
+      <p class="pw-stage-end-creators">{{ creators }}</p>
+    }
+    @if (qr) {
+      <div class="pw-stage-end-link">
+        <svg
+          class="pw-stage-end-qr"
+          [attr.viewBox]="'0 0 ' + qr.size + ' ' + qr.size"
+          shape-rendering="crispEdges"
+          role="img"
+          [attr.aria-label]="label + ': ' + shortUrl">
+          <rect [attr.width]="qr.size" [attr.height]="qr.size" fill="#fff" />
+          <path [attr.d]="qr.path" fill="#000" />
+        </svg>
+        <div class="pw-stage-end-link-text">
+          <p class="pw-stage-end-link-label">{{ label }}</p>
+          <p class="pw-stage-end-link-url">{{ shortUrl }}</p>
+        </div>
+      </div>
+    }
+    @if (credits.length) {
+      <section class="pw-stage-end-credits">
+        <h2>{{ t('sound_credits') }}</h2>
+        <ul>
+          @for (line of credits; track $index) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+      </section>
+    }
+    <p class="pw-stage-end-made">{{ t('made_with') }}</p>
+  </div>
+</div>

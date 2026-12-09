@@ -117,6 +117,21 @@ describe('StandaloneComponent', () => {
     document.documentElement.classList.remove('pw-print');
   });
 
+  it('goes on stage with the config (live readings) and back to the reader where the reading was', () => {
+    globals.PANELWAVE_MANIFEST = manifest;
+    globals.PANELWAVE_CONFIG = { stage: { steps: 'pages' } };
+    const fixture = TestBed.createComponent(StandaloneComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    expect(c.stage()).toEqual({ steps: 'pages' });
+    c.onStageMoved({ view: 'page', chapterId: 'c1', panelId: 'p4', pageId: 'pg-2' });
+    c.onStageExit();
+    expect(c.stage()).toBeUndefined();
+    expect(c.pageId()).toBe('pg-2');
+    expect(c.panelId()).toBeUndefined();
+    expect(c.showCover()).toBeFalse();
+  });
+
   it('leaves <html> alone without print', () => {
     globals.PANELWAVE_MANIFEST = manifest;
     TestBed.createComponent(StandaloneComponent).detectChanges();

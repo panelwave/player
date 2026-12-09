@@ -34,7 +34,10 @@ import { LockedPanelComponent } from '../locked-panel/locked-panel.component';
 import { isLockedPanel } from '../../utils/panel-lock';
 import { PaywallService } from '../../services/paywall.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { Panel, ViewMode, LocaleCode, Page, PanelPlacement, Layer, LocalizedString, AssetCatalogItem, BalloonConfig, Character, Graph, PreloadSettings, Transition, Hotspot, VariableContext } from '../../types';
+import type { Panel, PanelAnimations, ViewMode, LocaleCode, Page, PanelPlacement, Layer, LocalizedString, AssetCatalogItem, BalloonConfig, Character, Graph, PreloadSettings, Transition, Hotspot, VariableContext } from '../../types';
+import { StageContextService } from '../../services/stage-context.service';
+import { stageTransitionFor } from '../../utils/stage-options';
+import { stageDriftApplies, stageDriftFocusRect, stageDriftFor, withStageDrift } from '../../utils/stage-drift';
 import { ManifestService } from '../../services/manifest.service';
 import { AssetUrlService } from '../../services/asset-url.service';
 import { PreloadService } from '../../services/preload.service';
@@ -112,6 +115,8 @@ export class ViewportComponent implements OnChanges, OnDestroy {
   private elementRef = inject(ElementRef<HTMLElement>);
   private cdr = inject(ChangeDetectorRef);
   private paywall = inject(PaywallService);
+  /** Stage mode (live readings): the shell's stage context, when one is provided. */
+  private readonly stage = inject(StageContextService, { optional: true });
   /** A lock can flip without an input change (age confirmed, purchase): repaint. */
   private paywallChanges = this.paywall.changes$
     .pipe(takeUntilDestroyed())
@@ -223,6 +228,18 @@ export class ViewportComponent implements OnChanges, OnDestroy {
    * Show overflow arrows
    */
   @Input() showOverflowArrows = true;
+
+  /**
+   * Previous / next arrows in the hover zones at the edges. Off on stage
+   * (live readings): the presenter's clicker and the stage controller move on.
+   */
+  @Input() navArrows = true;
+
+  /**
+   * Colour around the picture that wins over the page colour (stage mode's
+   * black surround). Null = the page colour.
+   */
+  @Input() surround: string | null = null;
 
   /**
    * Enable viewport culling (hide off-screen panels)
@@ -410,6 +427,24 @@ export class ViewportComponent implements OnChanges, OnDestroy {
   transitionEasing = 'ease';
   private transitionTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /**
+   * Stage mode: the animation the outgoing panel shows (its drift included)
+   * and the time it holds — where its move was when the presenter clicked on,
+   * not its end. Off stage: the panel's own animation, held at its end.
+   */
+  leavingAnimations: PanelAnimations | null | undefined = null;
+  leavingHoldMs: number | null = null;
+  /** When the current panel was shown (performance clock). */
+  private panelShownAt = 0;
+  /** Stage: the current panel's animation with the drift merged in (a new object would restart it). */
+  private stageAnimationsMemo: { panel: Panel; key: string; value: PanelAnimations | undefined } | null = null;
+
+  /** Stage: after a page / panel view switch the new view fades in from the surround. */
+  viewEntering = false;
+  viewEnterDuration = '600ms';
+  viewEnterEasing = 'ease-in-out';
+  private viewEnterTimer: ReturnType<typeof setTimeout> | null = null;
+
   // Page-change transition state (page view). Driven by the pages' own
   // declared `transitions.in` / `transitions.out` (schema Page.transitions):
   // the outgoing page plays its `out` effect in `.pt-frame-leave` while the
@@ -543,13 +578,17 @@ export class ViewportComponent implements OnChanges, OnDestroy {
     if (changes['panel'] || changes['viewMode']) {
       this.scheduleFocusUpdate();
     }
+    if (changes['viewMode'] && !changes['viewMode'].firstChange && this.stage?.active && !this.reducedMotion) {
+      this.beginViewEnter();
+    }
     if (changes['panel']) {
       // Reset pan/zoom when panel changes
       if (changes['panel'].currentValue !== changes['panel'].previousValue) {
         this.resetTransform();
 
         const previousPanel = changes['panel'].previousValue as Panel | null;
-        const animations = this.getTransitionAnimationClasses(this.transition);
+        const animations = this.getTransitionAnimationClasses(this.effectiveTransition);
+        this.holdLeavingAnimation(previousPanel);
         if (previousPanel && animations && this.viewMode === 'panel' && !this.reducedMotion) {
           this.beginPanelTransition(
             previousPanel,
@@ -606,6 +645,7 @@ export class ViewportComponent implements OnChanges, OnDestroy {
       clearTimeout(this.transitionTimer);
       this.transitionTimer = null;
     }
+    this.endViewEnter();
     if (this.pageTransitionTimer !== null) {
       clearTimeout(this.pageTransitionTimer);
       this.pageTransitionTimer = null;
@@ -845,6 +885,106 @@ export class ViewportComponent implements OnChanges, OnDestroy {
     }
   }
 
+  /** A panel or page transition is playing (its leave frame is still up), or a new view fades in (stage). */
+  get transitioning(): boolean {
+    return this.leavingPanel !== null || this.leavingPage !== null || this.viewEntering;
+  }
+
+  /**
+   * The transition a panel change plays: the authored one (edge, else the
+   * format default), or — on stage — the stage's choice (§7.3: the stage
+   * transition where none is authored, *Calm* fades instead of moving, *None*
+   * cuts).
+   */
+  get effectiveTransition(): Transition | null {
+    const settings = this.stage?.active ? this.stage.settings : null;
+    return settings ? stageTransitionFor(this.transition, settings) : this.transition;
+  }
+
+  /**
+   * The current panel's animation in panel view. On stage a panel without a
+   * camera move of its own drifts (stage-drift.ts); the merged object is
+   * memoised — the directive restarts on every new one.
+   */
+  get panelAnimations(): PanelAnimations | undefined {
+    const panel = this.panel;
+    const authored = panel?.animations;
+    const settings = this.stage?.active ? this.stage.settings : null;
+    if (!panel || !settings?.drift || this.viewMode !== 'panel') return authored;
+    const small = this.isSmallOnStage();
+    const key = `${this.currentPanelId ?? ''}|${settings.motion}|${small}`;
+    const memo = this.stageAnimationsMemo;
+    if (memo && memo.panel === panel && memo.key === key) return memo.value;
+    const drift =
+      !small && stageDriftApplies(panel)
+        ? stageDriftFor(this.currentPanelId ?? '', stageDriftFocusRect(panel), settings.motion)
+        : null;
+    const value = drift ? withStageDrift(authored, drift) : authored;
+    this.stageAnimationsMemo = { panel, key, value };
+    return value;
+  }
+
+  /** The panel box is smaller than half the stage in both dimensions (no drift: too little to see). */
+  private isSmallOnStage(): boolean {
+    const box = this.panelBox;
+    const size = this.viewportSize;
+    return !!box && !!size && box.width < size.width / 2 && box.height < size.height / 2;
+  }
+
+  /** Remember what the outgoing panel showed, before the new one replaces it. */
+  private holdLeavingAnimation(previousPanel: Panel | null): void {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (this.stage?.active && previousPanel) {
+      const memo = this.stageAnimationsMemo;
+      this.leavingAnimations = memo?.panel === previousPanel ? memo.value : previousPanel.animations;
+      this.leavingHoldMs = Math.max(0, now - this.panelShownAt);
+    } else {
+      this.leavingAnimations = previousPanel?.animations;
+      this.leavingHoldMs = null;
+    }
+    this.panelShownAt = now;
+  }
+
+  /** Stage: fade the new view in after a page / panel switch (the stage transition's length). */
+  private beginViewEnter(): void {
+    const settings = this.stage?.settings;
+    if (!settings) return;
+    const transition = stageTransitionFor(null, settings);
+    if (transition.type === 'cut' || transition.type === 'none') return;
+    const durationMs = transition.durationMs ?? 600;
+    this.endViewEnter();
+    this.viewEntering = true;
+    this.viewEnterDuration = `${durationMs}ms`;
+    this.viewEnterEasing = transition.easing ?? 'ease-in-out';
+    this.viewEnterTimer = setTimeout(() => {
+      this.endViewEnter();
+      this.cdr.markForCheck();
+    }, durationMs);
+  }
+
+  private endViewEnter(): void {
+    if (this.viewEnterTimer !== null) {
+      clearTimeout(this.viewEnterTimer);
+      this.viewEnterTimer = null;
+    }
+    this.viewEntering = false;
+  }
+
+  /**
+   * Finish a running panel / page transition at once: the incoming panel or
+   * page stands, the outgoing one is gone. Stage mode's click discipline — a
+   * click during a transition completes it instead of skipping a panel.
+   * Returns whether one was running.
+   */
+  finishTransitionNow(): boolean {
+    if (!this.transitioning) return false;
+    this.endPanelTransition();
+    this.endPageTransition();
+    this.endViewEnter();
+    this.cdr.markForCheck();
+    return true;
+  }
+
   /**
    * Start rendering the outgoing panel in the leave frame and arm the
    * cleanup timer for the transition duration.
@@ -859,9 +999,10 @@ export class ViewportComponent implements OnChanges, OnDestroy {
     this.enterAnimationClass = animations.enter;
     this.leaveAnimationClass = animations.leave;
 
-    const durationMs = this.transition?.durationMs ?? 400;
+    const transition = this.effectiveTransition;
+    const durationMs = transition?.durationMs ?? 400;
     this.transitionDuration = `${durationMs}ms`;
-    this.transitionEasing = this.transition?.easing ?? 'ease';
+    this.transitionEasing = transition?.easing ?? 'ease';
 
     if (this.transitionTimer !== null) {
       clearTimeout(this.transitionTimer);
@@ -883,6 +1024,8 @@ export class ViewportComponent implements OnChanges, OnDestroy {
     }
     this.leavingPanel = null;
     this.leavingPanelId = '';
+    this.leavingAnimations = null;
+    this.leavingHoldMs = null;
     this.enterAnimationClass = '';
     this.leaveAnimationClass = '';
   }
@@ -932,8 +1075,18 @@ export class ViewportComponent implements OnChanges, OnDestroy {
     nextPage: Page,
     previousPanels: Record<string, Panel>
   ): void {
-    const inTransition = nextPage.transitions?.in;
-    const outTransition = previousPage.transitions?.out;
+    let inTransition = nextPage.transitions?.in;
+    let outTransition = previousPage.transitions?.out;
+    const stageSettings = this.stage?.active ? this.stage.settings : null;
+    if (stageSettings) {
+      // Stage (§7.3): the pages' own transitions when declared (Calm / None
+      // applied), else the stage transition as the incoming page's effect.
+      const declared = !!(inTransition || outTransition);
+      inTransition = declared
+        ? inTransition && stageTransitionFor(inTransition, stageSettings)
+        : stageTransitionFor(null, stageSettings);
+      outTransition = outTransition && stageTransitionFor(outTransition, stageSettings);
+    }
 
     const enterClass = inTransition
       ? (this.getTransitionAnimationClasses(inTransition)?.enter ?? '')
@@ -1072,7 +1225,7 @@ export class ViewportComponent implements OnChanges, OnDestroy {
 
   /** Background of the whole viewport: the current panel's page color. */
   getViewportBackground(): string {
-    return this.pageBackground ?? this.pageBackgroundOf(this.page);
+    return this.surround ?? this.pageBackground ?? this.pageBackgroundOf(this.page);
   }
 
   /**

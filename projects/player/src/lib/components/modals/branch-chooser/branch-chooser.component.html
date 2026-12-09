@@ -1,6 +1,7 @@
 @if (visible) {
   <div
     class="branch-chooser-overlay"
+    [class.is-stage]="stage"
     tabindex="-1"
     (click)="onBackdropClick($event)"
     (keydown.escape)="close.emit()">

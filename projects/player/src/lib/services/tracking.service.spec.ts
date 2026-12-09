@@ -71,6 +71,17 @@ describe('TrackingService', () => {
       service.setSuppressed(true);
       expect(service.getQueueSize()).toBe(0);
     });
+
+    it('drops the held session_start on request (stage mode: a reading is never counted)', () => {
+      service.configure({ consentRequired: false });
+      service.setSuppressed(true);
+      service.track('session_start', { totalPanels: 3 });
+      service.setSuppressed(false, { dropHeld: true });
+      expect(service.isSuppressed()).toBeFalse();
+      expect(service.getQueueSize()).toBe(0);
+      service.track('panel_view');
+      expect(service.getQueueSize()).toBe(1);
+    });
   });
 
   describe('consent gating', () => {

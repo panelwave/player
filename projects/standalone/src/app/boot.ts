@@ -1,4 +1,4 @@
-import type { PanelWaveManifest, PrintOptions } from 'player';
+import type { PanelWaveManifest, PrintOptions, StageOptions } from 'player';
 import {
   normalizeOrigin,
   parseBridgeNonce,
@@ -6,6 +6,7 @@ import {
   parseEmbedFlag,
   parsePurchaseUi,
   parseSecondsPerPanel,
+  parseStageOptions,
   type PurchaseUiPolicy,
 } from 'player';
 
@@ -45,6 +46,13 @@ export interface StandaloneConfig {
    * `footnotes` show / hide (format 1.17 footnote marks; default hide).
    */
   printOptions?: PrintOptions;
+  /**
+   * Stage mode (live readings): `true` or stage options — the package's
+   * `stage.html` sets it, with `endCard.url` the work's reader URL for the end
+   * card's QR code. `?stage=1` in the page URL switches it on as well. Never
+   * with `print`.
+   */
+  stage?: StageOptions;
   /**
    * Per-chapter defaults for chapter embeds (keyed by manifest chapter id or
    * CMS chapter uuid), written by the CMS export from the chapters' embed
@@ -103,6 +111,8 @@ export function normalizeConfig(raw: unknown): StandaloneConfig {
   if (typeof r['reducedMotion'] === 'boolean') config.reducedMotion = r['reducedMotion'];
   const chapters = normalizeChapterDefaults(r['chapters']);
   if (chapters) config.chapters = chapters;
+  const stage = parseStageOptions(r['stage'] as StageOptions | boolean | null | undefined);
+  if (stage && r['print'] !== true) config.stage = stage;
   if (r['print'] === true) {
     // A print render is static: no cover or toolbar, the page view, no motion.
     config.print = true;
@@ -195,6 +205,21 @@ export function embedParamsFromSearch(search: string, config: StandaloneConfig):
   const nonce = parseBridgeNonce(params.get('bridge'));
   if (nonce) out.bridgeNonce = nonce;
   return out;
+}
+
+/**
+ * Stage mode for this page: the config's, refined by the URL
+ * (`?stage=1&steps=&to=&motion=&loop=&role=` — the URL's values win, `stage=0`
+ * turns it off). Undefined = the reader. A print render is never on stage.
+ */
+export function stageFromSearch(search: string, config: StandaloneConfig): StageOptions | undefined {
+  if (config.print) return undefined;
+  const params = new URLSearchParams(search);
+  if (parseEmbedFlag(params.get('stage')) === false) return undefined;
+  const fromUrl = parseStageOptions(params);
+  if (!fromUrl) return config.stage;
+  const range = { ...config.stage?.range, ...fromUrl.range };
+  return { ...config.stage, ...fromUrl, ...(range.from || range.to ? { range } : {}) };
 }
 
 /** The page to open from `?page=<manifest page id>`; undefined when absent or malformed. */

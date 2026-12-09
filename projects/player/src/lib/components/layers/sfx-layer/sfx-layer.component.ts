@@ -16,15 +16,21 @@
  * - **Time.** `showAtMs` waits on the panel's clock (`BubbleClockDirective`
  *   on the panel host).
  *
+ * - **Cue.** In a live reading with sound effects on cue (stage mode), the
+ *   lettering of a sound effect with a sound waits for the presenter's click
+ *   instead of its time (`StageContextService.sfxCueState`).
+ *
  * The sound of a sound effect is not played here: `PanelAudioService` starts
  * it for the current panel, like every other panel sound.
  */
 import {
-  ChangeDetectionStrategy, Component, ElementRef, Input, NgZone, OnChanges, OnDestroy, ViewEncapsulation, inject,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Input, NgZone, OnChanges, OnDestroy, ViewEncapsulation, inject,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { LocaleCode, SfxLayer } from '../../../types';
 import { BubbleClockDirective } from '../../../directives/bubble-clock.directive';
 import { ManifestService } from '../../../services/manifest.service';
+import { StageContextService } from '../../../services/stage-context.service';
 import { shouldReduceMotion } from '../../../utils/animation-utils';
 import { loadSfxRuntime, sfxRuntime, type SfxRuntime } from '../../../utils/sfx-loader';
 import { isPrintRender } from '../../../utils/widget-utils';
@@ -49,8 +55,13 @@ export class SfxLayerComponent implements OnChanges, OnDestroy {
   private readonly zone = inject(NgZone);
   private readonly manifestService = inject(ManifestService);
   private readonly clockHost = inject(BubbleClockDirective, { optional: true });
+  /** Stage mode (live readings): present inside a player shell only. */
+  private readonly stage = inject(StageContextService, { optional: true });
 
   @Input({ required: true }) layer!: SfxLayer;
+
+  /** The panel the layer is on (stage cue state). */
+  @Input() panelId = '';
 
   @Input() locale: LocaleCode = 'en-US';
 
@@ -63,6 +74,12 @@ export class SfxLayerComponent implements OnChanges, OnDestroy {
 
   private lettering: SfxLettering | null = null;
   private destroyed = false;
+
+  constructor() {
+    this.stage?.cueChanges$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => {
+      this.zone.runOutsideAngular(() => this.lettering?.cueChanged());
+    });
+  }
 
   ngOnChanges(): void {
     if (this.lettering) {
@@ -86,6 +103,7 @@ export class SfxLayerComponent implements OnChanges, OnDestroy {
       clock: this.clockHost?.clock ?? null,
       print: isPrintRender,
       reduceMotion: shouldReduceMotion,
+      cue: () => this.stage?.sfxCueState(this.panelId, this.layer?.id) ?? null,
     });
     this.draw();
   }

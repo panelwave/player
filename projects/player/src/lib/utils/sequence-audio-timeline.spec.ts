@@ -1,4 +1,12 @@
-import { buildWorkTimeline, cuesForPanel, resolveTrackRanges } from './sequence-audio-timeline';
+import {
+  LIVE_ENTER_FADE_MS,
+  LIVE_LEAVE_FADE_MS,
+  LIVE_MAX_START_DELAY_MS,
+  buildWorkTimeline,
+  cuesForPanel,
+  liveCue,
+  resolveTrackRanges,
+} from './sequence-audio-timeline';
 import type { PanelWaveManifest } from '../types';
 
 /**
@@ -87,5 +95,68 @@ describe('sequence-audio-timeline', () => {
       ['later', 1500, 0, 2500],
     ]);
     expect(cuesForPanel(ranges, line.byPanel.get('b1')!)).toEqual([]);
+  });
+
+  describe('liveCue (stage mode)', () => {
+    /** The cues of a panel on the work line, turned live. */
+    function liveCues(tracks: unknown[], panelId: string, onEnd: 'loop' | 'silence' = 'loop') {
+      const m = work({ ch1: tracks });
+      const line = buildWorkTimeline(m, 'tablet-portrait', 3000);
+      return cuesForPanel(resolveTrackRanges(m, line, 'tablet-portrait'), line.byPanel.get(panelId)!).map((cue) =>
+        liveCue(cue, { onEnd })
+      );
+    }
+
+    it('drops the stop inside the panel: the track plays until a panel outside its range is entered', () => {
+      // 'later' ends 2.5 s into a2 in the reader; live it plays as long as the presenter stays on a2.
+      const [running, later] = liveCues(
+        [track({ id: 'running', startTime: 0, duration: 12000 }), track({ id: 'later', startTime: 4500, duration: 1000 })],
+        'a2'
+      );
+      expect(running.stopAfterMs).toBeUndefined();
+      expect(running.offsetMs).toBe(3000); // a jump into the range keeps the computed offset
+      expect(later.stopAfterMs).toBeUndefined();
+      expect(later.delayMs).toBe(1500);
+    });
+
+    it('caps a start inside the panel at 2 s', () => {
+      // a3 lasts 6 s: a track placed 5 s into it would start 5 s after the click.
+      const [cue] = liveCues([track({ id: 'late', startTime: 11000, duration: 1000 })], 'a3');
+      expect(cue.delayMs).toBe(LIVE_MAX_START_DELAY_MS);
+    });
+
+    it('loops music and ambience without a loop flag of their own (onEnd loop); a timeline sound effect stays a one-shot', () => {
+      const cues = liveCues(
+        [
+          track({ id: 'music', duration: 3000 }),
+          track({ id: 'rain', role: 'ambient', duration: 3000 }),
+          track({ id: 'once', loop: false, duration: 3000 }),
+          track({ id: 'bang', role: 'sfx', duration: 3000 }),
+        ],
+        'a1'
+      );
+      expect(cues.map((c) => [c.range.track.id, c.loop])).toEqual([
+        ['music', true],
+        ['rain', true],
+        ['once', false], // the author said no
+        ['bang', false],
+      ]);
+      const silent = liveCues([track({ id: 'music', duration: 3000 })], 'a1', 'silence');
+      expect(silent[0].loop).toBe(false);
+    });
+
+    it('fades in over 600 ms without a fadeIn, out over 1.2 s unless its own fadeOut is longer', () => {
+      const [plain, own, short] = liveCues(
+        [
+          track({ id: 'plain', duration: 3000 }),
+          track({ id: 'own', fadeIn: 2000, fadeOut: 3000, duration: 3000 }),
+          track({ id: 'short', fadeOut: 300, duration: 3000 }),
+        ],
+        'a1'
+      );
+      expect([plain.fadeInMs, plain.leaveFadeMs]).toEqual([LIVE_ENTER_FADE_MS, LIVE_LEAVE_FADE_MS]);
+      expect([own.fadeInMs, own.leaveFadeMs]).toEqual([2000, 3000]);
+      expect(short.leaveFadeMs).toBe(LIVE_LEAVE_FADE_MS);
+    });
   });
 });

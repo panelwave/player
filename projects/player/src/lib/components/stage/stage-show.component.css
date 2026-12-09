@@ -1,0 +1,138 @@
+/**
+ * pw-stage-show: the stage fills its host; everything it adds lies over the
+ * player. Black is the stage colour (letterbox, curtain, cards).
+ *
+ * Layers: end card 250, digits 260, start screen 280, cover card 290,
+ * curtain 300, the leave hint 310.
+ */
+:host {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  color: #fff;
+}
+
+.pw-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pw-stage pw-player-shell {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Curtain: an 800 ms fade to black and back (STAGE_SCREEN_FADE_MS). */
+.pw-stage-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 300;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 800ms ease-in-out;
+}
+
+.pw-stage-curtain.is-down {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pw-stage-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 290;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3vh 3vw;
+  background: #000;
+  animation: pw-stage-fade-in 800ms ease-in-out;
+}
+
+.pw-stage-cover img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* Stage window before its click (two windows): one quiet line at the bottom of the cover. */
+.pw-stage-arm-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 2.5vh;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: rgba(255, 255, 255, 0.8);
+  font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.pw-stage-cover-title {
+  margin: 0;
+  font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
+  font-size: clamp(28px, 6vw, 96px);
+  font-weight: 700;
+  text-align: center;
+}
+
+.pw-stage-blank {
+  position: absolute;
+  inset: 0;
+  z-index: 250;
+  background: #000;
+}
+
+.pw-stage-digits {
+  position: absolute;
+  right: 2vw;
+  bottom: 2vh;
+  z-index: 260;
+  padding: 0.3em 0.7em;
+  border-radius: 0.4em;
+  background: rgba(0, 0, 0, 0.7);
+  font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
+  font-size: clamp(16px, 2vw, 32px);
+  pointer-events: none;
+}
+
+.pw-stage-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 4vh;
+  z-index: 310;
+  transform: translateX(-50%);
+  padding: 0.5em 1em;
+  border-radius: 0.5em;
+  background: rgba(0, 0, 0, 0.8);
+  font-family: var(--pw-theme-font-ui, system-ui, sans-serif);
+  font-size: clamp(14px, 1.4vw, 24px);
+  pointer-events: none;
+  animation: pw-stage-fade-in 200ms ease-out;
+}
+
+.pw-stage-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes pw-stage-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

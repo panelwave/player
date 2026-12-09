@@ -4,13 +4,15 @@ import {
   EmbedStateService,
   ManifestService,
   PlayerShellComponent,
+  StageComponent,
   UserGestureService,
   locationUrl,
   parseChapterRef,
   parseLocationSearch,
+  parseStageOptions,
 } from 'player';
 import { DevToolsComponent, type DevToolsEvent } from './dev-tools/dev-tools.component';
-import type { Chapter, EntitlementSnapshot, PanelWaveManifest, PlayerLocation, PlayerPanelChangeEvent, UITheme } from 'player';
+import type { Chapter, EntitlementSnapshot, PanelWaveManifest, PlayerLocation, PlayerPanelChangeEvent, StageOptions, UITheme } from 'player';
 import { snapshotFromEntitlements } from './entitlements';
 import {
   EMBED_ERROR_LIMIT,
@@ -29,9 +31,24 @@ import {
 /** `pw:state` is posted at most once per this many ms after a change. */
 const STATE_DEBOUNCE_MS = 100;
 
+/**
+ * The window an embedded demo page answers: the page framing it, else — in
+ * embed mode — the window that opened it (the CMS rehearsal window for live
+ * readings). Null when there is neither.
+ */
+export function embedHostWindow(win: { parent: unknown; opener: unknown }, embedMode: boolean): Window | null {
+  if (win.parent && win.parent !== win) {
+    return win.parent as Window;
+  }
+  if (embedMode && win.opener && win.opener !== win) {
+    return win.opener as Window;
+  }
+  return null;
+}
+
 @Component({
     selector: 'app-root',
-    imports: [PlayerShellComponent, DevToolsComponent],
+    imports: [PlayerShellComponent, StageComponent, DevToolsComponent],
     templateUrl: './app.component.html',
     styleUrl: './app.component.scss'
 })
@@ -63,14 +80,26 @@ export class AppComponent implements OnInit, OnDestroy {
   /** View to open in (`?view=panel|page` or the embed config's `initialViewMode`); default: the shell's. */
   initialViewMode?: 'page' | 'panel';
 
-  /** Position a shared link opens (`?page=` / `?panel=`), as in the reader. */
-  readonly start = parseLocationSearch(window.location.search);
+  /** Position a shared link opens (`?page=` / `?panel=`), as in the reader; where the reader reopens after a stage. */
+  start = parseLocationSearch(window.location.search);
 
   /** Panel to open at: the embed config's `initialPanelId`, else `?panel=`. */
   initialPanelId?: string = this.start.panelId;
 
   /** Chapter embed: play only this chapter (`?chapter=<id or uuid>`, or the embed config's `chapterScope`). */
   chapterScope?: string = parseChapterRef(new URLSearchParams(window.location.search).get('chapter'));
+
+  /**
+   * Stage mode (live readings): `?stage=1` (with `steps=`, `to=`, `motion=`,
+   * `loop=`) shows the work with `pw-stage` instead of the reader — used by
+   * the E2E suite, and the dev tools' *Stage* switch. `Escape` leaves the
+   * stage for the reader.
+   */
+  stage: StageOptions | null = parseStageOptions(window.location.search);
+  /** Where the reader was when the stage was switched on (null: where the link or the embed config points). */
+  stageAt: { pageId?: string; panelId?: string } | null = null;
+  /** The last position reader or stage reported (embed mode: where a switch between them continues). */
+  private lastLocation: PlayerLocation | null = null;
 
   /** Toolbar in embed mode (protocol v2 `showToolbar`); the demo itself always shows it. */
   embedShowToolbar = false;
@@ -293,8 +322,9 @@ export class AppComponent implements OnInit, OnDestroy {
     if (params.get('embed') === '1' || this.isFramed()) {
       this.embedMode = true;
       this.loading = false;
-      // The CMS preview speaks the v3 feature set: no v4 capabilities (port, progress, …).
-      this.postToHost({ type: 'pw:hello', protocol: EMBED_PROTOCOL_VERSION, capabilities: [] });
+      // The CMS preview speaks the v3 feature set (no port, progress, …) plus
+      // stage mode: `stage` in config / setOptions (its rehearsal window).
+      this.postToHost({ type: 'pw:hello', protocol: EMBED_PROTOCOL_VERSION, capabilities: ['stage'] });
       return;
     }
 
@@ -323,9 +353,13 @@ export class AppComponent implements OnInit, OnDestroy {
     return window.self !== window.top;
   }
 
-  /** The host window the bridge posts to (null when not framed). Separate for tests. */
+  /**
+   * The host window the bridge posts to: the framing page, else — in embed
+   * mode — the window that opened this one (the CMS rehearsal window for live
+   * readings, `window.open`). Null otherwise. Separate for tests.
+   */
   protected hostWindow(): Window | null {
-    return window.parent && window.parent !== window ? window.parent : null;
+    return embedHostWindow(window, this.embedMode);
   }
 
   // ── Embed bridge (protocol v1) ─────────────────────────────────────────
@@ -491,6 +525,30 @@ export class AppComponent implements OnInit, OnDestroy {
       if (!starting) {
         this.applyMuted();
       }
+    }
+    if ('stage' in options) {
+      this.applyStage(options.stage);
+    }
+  }
+
+  /**
+   * `stage` from the host: `true` or options put the work on stage where the
+   * reader is, `false` / `null` take it back to the reader where the stage
+   * stood; new options for a running stage replace its options.
+   */
+  private applyStage(value: unknown): void {
+    if (value !== null && typeof value !== 'boolean' && (typeof value !== 'object' || Array.isArray(value))) {
+      return; // not a stage value: ignored, as other malformed options are
+    }
+    const parsed = parseStageOptions(value as StageOptions | boolean | null);
+    // The work came over the bridge: a second window opened from here could not load it.
+    const next = parsed ? { ...parsed, presenter: false } : null;
+    if (!next) {
+      this.setStage(false);
+    } else if (this.stage) {
+      this.stage = next;
+    } else {
+      this.setStage(true, next);
     }
   }
 
@@ -755,6 +813,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   /** The address bar follows the reading position, as in the reader. */
   onLocationChange(location: PlayerLocation): void {
+    this.lastLocation = location;
     this.emitToHost('locationChange', location);
     this.scheduleState();
     if (this.embedMode) {
@@ -791,6 +850,46 @@ export class AppComponent implements OnInit, OnDestroy {
     if (name !== 'cameraChange') {
       this.scheduleState();
     }
+  }
+
+  /** `Escape` on stage: back to the reader (the host hears `stageExit`). */
+  onStageExit(): void {
+    this.log('stageExit', {});
+    this.emitToHost('stageExit', {});
+    this.setStage(false);
+  }
+
+  /**
+   * The dev tools' *Stage* switch (and leaving the stage): the work moves
+   * between reader and stage at the position the address bar holds, and the
+   * address gains or loses `stage=1`, so a reload keeps the choice.
+   */
+  setStage(on: boolean, options?: StageOptions): void {
+    if (on === !!this.stage) return;
+    const url = new URL(window.location.href);
+    const here = this.embedMode ? this.lastPosition() : parseLocationSearch(url.search);
+    if (on) {
+      if (here) this.stageAt = here;
+      this.stage = options ?? parseStageOptions(true);
+      url.searchParams.set('stage', '1');
+    } else {
+      this.stage = null;
+      for (const key of ['stage', 'steps', 'to', 'motion', 'loop', 'role']) url.searchParams.delete(key);
+      if (here) {
+        this.start = here;
+        this.initialPanelId = here.panelId;
+      }
+    }
+    if (!this.embedMode && url.href !== window.location.href) {
+      window.history.replaceState(window.history.state, '', url.href);
+    }
+  }
+
+  /** Embed mode: the last reported position as page / panel ids (null before the first). */
+  private lastPosition(): { pageId?: string; panelId?: string } | null {
+    const at = this.lastLocation;
+    if (!at || (!at.pageId && !at.panelId)) return null;
+    return { ...(at.pageId ? { pageId: at.pageId } : {}), ...(at.panelId ? { panelId: at.panelId } : {}) };
   }
 
   onError(error: Error) {

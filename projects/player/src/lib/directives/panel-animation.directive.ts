@@ -19,7 +19,9 @@
  * - Looping animations pause while the panel is off-screen.
  * - Reduced motion: no motion, the end state is applied once.
  * - `pwPanelAnimationStatic`: no motion either — the end state is held (the
- *   outgoing panel of a transition).
+ *   outgoing panel of a transition); with `pwPanelAnimationHoldMs` the state
+ *   at that time is held instead (stage mode: the outgoing panel stays where
+ *   its drift was when the presenter clicked on).
  *
  * While an animation is attached the host clips its content, so a layer that
  * slides in from outside the panel (or a zoomed camera) never paints over the
@@ -86,6 +88,9 @@ export class PanelAnimationDirective implements OnChanges, OnDestroy {
   /** Hold the end state without playing (e.g. the outgoing panel of a transition). */
   @Input() pwPanelAnimationStatic = false;
 
+  /** With `pwPanelAnimationStatic`: hold the state at this time (ms into the animation) instead of the end. */
+  @Input() pwPanelAnimationHoldMs: number | null = null;
+
   private tracks: KeyframeTracks = new Map();
   private camera: { start: NormalizedRect; end: NormalizedRect } | null = null;
   private durationMs = 0;
@@ -148,9 +153,11 @@ export class PanelAnimationDirective implements OnChanges, OnDestroy {
 
     this.zone.runOutsideAngular(() => {
       if (this.pwPanelAnimationReducedMotion || this.pwPanelAnimationStatic || this.durationMs <= 0) {
-        // No motion: show where the animation ends (after the layers rendered).
+        // No motion: show where the animation ends (after the layers rendered),
+        // or — a held frame — where it was.
         this.finished = true;
-        this.requestFrame(() => this.applyAt(this.durationMs));
+        const at = this.heldTimeMs();
+        this.requestFrame(() => this.applyAt(at));
         return;
       }
 
@@ -162,6 +169,15 @@ export class PanelAnimationDirective implements OnChanges, OnDestroy {
 
       this.stopObserving = observePanelShown(this.host, (shown) => this.onVisibility(shown));
     });
+  }
+
+  /** The time a static animation shows: the end, or the held time (`pwPanelAnimationHoldMs`). */
+  private heldTimeMs(): number {
+    const hold = this.pwPanelAnimationHoldMs;
+    if (!this.pwPanelAnimationStatic || this.pwPanelAnimationReducedMotion || hold === null || !(hold >= 0)) {
+      return this.durationMs;
+    }
+    return animationTime(hold, this.durationMs, this.loop).timeMs;
   }
 
   private onVisibility(visible: boolean): void {

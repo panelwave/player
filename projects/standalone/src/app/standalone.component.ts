@@ -7,10 +7,13 @@ import {
   PlayerEmbedBridge,
   PlayerShellComponent,
   PrintContextService,
+  StageComponent,
   TrackingService,
   type EmbedOptions,
   type PanelWaveManifest,
+  type PlayerLocation,
   type PurchaseUiPolicy,
+  type StageOptions,
 } from 'player';
 import {
   DEFAULT_CONFIG,
@@ -23,6 +26,7 @@ import {
   pageIdFromSearch,
   panelIdFromSearch,
   planBoot,
+  stageFromSearch,
   type StandaloneConfig,
   type StandaloneWindow,
 } from './boot';
@@ -38,10 +42,15 @@ type State = 'loading' | 'ready' | 'missing' | 'error';
  * Chapter embeds (docs/MULTI_CHAPTER_EMBED.md): `?chapter=` locks the page
  * to one chapter; with `?embed=1` on http(s) it speaks the embed protocol
  * with the framing page. From file:// the bridge stays off (opaque origins).
+ *
+ * Stage mode (live readings, `PANELWAVE_CONFIG.stage` or `?stage=1`): the
+ * work is shown with `pw-stage`, offline as the rest of the package (its
+ * chunk is part of main.js here). Leaving the stage (`Escape`) opens the
+ * reader where the reading was.
  */
 @Component({
   selector: 'pws-root',
-  imports: [PlayerShellComponent],
+  imports: [PlayerShellComponent, StageComponent],
   templateUrl: './standalone.component.html',
   styleUrl: './standalone.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,6 +79,10 @@ export class StandaloneComponent implements OnInit, OnDestroy {
   /** Embed protocol v4: purchase UI policy and host fullscreen. */
   readonly purchaseUi = signal<PurchaseUiPolicy>('in_place');
   readonly hostFullscreen = signal(false);
+  /** Stage mode: the options of the reading; undefined = the reader. */
+  readonly stage = signal<StageOptions | undefined>(undefined);
+  /** Where the reading is (the reader opens there when the stage is left). */
+  private stageLocation: PlayerLocation | null = null;
 
   /** The shell, once mounted: the embed bridge follows it. */
   @ViewChild(PlayerShellComponent)
@@ -96,6 +109,21 @@ export class StandaloneComponent implements OnInit, OnDestroy {
 
   onLocaleChange(locale: string): void {
     this.locale.set(locale);
+  }
+
+  onStageMoved(location: PlayerLocation): void {
+    this.stageLocation = location;
+  }
+
+  /** The presenter left the stage: the reader opens where the reading was. */
+  onStageExit(): void {
+    const at = this.stageLocation;
+    if (at && (at.view === 'page' || at.view === 'panel')) {
+      this.pageId.set(at.view === 'page' ? at.pageId : undefined);
+      this.panelId.set(at.view === 'page' ? undefined : at.panelId);
+      this.showCover.set(false);
+    }
+    this.stage.set(undefined);
   }
 
   /** Live options from the framing page (`setOptions` / `config`). */
@@ -136,6 +164,7 @@ export class StandaloneComponent implements OnInit, OnDestroy {
     this.locale.set(locale);
     this.pageId.set(pageIdFromSearch(window.location.search));
     this.panelId.set(panelIdFromSearch(window.location.search));
+    this.stage.set(stageFromSearch(window.location.search, config));
     const embed = embedParamsFromSearch(window.location.search, config);
     this.chapterScope.set(embed.chapter);
     this.autoplay.set(embed.autoplay ?? false);

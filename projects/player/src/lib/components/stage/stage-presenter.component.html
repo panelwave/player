@@ -1,0 +1,324 @@
+<div
+  class="pw-presenter"
+  data-stage-presenter
+  [attr.data-phase]="phase"
+  [attr.data-status]="status"
+  [style.--pw-presenter-text-scale]="fontScale">
+  <header class="pw-presenter-head">
+    <span class="pw-presenter-counter" data-presenter-counter>{{ counter }}</span>
+    <span class="pw-presenter-location" data-presenter-location>{{ location || workTitle }}</span>
+    <span class="pw-presenter-clock">
+      <span
+        class="pw-presenter-elapsed"
+        data-presenter-elapsed
+        [class.is-late]="late"
+        [class.is-over]="over"
+        [attr.aria-label]="t('presenter_elapsed')">{{ elapsed }}</span>
+      <label class="pw-presenter-target">
+        <span>{{ t('presenter_target') }}</span>
+        <input
+          type="number"
+          min="1"
+          max="600"
+          inputmode="numeric"
+          data-presenter-target
+          [value]="targetMinutes ?? ''"
+          (change)="setTarget($event)" />
+      </label>
+      <span class="pw-presenter-time" aria-hidden="true">{{ timeOfDay }}</span>
+    </span>
+  </header>
+
+  <!-- Link, sound and placement: only what applies. -->
+  @if (notes.length) {
+    <ul class="pw-presenter-notes" role="status" aria-live="polite">
+      @for (note of notes; track note.key) {
+        <li [attr.data-note]="note.key" [class.is-warning]="note.warning">
+          {{ note.text }}
+          @if (note.reopen) {
+            <button type="button" class="pw-presenter-link" data-presenter-reopen (click)="reopen.emit()">
+              {{ t('presenter_reopen') }}
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  <!-- Before Start: the stage window loads; Start is pressed here (or with the clicker). -->
+  @if (phase === 'loading' || phase === 'waiting') {
+    <section class="pw-presenter-ready" [attr.data-state]="state?.progress?.state ?? 'idle'">
+      <div class="pw-presenter-ready-text">
+        <h1 class="pw-presenter-title">{{ workTitle }}</h1>
+        @if (readyLine) {
+          <div class="pw-presenter-bar" aria-hidden="true">
+            <div class="pw-presenter-bar-fill" [style.transform]="'scaleX(' + readyShare + ')'"></div>
+          </div>
+          <p class="pw-presenter-ready-line" data-presenter-ready>{{ readyLine }}</p>
+        }
+        <p class="pw-presenter-hint">{{ t('presenter_start_hint') }}</p>
+      </div>
+      <button
+        type="button"
+        class="pw-presenter-start"
+        data-presenter-start
+        [disabled]="!canStart"
+        (click)="next()">
+        {{ t('start') }}
+      </button>
+    </section>
+  }
+
+  <main class="pw-presenter-main">
+    <section class="pw-presenter-text" [attr.aria-label]="t('presenter_text')">
+      <h2 class="pw-presenter-heading">{{ t('presenter_text') }}</h2>
+
+      @if (phase === 'ended') {
+        <p class="pw-presenter-end" data-presenter-end>{{ t('presenter_end') }}</p>
+      }
+
+      @if (choices.length) {
+        <div class="pw-presenter-choices" data-presenter-choices>
+          <h3>{{ t('presenter_choose') }}</h3>
+          @for (label of choices; track $index) {
+            <button type="button" (click)="send({ cmd: 'choose', n: $index + 1 })">
+              <span class="pw-presenter-choice-n">{{ $index + 1 }}</span>
+              {{ label || t('presenter_option', { n: $index + 1 }) }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (descriptions.length) {
+        <div class="pw-presenter-description" data-presenter-description>
+          <h3>{{ t('presenter_description') }}</h3>
+          @for (text of descriptions; track $index) {
+            <p>{{ text }}</p>
+          }
+        </div>
+      }
+
+      @if (lines.length) {
+        <ol class="pw-presenter-lines" data-presenter-lines>
+          @for (line of lines; track $index) {
+            <li [attr.data-kind]="line.kind">
+              <span class="pw-presenter-speaker">{{ speakerOf(line) }}</span>
+              <span class="pw-presenter-line">
+                @if (line.manner) {
+                  <em class="pw-presenter-manner">({{ t('manner_' + line.manner) }})</em>
+                }
+                @if (line.kind === 'sfx') {
+                  “{{ line.text }}”
+                } @else {
+                  {{ line.text }}
+                }
+              </span>
+            </li>
+          }
+        </ol>
+      } @else if (state?.position) {
+        <p class="pw-presenter-empty">{{ t('presenter_no_text') }}</p>
+      }
+
+      @if (nextLines.length) {
+        <p class="pw-presenter-divider" aria-hidden="true">{{ t('presenter_next_lines') }}</p>
+        <ol class="pw-presenter-lines is-next" data-presenter-next-lines>
+          @for (line of nextLines; track $index) {
+            <li [attr.data-kind]="line.kind">
+              <span class="pw-presenter-speaker">{{ speakerOf(line) }}</span>
+              <span class="pw-presenter-line">
+                @if (line.manner) {
+                  <em class="pw-presenter-manner">({{ t('manner_' + line.manner) }})</em>
+                }
+                {{ line.text }}
+              </span>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+
+    <aside class="pw-presenter-next" [attr.aria-label]="t('presenter_next')">
+      <h2 class="pw-presenter-heading">{{ t('presenter_next') }}</h2>
+      @if (still; as s) {
+        @if (s.kind === 'panel') {
+          <div class="pw-presenter-still" data-presenter-still="panel">
+            @if (s.src) {
+              <img [src]="s.src" alt="" />
+            }
+          </div>
+        } @else {
+          <div class="pw-presenter-still is-page" data-presenter-still="page" [style.aspect-ratio]="s.aspect">
+            @for (tile of s.tiles; track $index) {
+              <span
+                class="pw-presenter-tile"
+                [style.left.%]="tile.x"
+                [style.top.%]="tile.y"
+                [style.width.%]="tile.w"
+                [style.height.%]="tile.h">
+                @if (tile.src) {
+                  <img [src]="tile.src" alt="" />
+                }
+              </span>
+            }
+          </div>
+        }
+        @for (text of nextSfx; track $index) {
+          <p class="pw-presenter-then">{{ t('presenter_then_sfx', { text: text }) }}</p>
+        }
+      } @else if (state && phase !== 'loading') {
+        <p class="pw-presenter-empty">{{ t('presenter_last') }}</p>
+      }
+    </aside>
+  </main>
+
+  <footer class="pw-presenter-controls">
+    <div class="pw-presenter-buttons">
+      <button type="button" data-presenter-cmd="previous" [disabled]="!connected" (click)="send({ cmd: 'previous' })">
+        ◀ {{ t('presenter_back') }}
+      </button>
+      <button type="button" class="is-primary" data-presenter-cmd="next" [disabled]="!connected" (click)="next()">
+        {{ phase === 'waiting' ? t('start') : t('presenter_forward') }} ▶
+      </button>
+      <button type="button" data-presenter-toggle="curtain" [disabled]="!connected" [attr.aria-pressed]="!!live?.curtain" (click)="toggle('curtain')">
+        {{ t('presenter_curtain') }}
+      </button>
+      <button
+        type="button"
+        data-presenter-toggle="cover"
+        [disabled]="!connected || phase === 'waiting'"
+        [attr.aria-pressed]="!!live?.cover"
+        (click)="toggle('cover')">
+        {{ t('presenter_cover') }}
+      </button>
+      <button type="button" data-presenter-toggle="balloons" [disabled]="!connected" [attr.aria-pressed]="!!live?.balloons" (click)="toggle('balloons')">
+        {{ t('presenter_balloons') }}
+      </button>
+      <button type="button" data-presenter-toggle="sfxLettering" [disabled]="!connected" [attr.aria-pressed]="!!live?.sfxLettering" (click)="toggle('sfxLettering')">
+        {{ t('presenter_lettering') }}
+      </button>
+      <button type="button" data-presenter-toggle="descriptions" [disabled]="!connected" [attr.aria-pressed]="!!live?.descriptions" (click)="toggle('descriptions')">
+        {{ t('presenter_descriptions') }}
+      </button>
+      <button type="button" data-presenter-toggle="autoplay" [disabled]="!connected" [attr.aria-pressed]="!!live?.autoplay" (click)="toggle('autoplay')">
+        {{ t('presenter_autoplay') }}
+      </button>
+      <button type="button" data-presenter-cmd="stepMode" [disabled]="!connected" (click)="send({ cmd: 'stepMode' })">
+        {{ t('choice_steps') }}: {{ stepModeLabel }}
+      </button>
+      <button type="button" data-presenter-cmd="fullscreen" [disabled]="!connected" [attr.aria-pressed]="!!state?.fullscreen" (click)="send({ cmd: 'fullscreen' })">
+        {{ t('presenter_fullscreen') }}
+      </button>
+      <button type="button" data-presenter-jump [disabled]="!jumps.length" [attr.aria-expanded]="jumpOpen" (click)="toggleJump()">
+        {{ t('presenter_jump') }}
+      </button>
+      <button type="button" data-presenter-help [attr.aria-expanded]="helpOpen" (click)="toggleHelp()">
+        {{ t('keys_title') }}
+      </button>
+      @if (credits.length) {
+        <button type="button" data-presenter-credits [attr.aria-expanded]="creditsOpen" (click)="toggleCredits()">
+          {{ t('sound_credits') }}
+        </button>
+      }
+    </div>
+
+    <div class="pw-presenter-sound">
+      <button type="button" data-presenter-toggle="musicMuted" [disabled]="!connected" [attr.aria-pressed]="!!live?.musicMuted" (click)="toggle('musicMuted')">
+        {{ t('presenter_mute_music') }}
+      </button>
+      <label class="pw-presenter-slider">
+        <span>{{ t('presenter_music') }}</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          data-presenter-volume="music"
+          [disabled]="!connected"
+          [value]="musicPercent"
+          [attr.aria-valuetext]="musicPercent + ' %'"
+          (input)="onMusicVolume($event)" />
+      </label>
+      <label class="pw-presenter-slider">
+        <span>{{ t('presenter_sfx_volume') }}</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          data-presenter-volume="sfx"
+          [disabled]="!connected"
+          [value]="sfxPercent"
+          [attr.aria-valuetext]="sfxPercent + ' %'"
+          (input)="onSfxVolume($event)" />
+      </label>
+      <button type="button" data-presenter-toggle="allMuted" [disabled]="!connected" [attr.aria-pressed]="!!live?.allMuted" (click)="toggle('allMuted')">
+        {{ t('presenter_mute_all') }}
+      </button>
+    </div>
+  </footer>
+
+  @if (jumpOpen) {
+    <div class="pw-presenter-overlay" role="dialog" aria-modal="true" [attr.aria-label]="t('presenter_jump_title')" data-presenter-jumps>
+      <div class="pw-presenter-overlay-card">
+        <header>
+          <h2>{{ t('presenter_jump_title') }}</h2>
+          <button type="button" class="pw-presenter-link" (click)="jumpOpen = false">{{ t('presenter_close') }}</button>
+        </header>
+        <ol class="pw-presenter-jumps">
+          @for (jump of jumps; track jump.index) {
+            @if (jump.group && (jump.index === 0 || jumps[jump.index - 1].group !== jump.group)) {
+              <li class="pw-presenter-jump-group" aria-hidden="true">{{ jump.group }}</li>
+            }
+            <li>
+              <button
+                type="button"
+                [class.is-current]="jump.index === state?.index"
+                [attr.aria-current]="jump.index === state?.index ? 'step' : null"
+                (click)="jumpTo(jump.index)">
+                <span class="pw-presenter-jump-n">{{ jump.index + 1 }}</span>
+                {{ jump.label }}
+              </button>
+            </li>
+          }
+        </ol>
+      </div>
+    </div>
+  }
+
+  @if (creditsOpen) {
+    <div class="pw-presenter-overlay" role="dialog" aria-modal="true" [attr.aria-label]="t('sound_credits')" data-presenter-credits-list>
+      <div class="pw-presenter-overlay-card">
+        <header>
+          <h2>{{ t('sound_credits') }}</h2>
+          <button type="button" class="pw-presenter-link" (click)="creditsOpen = false">{{ t('presenter_close') }}</button>
+        </header>
+        <ul class="pw-presenter-keys">
+          @for (line of credits; track $index) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+      </div>
+    </div>
+  }
+
+  @if (helpOpen) {
+    <div class="pw-presenter-overlay" role="dialog" aria-modal="true" [attr.aria-label]="t('keys_title')" data-presenter-keys>
+      <div class="pw-presenter-overlay-card">
+        <header>
+          <h2>{{ t('keys_title') }}</h2>
+          <button type="button" class="pw-presenter-link" (click)="helpOpen = false">{{ t('presenter_close') }}</button>
+        </header>
+        <ul class="pw-presenter-keys">
+          <li>{{ t('presenter_keys_next') }}</li>
+          <li>{{ t('presenter_keys_back') }}</li>
+          <li>{{ t('keys_curtain') }} · {{ t('keys_cover') }}</li>
+          <li>{{ t('keys_toggles') }}</li>
+          <li>{{ t('keys_sound') }}</li>
+          <li>{{ t('keys_jump') }}</li>
+          <li>{{ t('presenter_keys_more') }}</li>
+        </ul>
+      </div>
+    </div>
+  }
+</div>

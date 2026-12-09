@@ -64,6 +64,25 @@
 
       @if (manifest && !loading) {
         <div class="device-frame" [style.width]="frameWidth" [style.height]="frameHeight">
+          @if (stage) {
+          <pw-stage
+            [manifest]="manifest"
+            [locale]="locale"
+            [stage]="stage"
+            [entitlementAdapter]="entitlementAdapter"
+            [entitlementSnapshot]="entitlementSnapshot"
+            [initialPageId]="stageAt ? stageAt.pageId : start.pageId"
+            [initialPanelId]="stageAt ? stageAt.panelId : initialPanelId"
+            [chapterScope]="chapterScope"
+            [themeOverride]="themeOverride"
+            (ready)="onPlayerReady()"
+            (locationChange)="onLocationChange($event)"
+            (stageStart)="onShellEvent('stageStart', {})"
+            (stageStep)="onShellEvent('stageStep', $event)"
+            (stageEnd)="onShellEvent('stageEnd', {})"
+            (stageExit)="onStageExit()"
+            (error)="onError($event)" />
+          } @else {
           <pw-player-shell
             [manifest]="shellManifestUrl ? undefined : manifest"
             [manifestUrl]="shellManifestUrl"
@@ -101,6 +120,7 @@
             [themeOverride]="themeOverride"
             (error)="onError($event)">
           </pw-player-shell>
+          }
         </div>
       }
     </div>
@@ -113,6 +133,8 @@
         [panelChanges]="panelChanges"
         [debugOverlay]="debugOverlay"
         (debugOverlayChange)="debugOverlay = $event"
+        [stage]="!!stage"
+        (stageChange)="setStage($event)"
         (clearEvents)="events = []" />
     }
   </div>

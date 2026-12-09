@@ -19,6 +19,7 @@ import {
   ElementRef,
   ViewChild,
   ViewContainerRef,
+  NgZone,
   inject,
   type ComponentRef,
 } from '@angular/core';
@@ -43,6 +44,7 @@ import type {
   ViewMode,
   BalloonConfig,
   Hotspot,
+  HotspotGoToAction,
   VariableContext,
   VariableDefinition,
   LocalizedString,
@@ -128,6 +130,32 @@ import { NotesOverlayComponent } from '../modals/notes-overlay/notes-overlay.com
 import { FootnoteService, type NotesOverview } from '../../services/footnote.service';
 import { PrintContextService } from '../../services/print-context.service';
 import type { ResolvedFootnote } from '../../utils/footnote-marks';
+import { StageContextService, provideStageContext } from '../../services/stage-context.service';
+import {
+  STAGE_CURTAIN_DUCK,
+  STAGE_END_MUSIC_FADE_MS,
+  STAGE_SCREEN_FADE_MS,
+  normalizeStageOptions,
+  stageTransitionFor,
+} from '../../utils/stage-options';
+import { stageRangeReport, type StageRangeReport } from '../../utils/stage-report';
+import { stagePreloadPlan, type StagePreloadPlan } from '../../utils/stage-preload';
+import type { StagePreloadFonts } from '../../services/stage-preloader.service';
+import type { StageLiveState, StageOptions, StageRef, StageStepMode } from '../../types/stage.types';
+import {
+  buildStageSteps,
+  resolveStageRef,
+  stageRangeSteps,
+  stageSfxCues,
+  type ResolvedStageRef,
+  type StageStep,
+} from '../../utils/stage-steps';
+import { stageSoundTestSource, type StageSoundTestSource } from '../../utils/stage-sound-test';
+import { resolveAudioAsset } from '../../utils/audio-asset-utils';
+import { stageHotspotChoices, stageSkippedInteractions } from '../../utils/stage-interactions';
+
+/** Stage mode: the mouse pointer hides after this long without movement. */
+export const STAGE_CURSOR_IDLE_MS = 2000;
 
 /**
  * Factory function for TranslateLoader
@@ -173,7 +201,14 @@ export interface EntitlementAdapter {
  */
 @Component({
     selector: 'pw-player-shell',
-    providers: [CanvasCameraService, ThemeService, WidgetPlaybackService, FootnoteService, FontLoaderService],
+    providers: [
+      CanvasCameraService,
+      ThemeService,
+      WidgetPlaybackService,
+      FootnoteService,
+      FontLoaderService,
+      provideStageContext(),
+    ],
     imports: [
     TranslatePipe,
     ViewportComponent,
@@ -384,6 +419,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * input, the reader's setting, or the OS preference.
    */
   get motionReduced(): boolean {
+    // On stage the presenter's motion level is the only source: an OS
+    // preference only seeds it (to `calm`), so a venue laptop with "reduce
+    // motion" switched on does not silently kill every transition.
+    const stageMotion = this.stageContext.motion;
+    if (stageMotion) return stageMotion === 'none';
     return this.reducedMotion || this.prefReducedMotion || this.osReducedMotion;
   }
 
@@ -470,6 +510,36 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * audience.
    */
   @Input() showSoundCredits = true;
+
+  /**
+   * Stage mode (live readings, docs/STAGE_MODE.md): `true` or an options
+   * object turns the player into a display for a reading — no reader UI,
+   * balloons hidden, sound effects and music on, nothing counted, nothing
+   * written to the reader's preferences. Usually set through `pw-stage`, which
+   * adds the start screen, the clicker input and the end card; hosts that
+   * bring their own chrome set it here. Applied live.
+   */
+  @Input() stage: StageOptions | boolean | null = null;
+
+  /** The stage context of this player (shared with an enclosing `pw-stage`). */
+  readonly stageContext = inject(StageContextService);
+
+  /** Tracking was suppressed by stage mode (and is released when it ends). */
+  private stageSuppressedTracking = false;
+
+  /** Stage cursor hiding (pointer listener outside Angular), while on stage. */
+  private stageCursor: { dispose(): void } | null = null;
+  private readonly zone = inject(NgZone);
+
+  /** Memo of {@link displayTransition}: the viewport restarts on a new object. */
+  private stageTransitionMemo: { source: Transition | null; key: string; value: Transition | null } | null = null;
+
+  /** The curtain's duck is on music and ambience. */
+  private stageCurtainDucked = false;
+  /** Stage settings the audio was synced with (cue mode, music end, start screen); see onStageLiveChange. */
+  private stageAudioKey = '';
+  /** The end card is up: the reading's sound has faded out and stays out until the presenter steps back. */
+  private stageAudioEnded = false;
 
   /** Manifest id of the chapter `chapterScope` resolved to (set on load). */
   scopedChapterId?: string;
@@ -828,7 +898,408 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** Marks drawn: the reader's toggle, or in a print render the print option. */
   get footnoteMarksShown(): boolean {
     if (isPrintRender()) return this.printContext.footnotes === 'show';
+    if (this.stageActive) return false;
     return this.footnotesEnabled;
+  }
+
+  // ── Stage mode (live readings) ────────────────────────────────────────────
+
+  /** Stage mode is on: no reader UI, the stage rules of docs/STAGE_MODE.md apply. */
+  get stageActive(): boolean {
+    return this.stageContext.active;
+  }
+
+  /**
+   * The start screen is up: the story is neither drawn nor heard yet (as
+   * under the reader's cover). Start mounts the first step fresh, so its
+   * motion, timed sound effects and music begin with the reading.
+   */
+  get stageWaiting(): boolean {
+    return this.stageContext.waiting;
+  }
+
+  /** Balloons and captions drawn: the reader's toggle, on stage the presenter's (`L`). */
+  get shownSpeech(): boolean {
+    return this.stageActive ? this.stageContext.showsBalloons : this.speechEnabled;
+  }
+
+  /** Colour around the picture on stage (black surround); null = the page colour. */
+  get stageSurround(): string | null {
+    return this.stageContext.settings?.surround === 'black' ? '#000' : null;
+  }
+
+  /**
+   * The transition handed to the viewport: off stage the authored one; on
+   * stage the stage rule (fallback fade, *Calm* mapping, *None* cuts).
+   * Memoized — the viewport reads the input when the panel changes, and a
+   * new object per check would be wasted work for the change detector.
+   */
+  get displayTransition(): Transition | null {
+    const settings = this.stageContext.settings;
+    if (!settings) return this.viewportTransition;
+    const source = this.viewportTransition;
+    const key = `${settings.motion}|${settings.transition.type}|${settings.transition.durationMs}|${settings.transition.easing}|${settings.transition.dir ?? ''}`;
+    const memo = this.stageTransitionMemo;
+    if (memo && memo.source === source && memo.key === key) return memo.value;
+    const value = stageTransitionFor(source, settings);
+    this.stageTransitionMemo = { source, key, value };
+    return value;
+  }
+
+  /**
+   * Read the `stage` input into the stage context. Called before the first
+   * load (so tracking is held before a session opens) and on every change.
+   */
+  private applyStageInput(): void {
+    const wasActive = this.stageContext.active;
+    const settings = normalizeStageOptions(this.stage, { osReducedMotion: shouldReduceMotion() });
+    this.stageContext.configure(settings);
+    this.stageTransitionMemo = null;
+    if (settings) {
+      // P12: a reading is not counted — no session, no panel views, no dwell.
+      if (!this.trackingService.isSuppressed()) {
+        this.trackingService.setSuppressed(true);
+        this.stageSuppressedTracking = true;
+      }
+      if (!wasActive) this.enterStage();
+      this.startStageCursor();
+    } else {
+      this.stopStageCursor();
+    }
+    // Switched off mid-load, tracking stays held until the next load: the
+    // session that opened on stage is never counted (see reload()).
+  }
+
+  /**
+   * Clear the reader UI for the stage (also when stage mode is switched on
+   * mid-read). The reader's autoplay stops: on stage the StageController
+   * steps (booth loop, `A`), so the stage's own rules (range, cues, choices) hold.
+   */
+  private enterStage(): void {
+    this.toolbarVisible = false;
+    this.thumbnailsVisible = false;
+    this.tocVisible = this.settingsVisible = this.languageModalVisible = this.charactersVisible = false;
+    this.extrasVisible = this.shareVisible = this.commentsVisible = this.notesVisible = false;
+    this.actionModalVisible = false;
+    this.footnoteSheet = null;
+    this.autoplayHeldByFootnote = false;
+    this.closeSoundCredits();
+    if (this.coverVisible) this.hideCover();
+    if (this.autoplayEnabled) {
+      this.stopAutoplay();
+      this.autoplayEnabled = false;
+    }
+  }
+
+  /**
+   * Hide the mouse pointer after {@link STAGE_CURSOR_IDLE_MS} without
+   * movement — a pointer parked on the projected picture is the most visible
+   * thing in the room. Runs outside Angular and only toggles a host class.
+   */
+  private startStageCursor(): void {
+    if (this.stageCursor || typeof window === 'undefined') return;
+    const el = this.host.nativeElement as HTMLElement;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const hide = (): void => el.classList.add('pw-stage-cursor-hidden');
+    const onMove = (): void => {
+      el.classList.remove('pw-stage-cursor-hidden');
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(hide, STAGE_CURSOR_IDLE_MS);
+    };
+    this.zone.runOutsideAngular(() => {
+      el.addEventListener('pointermove', onMove, { passive: true });
+      onMove();
+    });
+    this.stageCursor = {
+      dispose: () => {
+        el.removeEventListener('pointermove', onMove);
+        if (timer !== null) clearTimeout(timer);
+        el.classList.remove('pw-stage-cursor-hidden');
+      },
+    };
+  }
+
+  private stopStageCursor(): void {
+    this.stageCursor?.dispose();
+    this.stageCursor = null;
+  }
+
+  /** Give tracking back to the host. What was held during the reading is dropped, not sent. */
+  private releaseStageTracking(): void {
+    if (!this.stageSuppressedTracking) return;
+    this.stageSuppressedTracking = false;
+    this.trackingService.setSuppressed(false, { dropHeld: true });
+  }
+
+  // Stage navigation API: the primitives StageController steps with. Public
+  // for hosts that bring their own stage chrome (docs/STAGE_MODE.md).
+
+  /** The current position as a stage step (page view: a page step). */
+  get stagePosition(): StageStep | null {
+    const chapterId = this.currentChapter?.id;
+    const panelId = this.getCurrentPanelId();
+    if (!chapterId || !panelId) return null;
+    if (this.viewMode === 'page' && this.currentPage) {
+      return { kind: 'page', chapterId, panelId, pageId: this.currentPage.id };
+    }
+    const pageId = this.findPageContainingPanel(panelId)?.id;
+    return { kind: 'panel', chapterId, panelId, ...(pageId ? { pageId } : {}) };
+  }
+
+  /** A panel / page transition or a canvas camera flight is running. */
+  get transitionRunning(): boolean {
+    if (this.viewMode === 'canvas') return this.canvasCamera.isAnimating;
+    return !!this.viewportComponent?.transitioning;
+  }
+
+  /**
+   * Finish a running transition or camera flight at once: the incoming
+   * panel / page stands. Returns whether one was running.
+   */
+  finishTransitionNow(): boolean {
+    const done =
+      this.viewMode === 'canvas' ? this.canvasCamera.finish() : (this.viewportComponent?.finishTransitionNow() ?? false);
+    if (done) this.cdr.markForCheck();
+    return done;
+  }
+
+  /** Switch between page and panel view. False when the view is not available here. */
+  showView(mode: 'page' | 'panel'): boolean {
+    if (this.viewMode === mode) return true;
+    if (mode === 'page' && !this.findPageContainingPanel()) return false;
+    this.setViewMode(mode);
+    // Sound effects on cue wait for their click in panel view only.
+    if (this.stageActive) this.syncPanelAudio();
+    this.cdr.markForCheck();
+    return this.viewMode === mode;
+  }
+
+  /** The page of the active format that shows a panel (default: the current one). */
+  pageOfPanel(panelId?: string, chapterId?: string): Page | undefined {
+    const id = panelId ?? this.getCurrentPanelId();
+    const chapter = chapterId
+      ? this.manifestService.getChapter(chapterId)
+      : (id && this.findChapterOfPanel(id)) || this.currentChapter;
+    return this.findPageContainingPanel(id, chapter ?? undefined);
+  }
+
+  /**
+   * Where *next* goes from the current panel, without moving: the next panel
+   * (into the next chapter at a chapter end), `'decision'` where the reader
+   * chooses, null at the end of the work or of the chapter scope.
+   */
+  peekNextPanel(): Pick<StageStep, 'chapterId' | 'panelId' | 'pageId'> | 'decision' | null {
+    const chapter = this.currentChapter;
+    const panelId = this.getCurrentPanelId();
+    if (!chapter || !panelId) return null;
+    if (this.isDecisionAhead()) return 'decision';
+    const settings = this.manifestService.getManifest()?.settings;
+    const result = this.flowEngine.getNextInChapter(
+      chapter,
+      panelId,
+      this.variableStore.createContext(chapter.id),
+      this.flowEngine.getDefaultTransition(settings)
+    );
+    let target: { chapterId: string; panelId: string } | null = null;
+    if (result.nextPanelId) {
+      const chapterId = this.manifestService.getPanel(result.nextPanelId)?.chapterId ?? chapter.id;
+      target = this.inScope(chapterId) ? { chapterId, panelId: result.nextPanelId } : null;
+    } else if (isChapterEndPanel(chapter, panelId)) {
+      const next = this.adjacentChapter(1);
+      const entry = next ? this.flowEngine.getEntry(next.graph) : undefined;
+      const first = typeof entry === 'string' ? entry : entry?.[0];
+      if (next && first) target = { chapterId: next.id, panelId: first };
+    }
+    if (!target) return null;
+    const pageId = this.pageOfPanel(target.panelId, target.chapterId)?.id;
+    return { ...target, ...(pageId ? { pageId } : {}) };
+  }
+
+  /** Where *next page* goes from the current page (page view), without moving. */
+  peekNextPage(): Pick<StageStep, 'chapterId' | 'panelId' | 'pageId'> | 'decision' | null {
+    const chapter = this.currentChapter;
+    const page = this.currentPage;
+    if (!chapter || !page) return null;
+    if (this.pendingDecisionOnPage()) return 'decision';
+    const pages = this.chapterPages(chapter);
+    const index = pages.findIndex((candidate) => candidate.id === page.id);
+    let next = index >= 0 ? pages.slice(index + 1).find((candidate) => !this.isPageOffPath(candidate)) : undefined;
+    let nextChapter: Chapter = chapter;
+    if (!next) {
+      const adjacent = this.adjacentChapter(1);
+      next = this.chapterPages(adjacent).find((candidate) => !this.isPageOffPath(candidate));
+      if (adjacent) nextChapter = adjacent;
+    }
+    const panelId = next ? this.firstPanelOf(next) : undefined;
+    return next && panelId ? { chapterId: nextChapter.id, panelId, pageId: next.id } : null;
+  }
+
+  /**
+   * Go to a stage step: its panel full screen, or its page as a whole. A
+   * jump, not a step — it plays the stage transition (a cross-fade).
+   */
+  async goToStageStep(step: Pick<StageStep, 'kind' | 'chapterId' | 'panelId' | 'pageId'>): Promise<void> {
+    if (step.panelId !== this.getCurrentPanelId() || step.chapterId !== this.currentChapter?.id) {
+      await this.navigateToPanel(step.chapterId, step.panelId);
+    }
+    if (step.kind === 'page') {
+      this.showView('page');
+      const page = step.pageId ? this.chapterPages(this.currentChapter).find((p) => p.id === step.pageId) : undefined;
+      if (page && page !== this.currentPage && this.viewMode === 'page') this.showPage(page);
+    } else {
+      this.showView('panel');
+    }
+    this.cdr.markForCheck();
+  }
+
+  /** Close the branch chooser without choosing (stage: *previous* at a decision). */
+  dismissBranchChooser(): void {
+    this.branchChooserVisible = false;
+    this.cdr.markForCheck();
+  }
+
+  /** Every step of the reading in a step mode (chapter scope and active page format applied). */
+  stageSteps(mode: StageStepMode): StageStep[] {
+    return buildStageSteps(this.manifestService.getManifest(), {
+      mode,
+      pageFormat: this.activePageFormat,
+      ...(this.scopedChapterId ? { chapterIds: [this.scopedChapterId] } : {}),
+    });
+  }
+
+  /** A stage reference (range start / end) resolved against the loaded work. */
+  resolveStageRef(ref: StageRef | null | undefined): ResolvedStageRef | null {
+    return resolveStageRef(this.manifestService.getManifest(), ref, this.activePageFormat);
+  }
+
+  /**
+   * What the start screen's sound test plays for this reading: the first
+   * music (else ambience) of its range in the active format, from where the
+   * reading would hear it; a tone when there is none.
+   */
+  stageSoundTestSource(): StageSoundTestSource {
+    const manifest = this.manifestService.getManifest();
+    const range = this.stageContext.settings?.range ?? {};
+    const steps = this.stageSteps('panels');
+    const panelOf = (ref: ResolvedStageRef | null, last: boolean): string | undefined => {
+      if (!ref) return undefined;
+      if (ref.panelId) return ref.panelId;
+      const matching = steps.filter((step) => (ref.pageId ? step.pageId === ref.pageId : step.chapterId === ref.chapterId));
+      return (last ? matching[matching.length - 1] : matching[0])?.panelId;
+    };
+    const seconds = Number(manifest?.settings?.ui?.secondsPerPanel);
+    const base = manifest?.assets?.base;
+    return stageSoundTestSource(manifest, {
+      format: this.activePageFormat,
+      fromPanelId: panelOf(this.resolveStageRef(range.from), false) ?? this.getCurrentPanelId(),
+      toPanelId: panelOf(this.resolveStageRef(range.to), true),
+      ...(Number.isFinite(seconds) && seconds > 0 ? { defaultPanelMs: seconds * 1000 } : {}),
+      assetRole: (assetId) => {
+        const resolved = resolveAudioAsset(this.manifestService.getAsset(assetId), base);
+        return 'error' in resolved ? undefined : resolved.role;
+      },
+    });
+  }
+
+  /** Cue mode: play the sound of one sound effect of the shown panel now (StageController's cue step). */
+  fireStageSfx(panelId: string, layerId: string): boolean {
+    return this.panelAudio.fireSfx(panelId, layerId);
+  }
+
+  /**
+   * How long autoplay stays on the current step on stage (the booth loop,
+   * `A`): the reader's author timing — the panel's (or page's) dwell, never
+   * cutting short an authored animation, the last timed balloon or sound
+   * effect, plus a spoken description.
+   */
+  stageDwellMs(): number {
+    return this.autoplayDwellMs();
+  }
+
+  /**
+   * The end card is up (true) or the presenter stepped back into the story
+   * (false): the music and every sound of the panel fade out over
+   * {@link STAGE_END_MUSIC_FADE_MS}; back in the story they follow the panel again.
+   */
+  stageEndAudio(ended: boolean): void {
+    if (ended === this.stageAudioEnded) return;
+    this.stageAudioEnded = ended;
+    if (ended) {
+      this.panelAudio.stopAll(STAGE_END_MUSIC_FADE_MS);
+      this.sequenceAudio.stopAll(STAGE_END_MUSIC_FADE_MS);
+    }
+    this.syncPanelAudio();
+  }
+
+  /**
+   * What the start screen says about the reading's range (concept §9.1, §13):
+   * panels, locked panels (Start is refused), panels waiting for the age
+   * check, recorded descriptions, video panels, content warnings, cued sound
+   * effects. The range runs from `range.from` (else the current position) to
+   * `range.to` (else the end of the work or the chapter scope).
+   */
+  stageRangeReport(): StageRangeReport {
+    return stageRangeReport(
+      this.manifestService.getManifest(),
+      this.stageRangePanelIds(),
+      (panelId) => {
+        if (!this.paywallService.isPanelLocked(panelId)) return null;
+        return this.paywallService.evaluate(panelId).reason === 'age_verification_required' ? 'age' : 'locked';
+      }
+    );
+  }
+
+  /** Raise the age check for the range's panels that wait for it (start screen). */
+  stagePromptAgeGate(): void {
+    this.promptAgeGate(this.stageRangeReport().ageLocked);
+  }
+
+  /** The panels of the reading's range, in reading order (see {@link stageRangeReport}). */
+  stageRangePanelIds(): string[] {
+    const settings = this.stageContext.settings;
+    const position = this.stagePosition;
+    const from =
+      this.resolveStageRef(settings?.range.from) ??
+      (position ? { chapterId: position.chapterId, panelId: position.panelId } : null);
+    return stageRangeSteps(this.stageSteps('panels'), from, this.resolveStageRef(settings?.range.to)).map(
+      (step) => step.panelId
+    );
+  }
+
+  /**
+   * What the stage preloader fetches for the range (concept §10.5): pictures
+   * at the variant for `widthPx` device pixels, posters, sounds, timeline
+   * music — keyed by the URLs the renderers and the audio services ask for.
+   */
+  stagePreloadPlan(widthPx: number): StagePreloadPlan {
+    const manifest = this.manifestService.getManifest();
+    const base = manifest?.assets?.base;
+    return stagePreloadPlan(manifest, this.stageRangePanelIds(), widthPx, {
+      asset: (assetId) => this.manifestService.getAsset(assetId, this.locale),
+      imageUrl: (src) => this.assetUrl.url(src, 'image'),
+      audioUrl: (assetId) => {
+        const resolved = resolveAudioAsset(this.manifestService.getAsset(assetId), base);
+        return 'error' in resolved ? null : resolved.url;
+      },
+    });
+  }
+
+  /** The work's fonts, for the stage preloader. */
+  stagePreloadFonts(): StagePreloadFonts {
+    return { total: this.fontLoader.faceCount, load: (onSettled) => this.fontLoader.loadEach(onSettled) };
+  }
+
+  /** A live toggle changed (balloons, lettering, descriptions, sound): mixer and view follow. */
+  private onStageLiveChange(): void {
+    this.applyAudioPreferences();
+    // How sound follows the panels (cue mode, music end, the start screen) changed: re-sync it.
+    const settings = this.stageContext.settings;
+    const audioKey = settings ? `${settings.sfxCue}|${settings.music.onEnd}|${this.stageContext.waiting}` : '';
+    if (audioKey !== this.stageAudioKey) {
+      this.stageAudioKey = audioKey;
+      this.syncPanelAudio();
+    }
+    this.cdr.markForCheck();
   }
 
   /** The current chapter's footnotes, numbered for the page format shown, in the reader's language. */
@@ -1006,6 +1477,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Where the sheet is created: after the other sheets, so it lies over the one it was opened from. */
   @ViewChild('soundCreditsOutlet', { read: ViewContainerRef }) private soundCreditsOutlet?: ViewContainerRef;
+  /** The panel / page viewport (absent in canvas view and behind the cover). */
+  @ViewChild(ViewportComponent) private viewportComponent?: ViewportComponent;
   private soundCreditsRef: ComponentRef<SoundCreditsComponent> | null = null;
   /** The reader asked for the sheet and its chunk is on the way. */
   private soundCreditsWanted = false;
@@ -1190,6 +1663,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.subscribeToVideoSignals();
     this.subscribeToWidgets();
     this.observeVisibility();
+    this.stageContext.changes$
+      .pipe(skip(1), takeUntil(this.destroy$))
+      .subscribe(() => this.onStageLiveChange());
+    // Before the first load: on stage, tracking is held before a session opens.
+    this.applyStageInput();
     this.initializePlayer();
     // pagehide fires for both tab close and navigation (incl. bfcache) —
     // the last chance to flush the analytics queue.
@@ -1229,7 +1707,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (changes['pageFormat']) {
       this.updatePageFormat();
     }
-    if (changes['showToolbar']) {
+    if (changes['stage']) {
+      this.applyStageInput();
+    }
+    if (changes['showToolbar'] && !this.stageActive) {
       this.toolbarVisible = this.showToolbar;
     }
     if (changes['pauseAutoplayWhenHidden'] && !this.pauseAutoplayWhenHidden && this.autoplaySuspended) {
@@ -1293,6 +1774,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.httpEntitlement = undefined;
     this.hasError = false;
     this.errorMessage = '';
+    // A load that is no longer on stage is counted again from its own start.
+    if (!this.stageActive) this.releaseStageTracking();
     await this.initializePlayer();
   }
 
@@ -1341,6 +1824,12 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       document.removeEventListener('visibilitychange', this.onDocumentVisibilityChange);
     }
     this.endAnalyticsSession();
+    this.releaseStageTracking();
+    this.stopStageCursor();
+    if (this.stageActive) {
+      this.stageContext.configure(null);
+      this.applyAudioPreferences();
+    }
     this.stopAutoplay();
     this.stopAutoplayProgress();
     this.videoSequencer.reset();
@@ -1636,7 +2125,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         await this.navigateToChapter(initialChapterId);
       } else {
         linked = false;
-        const bookmark = this.readBookmark();
+        // A reading starts where the presenter says, never at a reader's bookmark.
+        const bookmark = this.stageActive ? null : this.readBookmark();
         if (
           bookmark &&
           this.inScope(bookmark.chapterId) &&
@@ -1646,7 +2136,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         } else {
           await this.navigateToStart();
         }
-        this.coverVisible = this.showCover && !!this.coverUrl;
+        // On stage the cover is the start screen's business, not a step.
+        this.coverVisible = this.showCover && !!this.coverUrl && !this.stageActive;
         this.syncPanelAudio();
         this.warmBehindCover();
       }
@@ -2159,13 +2650,43 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     const locked =
       panel !== undefined &&
       (isLockedPanel(panel) || (panelId !== undefined && this.paywallService.isPanelLocked(panelId)));
+    // Under the cover, the start screen and the end card the story is silent.
+    const silent = locked || this.coverVisible || this.stageWaiting || (this.stageAudioEnded && this.stageActive);
+    // On stage (a live reading): longer fades, music follows ranges instead of
+    // the clock; with sound effects on cue their sounds wait for the
+    // presenter's click — on a panel shown full screen.
+    const stage = this.stageContext.settings;
+    const holdSfx = !!stage && stage.sfxCue === 'click' && this.viewMode === 'panel';
     // Under the cover the story has not started yet: no panel audio.
-    this.panelAudio.syncPanel(panelId, locked || this.coverVisible ? undefined : panel, this.variableContext);
+    this.panelAudio.syncPanel(panelId, silent ? undefined : panel, this.variableContext, { live: !!stage, holdSfx });
     // Timeline music/ambience follows the reader's position on the work line
     // (silent under the cover and on locked panels too).
-    this.sequenceAudio.syncPanel(locked || this.coverVisible ? undefined : panelId, this.activePageFormat);
+    this.sequenceAudio.syncPanel(
+      silent ? undefined : panelId,
+      this.activePageFormat,
+      stage ? { live: true, onEnd: stage.music.onEnd } : {}
+    );
+    this.syncStageCue(silent ? undefined : panelId, silent ? undefined : panel, holdSfx);
     // The spoken description (format 1.19) is the current panel's only.
-    this.panelDescription.setCurrentPanel(locked || this.coverVisible ? undefined : panelId);
+    this.panelDescription.setCurrentPanel(silent ? undefined : panelId);
+  }
+
+  /**
+   * Sound effects on cue: the cue state of the shown panel, in step with its
+   * held sounds. A new panel starts with none shown — or all, when the
+   * presenter stepped back into it (no sound then); the same panel keeps its
+   * state.
+   */
+  private syncStageCue(panelId: string | undefined, panel: Panel | undefined, hold: boolean): void {
+    if (!hold || !panelId || !panel) {
+      this.stageContext.setCue(null);
+      return;
+    }
+    if (this.stageContext.cue?.panelId === panelId) return;
+    const context = this.variableContext ?? {};
+    const layers = stageSfxCues(panel, (layer) => !layer.visibleIf || !!evaluateJsonLogic(layer.visibleIf, context));
+    const entry = this.stageContext.takeCueEntry();
+    this.stageContext.setCue({ panelId, layers, shown: entry === 'end' ? layers.length : 0 });
   }
 
   /**
@@ -2557,7 +3078,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * view; in panel view the reader goes back to the page.
    */
   onPanelDoubleClick(panelId: string | null): void {
-    if (this.coverVisible || this.paywallVisible || this.ageGateVisible) {
+    if (this.coverVisible || this.paywallVisible || this.ageGateVisible || this.stageActive) {
       return;
     }
     if (this.viewMode === 'page') {
@@ -2577,6 +3098,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Viewport previous arrow: the previous page in page view, else the previous panel. */
   onViewportPrevious(): void {
+    if (this.stageActive) return;
     if (this.viewMode === 'page') {
       void this.navigateToPreviousPage();
     } else {
@@ -2586,6 +3108,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Viewport next arrow: the next page in page view, else the next panel. */
   onViewportNext(): void {
+    if (this.stageActive) return;
     if (this.viewMode === 'page') {
       void this.navigateToNextPage();
     } else {
@@ -2825,7 +3348,17 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * volumes are independent in the engine, so toggling never loses a level.
    */
   private applyAudioPreferences(): void {
+    if (this.stageActive) {
+      this.applyStageAudio(this.stageContext.live);
+      return;
+    }
+    this.applyStageCurtain(false);
     const prefs = this.playerState.getPreferences();
+    // Music and ambience are only ever changed by stage mode: back to neutral.
+    this.audioEngine.setRoleMuted('music', false);
+    this.audioEngine.setRoleMuted('ambient', false);
+    this.audioEngine.setRoleVolume('music', 1);
+    this.audioEngine.setRoleVolume('ambient', 1);
     this.audioEngine.setMasterVolume(prefs.masterVolume ?? 1);
     this.audioEngine.setRoleVolume('sfx', prefs.sfxVolume ?? 1);
     this.audioEngine.setMasterMuted(!this.audioEnabled);
@@ -2834,6 +3367,43 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.audioEngine.setRoleMuted('description', !this.descriptionsEnabled);
     this.bubbleVoice.setEnabled(this.voicesEnabled);
     this.panelDescription.setEnabled(this.descriptionsEnabled);
+  }
+
+  /**
+   * The mixer on stage (§8.1 of the concept): the reader's own toggles and
+   * volumes do not apply — a reader's muted sound effects on the venue laptop
+   * must not silence the show. Voices are off; spoken panel descriptions
+   * only with *Inclusive reading*. Nothing is written to the preferences.
+   */
+  private applyStageAudio(live: StageLiveState): void {
+    this.audioEngine.setMasterVolume(1);
+    this.audioEngine.setMasterMuted(live.allMuted);
+    this.audioEngine.setRoleVolume('sfx', live.sfxVolume);
+    this.audioEngine.setRoleMuted('sfx', false);
+    this.audioEngine.setRoleVolume('music', live.musicVolume);
+    this.audioEngine.setRoleVolume('ambient', live.musicVolume);
+    this.audioEngine.setRoleMuted('music', live.musicMuted);
+    this.audioEngine.setRoleMuted('ambient', live.musicMuted);
+    this.audioEngine.setRoleMuted('voiceover', true);
+    this.audioEngine.setRoleMuted('description', !live.descriptions);
+    this.bubbleVoice.setEnabled(false);
+    this.panelDescription.setEnabled(live.descriptions);
+    this.applyStageCurtain(live.curtain || live.cover);
+  }
+
+  /**
+   * The curtain (concept §9.2): music and ambience duck to 20 % over the
+   * curtain's fade (their own duck source, so a widget or a spoken
+   * description never lifts it), the sound effects that play stop. Lifted,
+   * the music comes back over the same fade.
+   */
+  private applyStageCurtain(down: boolean): void {
+    if (down === this.stageCurtainDucked) return;
+    this.stageCurtainDucked = down;
+    const factor = down ? STAGE_CURTAIN_DUCK : 1;
+    this.audioEngine.setRoleDuck('music', factor, STAGE_SCREEN_FADE_MS, 'stage');
+    this.audioEngine.setRoleDuck('ambient', factor, STAGE_SCREEN_FADE_MS, 'stage');
+    if (down) this.panelAudio.stopRole('sfx', 200);
   }
 
   /**
@@ -3240,6 +3810,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    */
   @HostListener('window:keydown', ['$event'])
   handleKeyboard(event: KeyboardEvent): void {
+    // On stage every key belongs to the StageController (clicker map).
+    if (this.stageActive) {
+      return;
+    }
     // Don't handle if user is typing in an input
     if (
       event.target instanceof HTMLInputElement ||
@@ -3393,6 +3967,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * Handle viewport click
    */
   onViewportClick(): void {
+    // On stage a click is the presenter's "next" (StageController), never UI.
+    if (this.stageActive) return;
     this.showToolbarTemporarily();
   }
 
@@ -3405,7 +3981,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * Handle swipe gesture
    */
   onSwipe(direction: 'left' | 'right' | 'up' | 'down'): void {
-    if (this.paywallVisible || this.ageGateVisible) {
+    if (this.paywallVisible || this.ageGateVisible || this.stageActive) {
       return;
     }
     if (direction === 'left') {
@@ -3474,8 +4050,15 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       return;
     }
 
-    // Author timing: the panel's durationMs from the CMS timeline (page view:
-    // the sum over the page's panels); the reader's speed when chosen.
+    this.armAutoplayTimer(this.autoplayDwellMs());
+  }
+
+  /**
+   * Author timing: the panel's durationMs from the CMS timeline (page view:
+   * the sum over the page's panels); the reader's speed when chosen. Timed
+   * content is never cut short, a spoken description comes on top.
+   */
+  private autoplayDwellMs(): number {
     let durationMs = this.currentDwellMs();
 
     // A panel animation (keyframes / camera move) is never cut short: the
@@ -3488,7 +4071,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     // Timed balloons (schema 1.10 showAtMs) are never cut short either: the
     // last line stays readable for BUBBLE_READ_MS. Reduced motion shows every
     // balloon at once, and with speech off there is nothing to wait for.
-    if (this.viewMode !== 'page' && !this.motionReduced && this.speechEnabled) {
+    if (this.viewMode !== 'page' && !this.motionReduced && this.shownSpeech) {
       const lastShowAt = lastBubbleShowAtMs(this.effectivePanel ?? this.currentPanel);
       if (lastShowAt > 0) {
         durationMs = Math.max(durationMs, lastShowAt + BUBBLE_READ_MS);
@@ -3509,8 +4092,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     // starts after it. One still speaking when the time is up holds the
     // advance (see armAutoplayTimer).
     durationMs += this.panelDescription.descriptionMs(this.effectivePanel ?? this.currentPanel);
-
-    this.armAutoplayTimer(durationMs);
+    return durationMs;
   }
 
   /** Run the wall-clock autoplay step: show progress, advance after `durationMs`. */
@@ -3870,7 +4452,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * the cover is left.
    */
   private enterInitialView(fallback: 'page' | 'panel', page?: Page): void {
-    const wanted = this.initialViewMode ?? fallback;
+    // On stage the step mode decides: panel steps start in panel view.
+    const stageSteps = this.stageContext.settings?.steps;
+    const wanted = stageSteps ? (stageSteps === 'panels' ? 'panel' : 'page') : (this.initialViewMode ?? fallback);
     if (wanted !== 'page' || this.viewModeOverride !== 'auto' || this.viewMode !== 'panel') {
       return;
     }
@@ -4245,7 +4829,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Make the cover visible (thumbnail strip, TOC, back from the first panel/page). */
   showCoverPage(): void {
-    if (!this.coverUrl || (this.scopedChapterId && !this.showCover)) {
+    if (!this.coverUrl || (this.scopedChapterId && !this.showCover) || this.stageActive) {
       return;
     }
     this.coverVisible = true;
@@ -4871,7 +5455,37 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * choice label. "Next" then asks the reader instead of following one of them.
    */
   private isDecisionAhead(panelId?: string): boolean {
+    return this.isEdgeDecision(panelId) || this.stageHotspotChoices(panelId).length > 0;
+  }
+
+  private isEdgeDecision(panelId?: string): boolean {
     return this.openEdges(panelId).filter((edge) => !!this.localizedText(authoredEdgeLabel(edge))).length > 1;
+  }
+
+  /**
+   * Stage mode: the hotspot choice of a panel (its visible `goTo` hotspots
+   * leading to two or more panels). Hotspots are not shown on stage, so the
+   * stage chooser offers them; off stage the overlay does. Empty off stage.
+   */
+  private stageHotspotChoices(panelId?: string): Hotspot[] {
+    if (!this.stageActive) {
+      return [];
+    }
+    const id = panelId ?? this.getCurrentPanelId();
+    if (!id) {
+      return [];
+    }
+    const panel = id === this.getCurrentPanelId() ? (this.effectivePanel ?? this.currentPanel) : this.manifestService.getPanel(id)?.panel;
+    if (!panel?.hotspots?.length) {
+      return [];
+    }
+    const context = this.variableStore.createContext(this.currentChapter?.id);
+    return stageHotspotChoices(panel.hotspots, (hotspot) => !hotspot.visibleIf || evaluateJsonLogic(hotspot.visibleIf, context));
+  }
+
+  /** How many hotspots of the loaded work do not run in a live reading (the start screen names them). */
+  stageSkippedInteractions(): number {
+    return stageSkippedInteractions(this.manifestService.getManifest());
   }
 
   /**
@@ -4891,9 +5505,20 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** Open outgoing edges with reader-facing labels. */
   private computeBranchChoices(panelId?: string): BranchChoice[] {
     const chapter = this.currentChapter;
-    return chapter
-      ? this.openEdges(panelId).map((edge, index) => ({ edge, index, label: this.branchLabel(edge, chapter) }))
-      : [];
+    if (!chapter) {
+      return [];
+    }
+    const hotspots = this.isEdgeDecision(panelId) ? [] : this.stageHotspotChoices(panelId);
+    const from = panelId ?? this.getCurrentPanelId();
+    if (hotspots.length && from) {
+      // Stage: a hotspot choice, offered in the chooser (the hotspots are hidden).
+      return hotspots.map((hotspot, index) => {
+        const to = (hotspot.action as HotspotGoToAction).to;
+        const label = this.localizedText(hotspot.label) || this.localizedText(this.manifestService.getPanel(to)?.panel.title);
+        return { edge: { from, to }, index, label, hotspot };
+      });
+    }
+    return this.openEdges(panelId).map((edge, index) => ({ edge, index, label: this.branchLabel(edge, chapter) }));
   }
 
   private branchLabel(edge: Edge, chapter: Chapter): string {
@@ -4922,6 +5547,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (!chapter) {
       return;
     }
+    if (choice.hotspot) {
+      await this.runHotspotChoice(chapter, choice);
+      return;
+    }
     const settings = this.manifestService.getManifest()?.settings;
     this.trackDecision(chapter.id, choice.edge.from, choice.edge.to, {
       choiceId: `${choice.edge.from}->${choice.edge.to}`,
@@ -4939,6 +5568,29 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       choice.edge.cameraMove ?? this.flowEngine.getDefaultCameraMove(settings),
       choice.edge.action
     );
+  }
+
+  /**
+   * Stage: run a hotspot choice picked in the stage chooser, like a click on
+   * the hotspot (its mutations apply, its transition plays), and wait for the
+   * move so the stage reports the new position.
+   */
+  private async runHotspotChoice(chapter: Chapter, choice: BranchChoice): Promise<void> {
+    const hotspot = choice.hotspot!;
+    this.trackDecision(chapter.id, choice.edge.from, choice.edge.to, {
+      choiceId: hotspot.id,
+      choiceLabel: choice.label,
+      source: 'hotspot',
+      index: choice.index,
+    });
+    const effect = this.hotspotAction.execute(hotspot.action, { chapterId: chapter.id });
+    this.refreshVariableContext();
+    if (effect.kind !== 'navigate') {
+      return;
+    }
+    this.madeChoices.set(choice.edge.from, effect.to);
+    this.refreshBranchVisibility();
+    await this.navigateToPanel(chapter.id, effect.to, effect.transition);
   }
 }
 

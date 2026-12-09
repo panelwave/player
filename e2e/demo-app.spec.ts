@@ -58,6 +58,29 @@ test.describe('demo app tooling', () => {
     await expect.poll(() => layer.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('dashed');
   });
 
+  test('the Stage switch puts the work on stage where the reader is, and takes it back', async ({ page }) => {
+    await openPlayer(page, '?devtools=1');
+    await expectPanel(page, 'p1-1');
+    await page.keyboard.press('ArrowRight');
+    await expectPanel(page, 'p1-2');
+
+    const stageSwitch = page.getByRole('checkbox', { name: 'Stage' });
+    await stageSwitch.check();
+    // pw-stage loads the show as a chunk of its own, then opens on the start screen
+    await expect(page.locator('pw-stage pw-stage-start [data-stage-start]')).toBeEnabled({ timeout: 30_000 });
+    expect(new URL(page.url()).searchParams.get('stage')).toBe('1');
+    await page.locator('pw-stage-start [data-stage-start]').click();
+    await expect(page.locator('pw-stage-start')).toHaveCount(0);
+    await expect(page.locator('pw-stage .t-frame [data-layer-id="ly-p1-2-bg"]')).toBeVisible();
+
+    // Start took the stage to fullscreen, over the dev tools: leave it to reach the switch.
+    await page.evaluate(() => (document.fullscreenElement ? document.exitFullscreen() : undefined));
+    await stageSwitch.uncheck();
+    await expect(page.locator('pw-stage')).toHaveCount(0);
+    await expectPanel(page, 'p1-2');
+    expect(new URL(page.url()).searchParams.get('stage')).toBeNull();
+  });
+
   test('responsive preview frames the player at the device size', async ({ page }) => {
     await openPlayer(page);
     await page.getByLabel('Preview size').selectOption('phone');

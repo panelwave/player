@@ -2,12 +2,15 @@
  * SfxLayerComponent with the sound-effect chunk loaded: the engine's SVG in
  * the host, the style cascade from the manifest, and the wait on the panel
  * clock (hidden until due, entrance when it appears, shown at once without a
- * clock). The lettering itself is covered in sfx-lettering.spec.ts.
+ * clock), and the stage cue (sound effects on the presenter's click). The
+ * lettering itself is covered in sfx-lettering.spec.ts.
  */
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { BubbleClockDirective } from '../../../directives/bubble-clock.directive';
 import { ManifestService } from '../../../services/manifest.service';
+import { StageContextService } from '../../../services/stage-context.service';
+import { normalizeStageOptions } from '../../../utils/stage-options';
 import type { SfxLayer } from '../../../types';
 import { BubbleClock } from '../../../utils/bubble-clock';
 import type { ResolvedSfxStyle } from '../../../utils/comic-sfx';
@@ -31,10 +34,11 @@ const layer = (extra: Partial<SfxLayer> = {}): SfxLayer =>
 @Component({
   standalone: true,
   imports: [SfxLayerComponent],
-  template: `<pw-sfx-layer [layer]="layer" [locale]="locale" [boxWidth]="700" [boxHeight]="260" [reducedMotion]="reducedMotion" />`,
+  template: `<pw-sfx-layer [layer]="layer" [panelId]="panelId" [locale]="locale" [boxWidth]="700" [boxHeight]="260" [reducedMotion]="reducedMotion" />`,
 })
 class PlainHost {
   layer = layer();
+  panelId = 'p1';
   locale = 'en-US';
   reducedMotion = false;
 }
@@ -217,6 +221,63 @@ describe('SfxLayerComponent', () => {
       pass(450);
       expect(hidden()).toBe(false);
       expect(sfxEl(fixture).className).not.toContain(SFX_ENTER_CLASS);
+    }));
+  });
+
+  describe('on cue (stage mode, sound effects on the presenter’s click)', () => {
+    let fixture: ComponentFixture<PlainHost>;
+    let clock: BubbleClock;
+    let now: number;
+    let stage: StageContextService;
+    const hidden = () => sfxEl(fixture).classList.contains(SFX_HIDDEN_CLASS);
+    const pass = (ms: number) => { now += ms; tick(ms); };
+    const cue = (shown: number) => stage.setCue({ panelId: 'p1', layers: ['sfx-door'], shown });
+
+    beforeEach(() => {
+      now = 1000;
+      clock = new BubbleClock(() => now);
+      stage = new StageContextService();
+      stage.configure(normalizeStageOptions({ sfxCue: 'click' }));
+      TestBed.configureTestingModule({
+        imports: [PlainHost],
+        providers: [...providers, { provide: BubbleClockDirective, useValue: { clock } }, { provide: StageContextService, useValue: stage }],
+      });
+      fixture = TestBed.createComponent(PlainHost);
+      fixture.componentInstance.layer = layer({ showAtMs: 400, assetId: 'snd' });
+    });
+
+    it('waits for its click whatever the clock says, appears with its entrance on it, hides again on the step back', fakeAsync(() => {
+      cue(0);
+      fixture.detectChanges();
+      clock.start();
+      pass(5000);
+      expect(hidden()).toBe(true);
+
+      cue(1);
+      expect(hidden()).toBe(false);
+      expect(sfxEl(fixture).classList.contains(`${SFX_ENTER_CLASS}slam`)).toBe(true);
+
+      cue(0); // previous
+      expect(hidden()).toBe(true);
+      cue(1);
+      expect(hidden()).toBe(false);
+      expect(sfxEl(fixture).classList.contains(`${SFX_ENTER_CLASS}slam`)).toBe(true);
+    }));
+
+    it('a panel entered with its cues given shows them without an entrance', fakeAsync(() => {
+      cue(1);
+      fixture.detectChanges();
+      clock.start();
+      expect(hidden()).toBe(false);
+      expect(sfxEl(fixture).className).not.toContain(SFX_ENTER_CLASS);
+    }));
+
+    it('without a cue state (another panel, page view, timed) the panel clock decides as in the reader', fakeAsync(() => {
+      stage.setCue({ panelId: 'p2', layers: ['sfx-door'], shown: 0 });
+      fixture.detectChanges();
+      clock.start();
+      pass(400);
+      expect(hidden()).toBe(false);
     }));
   });
 });

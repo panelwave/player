@@ -20,16 +20,24 @@
  * inbound `setPrivacy` / `restore` / `purchaseHandled`, the events `progress`,
  * `resize`, `fullscreenRequest`, and the purchase UI policy. Reader tokens
  * (`setReaderToken`) follow with reader accounts and are not announced yet.
+ * Stage mode (additive, no version step): `stage` in `config` / `setOptions`
+ * and the events `stageStart` / `stageStep` / `stageEnd` / `stageExit`, on
+ * pages that announce the `stage` capability (the demo app: the CMS preview
+ * and its rehearsal window). The reader and standalone pages take stage mode
+ * from their URL / config instead.
  *
  * Documented in docs/EMBED_PROTOCOL.md and docs/MULTI_CHAPTER_EMBED.md.
  */
-import type { PanelWaveManifest, UITheme } from '../types';
+import type { PanelWaveManifest, StageOptions, UITheme } from '../types';
 
 /** Protocol version announced in `pw:hello`. */
 export const EMBED_PROTOCOL_VERSION = 4;
 
-/** What a v4 frame offers, announced in `pw:hello.capabilities`. */
-export type EmbedCapability = 'port' | 'progress' | 'restore' | 'resize' | 'privacy' | 'purchaseUi' | 'fullscreenRequest';
+/**
+ * What a v4 frame offers, announced in `pw:hello.capabilities`. `stage`: the
+ * page takes `stage` in `config` / `setOptions` (live readings).
+ */
+export type EmbedCapability = 'port' | 'progress' | 'restore' | 'resize' | 'privacy' | 'purchaseUi' | 'fullscreenRequest' | 'stage';
 
 export const EMBED_CAPABILITIES: readonly EmbedCapability[] = ['port', 'progress', 'restore', 'resize', 'privacy', 'purchaseUi', 'fullscreenRequest'];
 
@@ -77,6 +85,13 @@ export interface EmbedOptions {
   purchaseUi?: PurchaseUiPolicy;
   /** v4: the host can enlarge the frame itself; the fullscreen button then asks it (`fullscreenRequest`) where the browser cannot. */
   hostFullscreen?: boolean;
+  /**
+   * Stage mode (live readings), on pages with the `stage` capability:
+   * `true` or options (`StageOptions`, sanitized by `parseStageOptions`) show
+   * the work on stage, `false` / `null` return to the reader where the stage
+   * stood. Live.
+   */
+  stage?: boolean | StageOptions | null;
 }
 
 /** v4: where to start or continue (`config.resume`, `restore`). */

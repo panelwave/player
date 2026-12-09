@@ -8,6 +8,52 @@ semver. The reader-facing product changelog lives on the docs site
 ## [Unreleased]
 
 ### Added
+- **Stage mode (live readings).** `pw-stage` shows a work as a display for a
+  live reading: projector, clicker, no balloons, music and sound effects.
+  - **Options:** `StageOptions` on `pw-stage` / the shell's `stage` input,
+    from a host config or the URL (`parseStageOptions`: `stage=1`, `steps`,
+    `to`, `motion`, `loop`, `role`). The steps are panels, pages, or a page
+    then its panels. The range runs from / to a page, panel or chapter.
+  - **Stage rules:** balloons, captions and voices off; sound-effect
+    lettering on. Footnotes, hotspots, widgets and reader UI are hidden.
+    Branch choices go through a stage chooser (digits). Live toggles:
+    balloons, lettering, descriptions, music, all sound, curtain, cover,
+    autoplay.
+  - **Input:** a key map for clickers (`PageDown` / `PageUp`, `B` / `.`,
+    `F5` / `Escape`), the keyboard, mouse and touch. There is a 250 ms
+    bounce guard, a click during a transition finishes it, a typed page
+    number + `Enter` jumps to that page, and `Escape` asks once.
+  - **Motion:** authored camera moves play. A slow drift moves panels
+    without one, except panels flagged `x-stage-still`. The stage fallback
+    transition replaces `none` / `cut`; *Calm* fades and *None* cuts.
+  - **Sound:** music loops within the range, and the curtain ducks it.
+    Sound effects play with their panel, or on click (`sfxCue: 'click'`).
+    The start screen has a sound test with a level meter. The music volume
+    and the start-screen choices are remembered per work on the device.
+  - **Start screen:** the checks (locked panels, age gate, content
+    warnings), the choices, the preload of the range (images, sounds and
+    fonts held as blobs, 600 MB budget) and a cover card.
+  - **End card:** a QR code (`endCard.url`), the creators and the sound
+    credits. A booth loop (`loop`) has no end card. A screen wake lock runs
+    during the reading.
+  - **Presenter window:** with two screens, the laptop shows the console
+    (`pw-stage-presenter`): the text to read in speaking order with
+    speakers and manner words, the next picture, a clock with a target, all
+    controls, volumes, a jump list and the sound credits. The stage window plays on the
+    projector. They talk over `postMessage` on the window reference
+    (protocol v1, also between `file://` windows). The stage window is the
+    single executor. A lost stage window can be opened again where the
+    reading stands. `StageOptions.presenter: false` turns it off.
+  - **Lazy chunk:** the show is a chunk of its own, which `pw-stage` loads
+    when rendered. Hosts with their own chrome use `loadStage()` /
+    `StageKit`. The pure helpers (`buildStageSteps`, `stageRangeReport`,
+    `stagePreloadPlan`, …) and `StageContextService` are in the main bundle.
+  - **Hosts:** the reader app (`?stage=1`; the end card links the canonical
+    URL; `Escape` returns to the reader), the standalone package
+    (`PANELWAVE_CONFIG.stage`, `stage.html` from the CMS export) and the
+    demo / embed bridge (`EmbedOptions.stage`, capability `stage`, no
+    protocol version step).
+  - **Docs:** [docs/STAGE_MODE.md](docs/STAGE_MODE.md).
 - **Panel descriptions (format 1.19).** `Panel.accessibility`:
   - **Alt text:** `accessibility.alt` is the `alt` of the panel's main image
     (its first image layer) in panel, page and canvas view, and the name of

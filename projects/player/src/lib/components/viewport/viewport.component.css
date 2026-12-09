@@ -119,6 +119,14 @@
   to { opacity: 1; }
 }
 
+/*
+ * Stage mode: after a page <-> panel view switch (page then panels) the new
+ * view fades in from the surround, over the stage transition's length.
+ */
+.viewport-container.pw-view-enter > * {
+  animation: pw-t-fade-in var(--pw-view-enter-duration, 600ms) var(--pw-view-enter-easing, ease-in-out) both;
+}
+
 @keyframes pw-t-zoom-in {
   from { opacity: 0; transform: scale(0.94); }
   to { opacity: 1; transform: scale(1); }

@@ -151,3 +151,30 @@
     transition: none;
   }
 }
+
+/* Stage mode (live readings): large, on the picture, numbered for the audience. */
+.branch-chooser-overlay.is-stage {
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: none;
+}
+
+.is-stage .branch-chooser-container {
+  max-width: min(70vw, 960px);
+  max-height: 80vh;
+  font-size: clamp(18px, 2.6vw, 40px);
+}
+
+.is-stage .branch-chooser-title {
+  font-size: 1.1em;
+}
+
+.is-stage .branch-chooser-option {
+  font-size: 1em;
+  padding: 0.6em 0.8em;
+}
+
+.is-stage .branch-chooser-index {
+  width: 1.6em;
+  height: 1.6em;
+  font-size: 1em;
+}

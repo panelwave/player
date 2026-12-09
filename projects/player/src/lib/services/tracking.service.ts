@@ -142,9 +142,10 @@ export class TrackingService {
    * (embed protocol v4: `track=0`, `setPrivacy`). While on, no event is
    * queued and no request leaves the player. Turning it off sends the held
    * `session_start` (with the time of the opt-in); events from before are not
-   * recovered.
+   * recovered. `dropHeld` discards the held `session_start` instead (stage
+   * mode: a live reading is never counted, not even after it ends).
    */
-  setSuppressed(suppressed: boolean): void {
+  setSuppressed(suppressed: boolean, options: { dropHeld?: boolean } = {}): void {
     this.suppressed = suppressed;
     if (suppressed) {
       this.eventQueue = [];
@@ -154,7 +155,7 @@ export class TrackingService {
     }
     const held = this.heldSessionStart;
     this.heldSessionStart = null;
-    if (held) this.track('session_start', held);
+    if (held && !options.dropHeld) this.track('session_start', held);
   }
 
   /** Privacy mode is on. */

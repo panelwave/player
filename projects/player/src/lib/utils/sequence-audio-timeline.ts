@@ -13,6 +13,10 @@
  * The reader does not follow a clock, so the timeline is used per panel:
  * entering a panel tells which tracks cover it, from which offset, and
  * whether one starts or ends inside it (`cuesForPanel`).
+ *
+ * A live reading (stage mode) follows ranges, not the clock: `liveCue`
+ * turns a panel cue into one that plays while the presenter is inside the
+ * track's panels, however long they stay.
  */
 
 import type { Chapter, Page, PanelWaveManifest, SequenceAudioTrack } from '../types';
@@ -20,6 +24,13 @@ import { pagesForFormat } from './page-format-utils';
 import { chapterReadingOrder } from './reading-order';
 
 export const DEFAULT_PANEL_MS = 5000;
+
+/** Live reading: a track that starts inside a panel waits at most this long. */
+export const LIVE_MAX_START_DELAY_MS = 2000;
+/** Live reading: fade when the presenter leaves a track's range (its own longer `fadeOut` wins). */
+export const LIVE_LEAVE_FADE_MS = 1200;
+/** Live reading: fade-in of a track without a `fadeIn` of its own. */
+export const LIVE_ENTER_FADE_MS = 600;
 
 export interface TimelineEntry {
   panelId: string;
@@ -51,6 +62,54 @@ export interface PanelCue {
   offsetMs: number;
   /** The track ends inside this panel, this long after entering it. */
   stopAfterMs?: number;
+}
+
+/** A cue for a live reading: plays while the presenter is inside its range. */
+export interface LivePanelCue extends PanelCue {
+  /** Loop the file (music / ambience that would run out inside its range). */
+  loop: boolean;
+  /** Fade-in when it starts (ms). */
+  fadeInMs: number;
+  /** Fade when the presenter leaves its range (ms). */
+  leaveFadeMs: number;
+}
+
+export interface LiveCueOptions {
+  /** A music or ambience track that runs out inside its range: loop it, or let it end. */
+  onEnd: 'loop' | 'silence';
+  /** The loop flag of the track's asset, used when the track sets none and `onEnd` is `silence`. */
+  assetLoop?: boolean;
+}
+
+/**
+ * A panel cue for a live reading (stage mode, concept §8.2): the presenter's
+ * pace is unknown, so a track plays while the presenter is inside its panel
+ * range and ends when a panel outside it is entered — never inside a panel
+ * (`stopAfterMs` dropped). A start inside the panel keeps its delay, at most
+ * LIVE_MAX_START_DELAY_MS. Music and ambience without a loop flag of their
+ * own loop (`onEnd: 'loop'`); a one-shot sound effect on the timeline stays
+ * one. Fades are longer than in the reader; the offset of a jump into a range
+ * stays as the timeline computes it.
+ */
+export function liveCue(cue: PanelCue, options: LiveCueOptions): LivePanelCue {
+  const track = cue.range.track;
+  const musicLike = track.role === 'music' || track.role === 'ambient';
+  const loop =
+    typeof track.loop === 'boolean'
+      ? track.loop
+      : musicLike && options.onEnd === 'loop'
+        ? true
+        : options.assetLoop ?? false;
+  const fadeIn = Number(track.fadeIn);
+  const fadeOut = Number(track.fadeOut);
+  return {
+    range: cue.range,
+    delayMs: Math.min(Math.max(0, cue.delayMs), LIVE_MAX_START_DELAY_MS),
+    offsetMs: cue.offsetMs,
+    loop,
+    fadeInMs: Number.isFinite(fadeIn) && fadeIn > 0 ? fadeIn : LIVE_ENTER_FADE_MS,
+    leaveFadeMs: Math.max(LIVE_LEAVE_FADE_MS, Number.isFinite(fadeOut) && fadeOut > 0 ? fadeOut : 0),
+  };
 }
 
 /** Panels of a page in reading order (placement order without one). */

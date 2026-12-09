@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ManifestService } from 'player';
 import type { PanelWaveManifest, PlayerPanelChangeEvent } from 'player';
-import { AppComponent } from './app.component';
+import { AppComponent, embedHostWindow } from './app.component';
 
 /** Dispatch a host message the way the browser delivers a cross-document postMessage. */
 function post(data: unknown, origin = window.location.origin): void {
@@ -232,7 +232,7 @@ describe('AppComponent embed bridge (protocol v1)', () => {
   }
 
   it('greets the host on load, only at the host origin', () => {
-    expect(host.postMessage).toHaveBeenCalledWith({ type: 'pw:hello', protocol: 4, capabilities: [] }, ORIGIN);
+    expect(host.postMessage).toHaveBeenCalledWith({ type: 'pw:hello', protocol: 4, capabilities: ['stage'] }, ORIGIN);
     expect(app.hostOrigin).toBe(ORIGIN);
     expect(app.embedMode).toBeTrue();
   });
@@ -426,5 +426,64 @@ describe('AppComponent embed bridge (protocol v1)', () => {
     app.onError(new Error('boom'));
     expect(posted('pw:event')).toEqual([{ type: 'pw:event', name: 'error', data: { message: 'boom' } }]);
     expect(app.buildState().errors).toEqual(['boom']);
+  });
+
+  describe('stage mode (live readings)', () => {
+    it('opens the work on stage from config (the CMS rehearsal window)', () => {
+      const work = loadWork({ stage: { steps: 'pages', startScreen: false }, initialPanelId: 'p2' });
+      expect(app.manifest).toBe(work);
+      expect(app.stage).toEqual({ steps: 'pages', startScreen: false, presenter: false }); // no presenter window: the work came over the bridge
+      expect(app.stageAt).toBeNull();
+      expect(app.initialPanelId).toBe('p2');
+    });
+
+    it('switches live, each side continuing where the other stood', () => {
+      loadWork();
+      app.onLocationChange({ view: 'panel', chapterId: 'c1', panelId: 'p2' });
+      post({ type: 'setOptions', data: { stage: true } });
+      expect(app.stage).toEqual({ presenter: false });
+      expect(app.stageAt).toEqual({ panelId: 'p2' });
+
+      // New options for the running stage replace its options.
+      post({ type: 'setOptions', data: { stage: { motion: 'calm' } } });
+      expect(app.stage).toEqual({ motion: 'calm', presenter: false });
+
+      app.onLocationChange({ view: 'page', chapterId: 'c1', pageId: 'pg1', panelId: 'p1' });
+      post({ type: 'setOptions', data: { stage: false } });
+      expect(app.stage).toBeNull();
+      expect(app.start).toEqual({ pageId: 'pg1', panelId: 'p1' });
+      expect(app.initialPanelId).toBe('p1');
+    });
+
+    it('ignores values that are not stage values', () => {
+      loadWork({ stage: true });
+      post({ type: 'setOptions', data: { stage: 'yes' } });
+      post({ type: 'setOptions', data: { stage: [1] } });
+      expect(app.stage).toEqual({ presenter: false });
+      post({ type: 'setOptions', data: { stage: null } });
+      expect(app.stage).toBeNull();
+    });
+
+    it('tells the host when the presenter leaves the stage', () => {
+      loadWork({ stage: true });
+      host.postMessage.calls.reset();
+      app.onStageExit();
+      expect(posted('pw:event')).toEqual([{ type: 'pw:event', name: 'stageExit', data: {} }]);
+      expect(app.stage).toBeNull();
+    });
+
+    it('answers the page framing it, else in embed mode the window that opened it', () => {
+      const parent = {};
+      const opener = {};
+      const framed = { parent, opener };
+      expect(embedHostWindow(framed, false)).toBe(parent as Window);
+      const top: { parent: unknown; opener: unknown } = { parent: null, opener };
+      top.parent = top;
+      expect(embedHostWindow(top, true)).toBe(opener as Window);
+      expect(embedHostWindow(top, false)).toBeNull();
+      const alone: { parent: unknown; opener: unknown } = { parent: null, opener: null };
+      alone.parent = alone;
+      expect(embedHostWindow(alone, true)).toBeNull();
+    });
   });
 });

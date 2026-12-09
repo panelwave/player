@@ -14,21 +14,29 @@ export { VariableStoreService } from './lib/services/variable-store.service';
 export { FlowEngineService } from './lib/services/flow-engine.service';
 export { ImageCacheService } from './lib/services/image-cache.service';
 export { AudioEngineService, type AudioTrack, type AudioRole, type PlaybackState } from './lib/services/audio-engine.service';
-export { SequenceAudioService, SEQUENCE_AUDIO_LEAVE_FADE_MS } from './lib/services/sequence-audio.service';
+export { SequenceAudioService, SEQUENCE_AUDIO_LEAVE_FADE_MS, type SequenceSyncOptions } from './lib/services/sequence-audio.service';
 export {
   buildWorkTimeline,
   resolveTrackRanges,
   cuesForPanel,
+  liveCue,
+  LIVE_MAX_START_DELAY_MS,
+  LIVE_LEAVE_FADE_MS,
+  LIVE_ENTER_FADE_MS,
   type WorkTimeline,
   type TimelineEntry,
   type TrackRange,
   type PanelCue,
+  type LivePanelCue,
+  type LiveCueOptions,
 } from './lib/utils/sequence-audio-timeline';
 export {
   PanelAudioService,
   busForRole,
   PANEL_AUDIO_LEAVE_FADE_MS,
+  PANEL_AUDIO_STAGE_LEAVE_FADE_MS,
   type ResolvedPanelAudio,
+  type PanelAudioSyncOptions,
 } from './lib/services/panel-audio.service';
 export { BubbleVoiceService, BUBBLE_VOICE_STOP_FADE_MS } from './lib/services/bubble-voice.service';
 export { bubbleAudioAssetId, hasVoicedBubbles, voiceCuesFor, type VoiceCue } from './lib/utils/bubble-voice-utils';
@@ -245,6 +253,80 @@ export { IframeLayerComponent } from './lib/components/layers/widgets/iframe-lay
 export { VideoModalComponent } from './lib/components/modals/video-modal/video-modal.component';
 export { PrintQrComponent } from './lib/components/layers/widgets/print-qr/print-qr.component';
 export { PrintContextService, type PrintOptions, type PrintWidgetMode, type PrintFootnoteMode } from './lib/services/print-context.service';
+// Stage mode (live readings). `pw-stage` is small: the show around the
+// shell and what only it needs (controller, preloader, keep-awake, sound test,
+// start screen, end card) are a chunk of their own that `pw-stage` loads when
+// it is rendered; `loadStage()` gives those parts to hosts with stage chrome
+// of their own. (Their classes are reached through that kit only: a class
+// exported here by name, even as a type, is listed by the typings as a value
+// — one the main bundle does not have.)
+export { StageComponent } from './lib/components/stage/stage.component';
+export { loadStage, type StageKit } from './lib/utils/stage-loader';
+export type { StageStepEvent } from './lib/components/stage/stage-show.component';
+export type { StageStartOption, StageStartCheck } from './lib/components/stage/stage-start.component';
+export type { StageHost, StageEvent } from './lib/services/stage-controller.service';
+export type { StagePreloadProgress, StagePreloadCount, StagePreloadFonts } from './lib/services/stage-preloader.service';
+// Two windows (presenter console + stage window): the protocol's types; its
+// parts come with `loadStage()`.
+export type { StageWindowPlacement } from './lib/services/stage-link.service';
+export type {
+  StageCommand,
+  StageLinkMessage,
+  StageLinkRole,
+  StageLinkState,
+  StageLinkStatus,
+  StageLinkProgress,
+  StageAudioState,
+  StagePhase,
+} from './lib/utils/stage-link';
+export type { StageScriptLine, StageManner } from './lib/utils/stage-script';
+// Helpers the stage chunk shares with the rest of the player.
+export { uiText } from './lib/utils/ui-text';
+export { resolveLocalizedString } from './lib/utils/locale-utils';
+export { resolveAudioAsset, type ResolvedAudioAsset, type AudioAssetResult } from './lib/utils/audio-asset-utils';
+export {
+  StageContextService,
+  provideStageContext,
+  STAGE_VOLUME_STEP,
+  type StageToggle,
+  type StageCueState,
+  type StageCueEntry,
+} from './lib/services/stage-context.service';
+export {
+  DEFAULT_STAGE_TRANSITION,
+  STAGE_SCREEN_FADE_MS,
+  STAGE_CURTAIN_DUCK,
+  STAGE_END_MUSIC_FADE_MS,
+  parseStageOptions,
+  normalizeStageOptions,
+  stageTransitionFor,
+} from './lib/utils/stage-options';
+export {
+  buildStageSteps,
+  resolveStageRef,
+  reachedRangeEnd,
+  stageStepIndex,
+  stageRangeSteps,
+  pageReadingOrder,
+  stageSfxCues,
+  type StageStep,
+  type ResolvedStageRef,
+} from './lib/utils/stage-steps';
+export {
+  stageSoundTestSource,
+  type StageSoundTestSource,
+  type StageSoundTestOptions,
+} from './lib/utils/stage-sound-test';
+export type { StageMemory, StageChoices, StageTransitionChoice } from './lib/utils/stage-memory';
+export { stageRangeReport, type StageRangeReport, type StageLockReason } from './lib/utils/stage-report';
+export {
+  stagePreloadPlan,
+  type StagePreloadItem,
+  type StagePreloadPlan,
+  type StagePreloadSources,
+} from './lib/utils/stage-preload';
+export { HeldAssetsService } from './lib/services/held-assets.service';
+export { stageHotspotChoices, stageSkippedInteractions } from './lib/utils/stage-interactions';
 // Panel footnotes (format 1.17)
 export {
   footnoteStartNumbers,

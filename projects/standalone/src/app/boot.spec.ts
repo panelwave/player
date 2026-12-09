@@ -10,6 +10,7 @@ import {
   pageIdFromSearch,
   panelIdFromSearch,
   planBoot,
+  stageFromSearch,
 } from './boot';
 
 const manifest = {
@@ -89,10 +90,40 @@ describe('standalone boot', () => {
       expect(normalizeConfig({ printOptions: { widgets: 'hide' } }).printOptions).toBeUndefined();
     });
 
+    it('keeps stage mode (live readings): true or valid stage options, never with print', () => {
+      expect(normalizeConfig({ stage: true }).stage).toEqual({});
+      expect(normalizeConfig({ stage: { steps: 'pages', endCard: { url: 'https://read.panelwave.org/acme/w' }, motion: 'wild' } }).stage).toEqual({
+        steps: 'pages', endCard: { url: 'https://read.panelwave.org/acme/w' },
+      });
+      expect(normalizeConfig({ stage: false }).stage).toBeUndefined();
+      expect(normalizeConfig({ stage: true, print: true }).stage).toBeUndefined();
+    });
+
     it('keeps the footnote print option (format 1.17), known values only', () => {
       expect(normalizeConfig({ print: true, printOptions: { footnotes: 'show' } }).printOptions).toEqual({ footnotes: 'show' });
       expect(normalizeConfig({ print: true, printOptions: { footnotes: 'hide', widgets: 'card' } }).printOptions).toEqual({ widgets: 'card', footnotes: 'hide' });
       expect(normalizeConfig({ print: true, printOptions: { footnotes: 'yes' } }).printOptions).toBeUndefined();
+    });
+  });
+
+  describe('stageFromSearch', () => {
+    const config = normalizeConfig({ stage: { steps: 'pages', range: { from: { pageId: 'pg-1' } }, endCard: { url: 'https://r.example/w' } } });
+
+    it("is the config's stage when the URL says nothing", () => {
+      expect(stageFromSearch('', config)).toEqual(config.stage);
+      expect(stageFromSearch('', normalizeConfig({}))).toBeUndefined();
+    });
+
+    it('lets ?stage=1 switch it on, the URL values refining the config', () => {
+      expect(stageFromSearch('?stage=1&steps=panels', normalizeConfig({}))).toEqual({ steps: 'panels' });
+      expect(stageFromSearch('?stage=1&to=pg-4&motion=calm', config)).toEqual({
+        steps: 'pages', motion: 'calm', range: { from: { pageId: 'pg-1' }, to: { id: 'pg-4' } }, endCard: { url: 'https://r.example/w' },
+      });
+    });
+
+    it('lets ?stage=0 turn it off and never puts a print render on stage', () => {
+      expect(stageFromSearch('?stage=0', config)).toBeUndefined();
+      expect(stageFromSearch('?stage=1', normalizeConfig({ print: true }))).toBeUndefined();
     });
   });
 

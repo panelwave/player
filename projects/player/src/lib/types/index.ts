@@ -188,6 +188,21 @@ export type {
 } from './variable.types';
 
 export { RESERVED_NAMESPACES } from './variable.types';
+
+// Stage mode (live readings)
+export type {
+  StageOptions,
+  StageSettings,
+  StageLiveState,
+  StageRef,
+  StageStepMode,
+  StageMotionLevel,
+  StageSfxCue,
+  StageSurround,
+  StageRole,
+  StageMusicOptions,
+  StageEndCardOptions,
+} from './stage.types';
 export { WIDGET_LAYER_KINDS, isWidgetLayer } from './panel.types';
 
 // Player types

@@ -1,0 +1,123 @@
+<!-- Presenter console (two windows): no shell in this window, the stage window plays. -->
+@if (role === 'presenter') {
+  <pw-stage-presenter
+    [state]="linkState"
+    [status]="linkStatus"
+    [placement]="placement"
+    [popupBlocked]="popupBlocked"
+    [locale]="locale"
+    [workTitle]="consoleTitle"
+    [credits]="credits"
+    (command)="sendCommand($event)"
+    (reopen)="reopenStage()">
+  </pw-stage-presenter>
+} @else {
+<div
+  class="pw-stage"
+  [attr.data-stage-role]="role"
+  [class.is-ended]="ended"
+  [class.is-waiting]="context.waiting"
+  role="region"
+  [attr.aria-label]="t('stage_label')"
+  (pointerdown)="onPointerDown($event)"
+  (pointerup)="onPointerUp($event)"
+  (contextmenu)="onContextMenu($event)">
+  <pw-player-shell
+    [manifest]="manifest"
+    [manifestUrl]="manifestUrl"
+    [locale]="locale"
+    [stage]="shellStage"
+    [pageFormat]="context.settings?.pageFormat ?? 'auto'"
+    [showCover]="false"
+    [entitlementAdapter]="entitlementAdapter"
+    [entitlementSnapshot]="entitlementSnapshot"
+    [entitlementEndpoint]="entitlementEndpoint"
+    [readerToken]="readerToken"
+    [initialChapterId]="initialChapterId"
+    [initialPanelId]="initialPanelId"
+    [initialPageId]="initialPageId"
+    [chapterScope]="chapterScope"
+    [imageCacheBudgetMb]="imageCacheBudgetMb"
+    [themeOverride]="themeOverride"
+    (ready)="onShellReady()"
+    (locationChange)="onShellMoved($event)"
+    (ageVerified)="onAgeVerified()"
+    (error)="error.emit($event)">
+  </pw-player-shell>
+
+  <!-- Start screen (soundcheck): before the story, nothing drawn or heard under it. -->
+  @if (startScreenUp) {
+    <pw-stage-start
+      [workTitle]="workTitle"
+      [creators]="creators"
+      [coverUrl]="coverUrl"
+      [settings]="context.settings"
+      [live]="context.live"
+      [report]="report"
+      [skippedInteractions]="skippedInteractions"
+      [startOptions]="startOptions"
+      [startValue]="startValue"
+      [formats]="formats"
+      [progress]="progress"
+      [fullscreenAvailable]="fullscreenAvailable"
+      [soundTesting]="soundTesting"
+      [level]="level"
+      [presenterAvailable]="presenterAvailable"
+      [presenterNote]="presenterNote"
+      (presenter)="openPresenter()"
+      (start)="start()"
+      (choose)="onChoose($event)"
+      (startAt)="onStartAt($event)"
+      (volume)="onVolume($event)"
+      (soundTest)="toggleSoundTest()"
+      (coverOnly)="showCoverOnly()"
+      (ageCheck)="onAgeCheck()"
+      (retry)="onRetry()">
+    </pw-stage-start>
+  }
+
+  <!-- Cover card (C, or "Show cover only" while the room fills): any key or click lifts it. -->
+  @if (coverUp) {
+    <div class="pw-stage-cover" role="img" [attr.aria-label]="workTitle">
+      @if (coverUrl) {
+        <img [src]="coverUrl" alt="" />
+      } @else {
+        <h1 class="pw-stage-cover-title">{{ workTitle }}</h1>
+      }
+      @if (stageArmHint) {
+        <p class="pw-stage-arm-hint" data-stage-arm-hint>{{ t('arm_hint') }}</p>
+      }
+    </div>
+  }
+
+  <!-- Curtain: black, music ducked (B / .); any key or click lifts it. -->
+  <div class="pw-stage-curtain" [class.is-down]="context.live.curtain" aria-hidden="true"></div>
+
+  <!-- End card (the range is over); previous goes back into the story. -->
+  @if (ended) {
+    @if (endCard; as card) {
+      <pw-stage-end-card
+        [workTitle]="workTitle"
+        [creators]="creators"
+        [coverUrl]="coverUrl"
+        [url]="card.url"
+        [linkLabel]="card.label"
+        [credits]="credits">
+      </pw-stage-end-card>
+    } @else {
+      <div class="pw-stage-blank" aria-hidden="true"></div>
+    }
+  }
+
+  <!-- Page number being typed (digits, then Enter). -->
+  @if (controller.pendingDigits) {
+    <div class="pw-stage-digits" aria-hidden="true">{{ t('page_jump', { n: controller.pendingDigits }) }}</div>
+  }
+
+  @if (leaveHint) {
+    <div class="pw-stage-hint" role="status">{{ t('leave_hint') }}</div>
+  }
+
+  <div class="pw-stage-live" aria-live="polite">{{ announcement }}</div>
+</div>
+}

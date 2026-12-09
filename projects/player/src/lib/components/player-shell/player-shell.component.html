@@ -1,4 +1,4 @@
-<div class="player-shell" [class.has-error]="hasError">
+<div class="player-shell" [class.has-error]="hasError" [class.pw-on-stage]="stageActive">
   <!-- Loading state -->
   @if (loading) {
     <div class="loading-container">
@@ -34,10 +34,10 @@
         </button>
       }
 
-      <!-- Viewport (panel / page view) -->
-      @if (!coverVisible && viewMode !== 'canvas') {
+      <!-- Viewport (panel / page view); on stage not before Start -->
+      @if (!coverVisible && !stageWaiting && viewMode !== 'canvas') {
         <pw-viewport
-          [transition]="viewportTransition"
+          [transition]="displayTransition"
           [panel]="effectivePanel || currentPanel"
           [page]="currentPage || null"
           [pageBackground]="pageBackground"
@@ -48,9 +48,11 @@
           [viewMode]="viewMode"
           [reducedMotion]="motionReduced"
           [locale]="locale"
-          [interactive]="true"
-          [showOverflowArrows]="true"
-          [speechEnabled]="speechEnabled"
+          [interactive]="!stageActive"
+          [showOverflowArrows]="!stageActive"
+          [navArrows]="!stageActive"
+          [surround]="stageSurround"
+          [speechEnabled]="shownSpeech"
           [preload]="manifestPreloadSettings"
           [preloadTargets]="preloadTargets"
           [variableContext]="variableContext"
@@ -72,7 +74,7 @@
       }
 
       <!-- Canvas stage (infinite-canvas view, schema 1.4) -->
-      @if (!coverVisible && viewMode === 'canvas') {
+      @if (!coverVisible && !stageWaiting && viewMode === 'canvas') {
         <pw-canvas-stage
           [canvas]="currentChapter?.canvas || null"
           [panels]="resolvedPanels"
@@ -82,11 +84,12 @@
           [locale]="locale"
           [variableContext]="variableContext"
           [chosenPaths]="chosenPaths"
-          [speechEnabled]="speechEnabled"
+          [speechEnabled]="shownSpeech"
           [workBalloonConfig]="manifestBalloonConfig"
           [characters]="manifestCharacters"
           [reducedMotion]="motionReduced"
-          [interactive]="true"
+          [interactive]="!stageActive"
+          [showHotspots]="!stageActive"
           [preload]="manifestPreloadSettings"
           [footnotes]="chapterFootnotes"
           [footnotesEnabled]="footnoteMarksShown"
@@ -102,6 +105,8 @@
         </pw-canvas-stage>
       }
 
+      <!-- Reader chrome: never on stage (live readings) -->
+      @if (!stageActive) {
       <!-- Full Toolbar -->
       <pw-toolbar
         [visible]="toolbarVisible"
@@ -172,9 +177,10 @@
         (navigate)="onThumbnailNavigate($event)"
         (close)="onThumbnailsClose()">
       </pw-thumbnail-strip>
+      }
 
       <!-- Active variant indicator -->
-      @if (activeVariantId) {
+      @if (activeVariantId && !stageActive) {
         <div class="variant-active" role="status" aria-live="polite"
              [attr.aria-label]="'Active panel variant: ' + activeVariantId">
           {{ activeVariantId }}
@@ -182,7 +188,7 @@
       }
 
       <!-- PanelWave icon: opens the toolbar -->
-      @if (!toolbarVisible) {
+      @if (!toolbarVisible && !stageActive) {
         <button
           class="floating-icon"
           type="button"
@@ -222,6 +228,7 @@
       @if (branchChooserVisible) {
         <pw-branch-chooser
           [visible]="branchChooserVisible"
+          [stage]="stageActive"
           [locale]="locale"
           [choices]="branchChoices"
           (choose)="onBranchChosen($event)"

@@ -3,7 +3,8 @@
  * Manages audio playback with Web Audio API
  */
 
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { HeldAssetsService } from './held-assets.service';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { distinctUntilChanged } from 'rxjs/operators';
 import type { SequenceAudioTrack } from '../types';
@@ -100,6 +101,9 @@ export function needsCorsMode(url: string, pageHref: string = typeof location !=
   providedIn: 'root',
 })
 export class AudioEngineService {
+  /** Files a live reading holds in memory (stage preload): played from there. */
+  private readonly held = inject(HeldAssetsService);
+
   /**
    * Audio context
    */
@@ -146,6 +150,10 @@ export class AudioEngineService {
 
   /** Muted buses (independent of their volumes). */
   private mutedRoles = new Set<AudioRole>();
+
+  /** Level meter on the master output (made on first use, see {@link outputLevel}). */
+  private analyser?: AnalyserNode;
+  private levelSamples?: Float32Array<ArrayBuffer>;
 
   /**
    * Master mute state. Video layers follow this too, so the toolbar's Audio
@@ -214,6 +222,14 @@ export class AudioEngineService {
   }
 
   /**
+   * State of the audio context (`running`: sound plays; `suspended`: the
+   * browser waits for a gesture). Null before the first sound made it.
+   */
+  get contextState(): AudioContextState | null {
+    return this.audioContext?.state ?? null;
+  }
+
+  /**
    * Resume audio context (call on user interaction)
    */
   async resumeContext(): Promise<void> {
@@ -278,10 +294,12 @@ export class AudioEngineService {
    */
   private createElement(url: string): HTMLAudioElement {
     const audio = new Audio();
-    if (needsCorsMode(url)) {
+    // A live reading plays the copy its preloader holds in memory (same origin).
+    const src = this.held.resolve(url);
+    if (needsCorsMode(src)) {
       audio.crossOrigin = 'anonymous';
     }
-    audio.src = url;
+    audio.src = src;
     return audio;
   }
 
@@ -458,6 +476,28 @@ export class AudioEngineService {
     let factor = 1;
     for (const value of this.duckFactors.get(role)?.values() ?? []) factor = Math.min(factor, value);
     return factor;
+  }
+
+  /**
+   * The level of what the player sounds now, 0–1 (RMS of the master output,
+   * after the master volume and mute). The stage's sound test shows it as a
+   * meter. The meter taps the output on first use; 0 before any sound.
+   */
+  outputLevel(): number {
+    if (!this.audioContext || !this.masterGain) return 0;
+    if (!this.analyser) {
+      this.analyser = this.audioContext.createAnalyser();
+      this.analyser.fftSize = 1024;
+      this.levelSamples = new Float32Array(this.analyser.fftSize);
+      // A tap beside the output: browsers keep an analyser without outputs running.
+      this.masterGain.connect(this.analyser);
+    }
+    const samples = this.levelSamples!;
+    this.analyser.getFloatTimeDomainData(samples);
+    let sum = 0;
+    for (const sample of samples) sum += sample * sample;
+    // RMS of a full-scale sine is 1/√2: scale so that reads as 1.
+    return Math.min(1, Math.sqrt(sum / samples.length) * Math.SQRT2);
   }
 
   /**
@@ -728,6 +768,8 @@ export class AudioEngineService {
     }
     this.roleGains.clear();
     this.tracks.clear();
+    this.analyser = undefined;
+    this.levelSamples = undefined;
     this.audioContext = undefined;
     this.masterGain = undefined;
     this.autoplayAllowed = false;
