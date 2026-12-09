@@ -48,6 +48,8 @@ semver. The reader-facing product changelog lives on the docs site
     when rendered. Hosts with their own chrome use `loadStage()` /
     `StageKit`. The pure helpers (`buildStageSteps`, `stageRangeReport`,
     `stagePreloadPlan`, …) and `StageContextService` are in the main bundle.
+    The size check measures the entry file at 209 KB (197 KB before stage
+    mode; budget raised to 212 KB); the show chunk is 33 KB.
   - **Hosts:** the reader app (`?stage=1`; the end card links the canonical
     URL; `Escape` returns to the reader), the standalone package
     (`PANELWAVE_CONFIG.stage`, `stage.html` from the CMS export) and the
