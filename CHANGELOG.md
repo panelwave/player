@@ -7,6 +7,8 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.9.0] — 2026-12-09
+
 ### Added
 
 - **Two screens in a host's practice window.** A top-level embedded page (the
