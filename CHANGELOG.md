@@ -7,6 +7,8 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.10.0] — 2026-12-14
+
 ### Added
 
 - **The UI in 11 more languages:** French, Spanish, Italian, Portuguese
