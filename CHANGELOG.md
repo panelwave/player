@@ -7,6 +7,26 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Added
+
+- **The UI in 11 more languages:** French, Spanish, Italian, Portuguese
+  (Brazilian), Dutch, Polish, Romanian, Hungarian, Turkish, Ukrainian and Greek,
+  as `assets/i18n/<lang>.json` next to English and German. The player already
+  picks the file by the reader's base language (`pt-BR` → `pt.json`) and falls
+  back to English, so hosts that copy `assets/i18n/*.json` (as the README
+  shows) get them without a code change.
+- **Standalone package:** bundles all 13 UI languages (it cannot fetch them
+  from `file://`). That adds about 265 KB to its `main.js` (Cyrillic and Greek
+  cost three times a Latin language: the build writes non-ASCII letters as
+  `\uXXXX`); the initial bundle goes from about 1.11 MB to 1.38 MB (292 KB
+  gzipped). Its build budget is raised from 1.2 MB warning / 1.6 MB error to
+  1.5 MB / 1.9 MB (owner decision 2026-12-13). The library's own size budget
+  (212 KB for `fesm2022/panelwave-player.mjs`) is unchanged: the translations
+  are assets, not part of the library code.
+- **`npm run test:i18n`** (also in CI): every UI language has exactly the keys
+  of `en.json`, a non-empty text for each, the same `{{placeholders}}` as
+  English, and is bundled into the standalone package.
+
 ## [2.9.0] — 2026-12-09
 
 ### Added

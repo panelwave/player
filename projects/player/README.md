@@ -52,7 +52,10 @@ it into a complete reading experience:
   reader's language with a **Voices** toggle, and sequenced video panels.
 - **Localization:** switch languages at runtime with fallback chains,
   per-language text, artwork and audio, and RTL support. The UI ships in
-  English and German.
+  13 languages: English, German, French, Spanish, Italian, Portuguese
+  (Brazilian), Dutch, Polish, Romanian, Hungarian, Turkish, Ukrainian and
+  Greek. It follows the reader's language (`pt-BR` → `pt.json`) and falls
+  back to English.
 - **Embeds:** lock a player to one chapter and put several on one page; the
   package ships `embed/panelwave-embed.js`, which turns placeholders into
   lazily loaded chapter players.
@@ -133,8 +136,8 @@ fails in production builds for a plain (non-`@Injectable`) class, because
 minified class no longer looks like one ("Class constructor … cannot be
 invoked without 'new'").
 
-**2. Assets and fonts.** Copy the player's UI translations into your app,
-and include the balloon lettering fonts:
+**2. Assets and fonts.** Copy the player's UI translations (all files, one
+per language) into your app, and include the balloon lettering fonts:
 
 ```jsonc
 // angular.json → projects.<app>.architect.build.options

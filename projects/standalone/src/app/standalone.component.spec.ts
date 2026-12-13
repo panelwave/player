@@ -142,9 +142,13 @@ describe('StandaloneComponent', () => {
 describe('BundledTranslateLoader', () => {
   it('serves the bundled language and falls back to English', async () => {
     const loader = new BundledTranslateLoader();
-    const de = (await firstValueFrom(loader.getTranslation('de-DE'))) as Record<string, Record<string, string>>;
-    const fr = (await firstValueFrom(loader.getTranslation('fr'))) as Record<string, Record<string, string>>;
-    expect(de['toolbar']['view']).toBe('Ansicht');
-    expect(fr['toolbar']['view']).toBe('View');
+    const get = async (lang: string) =>
+      (await firstValueFrom(loader.getTranslation(lang))) as Record<string, Record<string, string>>;
+    expect((await get('de-DE'))['toolbar']['view']).toBe('Ansicht');
+    expect((await get('fr'))['toolbar']['view']).toBe('Vue');
+    // A regional locale gets its base language (pt-BR → pt.json).
+    expect((await get('pt-BR'))['toolbar']['toc']).toBe('Índice');
+    // A language without a UI file gets English.
+    expect((await get('ja-JP'))['toolbar']['view']).toBe('View');
   });
 });

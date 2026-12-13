@@ -289,6 +289,7 @@ panelwave-player/
 ### Internationalization
 - **Library:** @ngx-translate/core
 - **Loader:** own `TranslateLoader` on `HttpClient` (`utils/translation-loader.ts`); the standalone build bundles the translations
+- **UI languages:** `assets/i18n/<lang>.json` in en, de, fr, es, it, pt (Brazilian), nl, pl, ro, hu, tr, uk, el; the player picks the file by the reader's base language and falls back to English. `npm run test:i18n` checks that every file has the keys and placeholders of `en.json` and is bundled into the standalone package
 
 ### Development
 - **Build:** ng-packagr (library packaging)
@@ -438,7 +439,7 @@ An audio catalog item may say where its sound comes from:
 - **Where readers find it:** an entry **Sound credits** in the settings sheet (under Audio) and at the foot of the contents overlay. The entries are there only when the work has such sounds.
 - **Links:** only `http(s)` addresses become links; they open in a new tab with `rel="noopener noreferrer"`. A source that is anything else — `javascript:`, a plain note — is shown as text; a licence address that is anything else is left out.
 - **A dialog like the others:** Esc, the close button or a press beside the sheet closes it. It lies over the sheet it was opened from, which keeps its state: Tab stays inside the sheet, no key reaches the sheet below or the story, and closing it returns the focus to the entry. A long list scrolls with the keyboard.
-- **Loaded on demand:** the sheet and its list are a chunk of their own (`fesm2022/panelwave-player-sound-credits-sheet-<hash>.mjs`, about 3 KB minified + gzipped) that is fetched when a reader opens the sheet. A work without attributions never requests it. Its texts are in the i18n files (`sound_credits.*`, English and German), with English built in.
+- **Loaded on demand:** the sheet and its list are a chunk of their own (`fesm2022/panelwave-player-sound-credits-sheet-<hash>.mjs`, about 3 KB minified + gzipped) that is fetched when a reader opens the sheet. A work without attributions never requests it. Its texts are in the i18n files (`sound_credits.*`, every UI language), with English built in.
 - **Hosts that print the credits themselves** set `[showSoundCredits]="false"`: the two entries disappear. Do this only when your page shows the credits — a required credit must stay reachable. `const { soundCredits, licenseLabel } = await loadSoundCredits()` gives the list the sheet shows (`SoundCredit[]`: `title`, `author`, `source`, `sourceUrl`, `license`, `licenseUrl`, `changes`, `required`); `manifestHasSoundCredits(manifest)` and `isCreditedSound(item)` answer without loading anything. A host with a menu of its own opens the sheet with `shell.openSoundCredits()`.
 
 The demo work **Sound Effects** names its three sounds (`?soundCredits=0` on the demo app switches the entries off). The public reader leaves them on — see [Reader app](#reader-app).
