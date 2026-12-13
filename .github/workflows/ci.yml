@@ -21,6 +21,9 @@ jobs:
       - name: Lint
         run: npx ng lint player
 
+      - name: UI translations (keys, placeholders, standalone bundle)
+        run: npm run test:i18n
+
       - name: Headless Chrome for Karma
         run: |
           # Browsers live under /ms-playwright/chromium-<rev>/chrome-linux64/chrome; look the
