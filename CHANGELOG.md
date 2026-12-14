@@ -7,6 +7,8 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.11.0] — 2026-12-14
+
 ### Fixed
 
 - **Choice buttons:** the label of a small button no longer gets cut off. Its
