@@ -131,6 +131,40 @@ describe('HotspotsOverlayComponent', () => {
       expect(component.choiceFontSize(choice('a', 'p8', 0.78))).toBeCloseTo(Math.max(9, Math.min(18, 0.08 * 500 * 0.42)), 5);
       expect(component.boundsOf({ type: 'circle', cx: 0.5, cy: 0.5, r: 0.1 })).toEqual({ x: 400, y: 150, width: 200, height: 200 });
     });
+
+    // A button 80 × 60 px (container 1000 × 500): by its height alone the label would get 18 px.
+    const small = (label: string, w: number, h: number): Hotspot => ({
+      id: 'small',
+      shape: { type: 'rect', x: 0.1, y: 0.1, w, h },
+      label: { 'en-US': label },
+      action: { type: 'goTo', to: 'p8' },
+    });
+
+    it('shrinks the label until its longest word fits the button width', () => {
+      // "Drachenhöhle" (12 letters) plus 0.6 em padding on both sides fits 80 px only at about 11 px or less.
+      const px = component.choiceFontSize(small('Die Drachenhöhle', 0.08, 0.12));
+      expect(px).toBeLessThanOrEqual(11);
+      expect(px).toBeGreaterThanOrEqual(9);
+    });
+
+    it('shrinks the label until all its lines fit the button height', () => {
+      // 120 × 40 px: at 16.8 px (the height rule) the label wraps to 3 lines of 19 px — taller than the button.
+      const px = component.choiceFontSize(small('The cave without a dragon', 0.12, 0.08));
+      expect(px).toBeLessThanOrEqual(12);
+      expect(px).toBeGreaterThanOrEqual(9);
+    });
+
+    it('keeps the largest size for a short label on a wide button', () => {
+      expect(component.choiceFontSize(small('Go', 0.6, 0.08))).toBeCloseTo(0.08 * 500 * 0.42, 5);
+      expect(component.choiceFontSize(small('Go', 0.6, 0.2))).toBe(18);
+    });
+
+    it('breaks a word that is too long even at the smallest size, instead of clipping it', () => {
+      fixture.componentRef.setInput('hotspots', [choice('a', 'p8', 0.78), choice('b', 'p9', 0.88)]);
+      fixture.detectChanges();
+      const label = fixture.nativeElement.querySelector('.hotspot-label') as HTMLElement;
+      expect(getComputedStyle(label).overflowWrap).toBe('anywhere');
+    });
   });
 });
 

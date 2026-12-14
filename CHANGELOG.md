@@ -7,6 +7,15 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Fixed
+
+- **Choice buttons:** the label of a small button no longer gets cut off. Its
+  size followed only the button height, so a long word ("Drachenhöhle") lost
+  both ends and a label of several lines spilled over the top and bottom. The
+  label now takes the largest size (9–18 px) at which its longest word fits on
+  one line and all its lines fit the button; at 9 px a word that is still too
+  long breaks instead of being clipped.
+
 ## [2.10.0] — 2026-12-14
 
 ### Added

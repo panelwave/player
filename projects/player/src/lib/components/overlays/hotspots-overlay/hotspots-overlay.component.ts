@@ -27,6 +27,47 @@ import type {
 import type { VariableContext } from '../../../types';
 import { evaluateJsonLogic, isHotspotSelected, resolveLocalizedString } from '../../../utils';
 
+/** Button label font size bounds (px) and its box metrics (see the CSS of .hotspot-label). */
+const LABEL_MIN_PX = 9;
+const LABEL_MAX_PX = 18;
+const LABEL_PAD_EM = 0.6;
+const LABEL_LINE_HEIGHT = 1.15;
+
+/**
+ * Estimated advance of a label glyph in em (semibold UI sans). On the wide
+ * side on purpose: a label had better end up a little small than clipped.
+ */
+function glyphEm(ch: string): number {
+  if (ch === ' ') return 0.3;
+  return ch !== ch.toLowerCase() || (ch >= '0' && ch <= '9') ? 0.72 : 0.6;
+}
+
+function wordWidthEm(word: string): number {
+  let em = 0;
+  for (const ch of word) em += glyphEm(ch);
+  return em;
+}
+
+/** Does a label (as words) fit a width × height box at this font size, wrapped at spaces? */
+function labelFits(words: string[], px: number, width: number, height: number): boolean {
+  const line = width - 2 * LABEL_PAD_EM * px;
+  if (line <= 0) return false;
+  const space = glyphEm(' ') * px;
+  let lines = 1;
+  let used = 0;
+  for (const word of words) {
+    const w = wordWidthEm(word) * px;
+    if (w > line) return false;
+    if (used > 0 && used + space + w > line) {
+      lines++;
+      used = w;
+    } else {
+      used += (used > 0 ? space : 0) + w;
+    }
+  }
+  return lines * LABEL_LINE_HEIGHT * px <= height;
+}
+
 /**
  * Hotspots Overlay Component
  * Displays interactive clickable areas over panel content
@@ -198,10 +239,20 @@ export class HotspotsOverlayComponent implements OnChanges {
     return h.action?.type === 'goTo' && this.selectedIds.has(h.id) ? 'true' : null;
   }
 
-  /** Label font size: fits the button height, readable but never huge. */
+  /**
+   * Label font size: follows the button height, readable but never huge, and
+   * shrinks until the label fits the button: its longest word on one line,
+   * all its lines within the height. At the minimum a word that is still too
+   * long breaks (CSS `overflow-wrap: anywhere`) instead of being clipped.
+   */
   choiceFontSize(h: Hotspot): number {
     const b = this.boundsOf(h.shape);
-    return Math.max(9, Math.min(18, b.height * 0.42));
+    const largest = Math.max(LABEL_MIN_PX, Math.min(LABEL_MAX_PX, b.height * 0.42));
+    const words = this.resolveLocalized(h.label).split(/\s+/).filter(Boolean);
+    for (let px = largest; px > LABEL_MIN_PX; px -= 0.5) {
+      if (labelFits(words, px, b.width, b.height)) return px;
+    }
+    return LABEL_MIN_PX;
   }
 
   /**
