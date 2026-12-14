@@ -179,6 +179,67 @@ describe('PlayerShellComponent reading features (real services)', () => {
     });
   });
 
+  describe('canvas view per page format', () => {
+    /** Chapter c2 on the infinite canvas; canvas view switched on for the given formats only. */
+    const withCanvas = (formats: string[], pages = true): PanelWaveManifest => {
+      const m = buildManifest() as unknown as {
+        settings?: unknown;
+        chapters: { canvas?: unknown; pages?: unknown }[];
+      };
+      m.settings = { outputPresets: Object.fromEntries(formats.map((f) => [f, { canvasView: true }])) };
+      m.chapters[1].canvas = {
+        placements: { q1: { x: 0, y: 0, w: 1024, h: 576 }, q2: { x: 1200, y: 0, w: 1024, h: 576 } },
+      };
+      if (!pages) m.chapters.forEach((c) => delete c.pages);
+      return m as unknown as PanelWaveManifest;
+    };
+
+    it('keeps a format without canvasView out of canvas view (pages / panels instead)', async () => {
+      shell.manifest = withCanvas(['bigscreen-landscape']);
+      await init();
+      shell.hideCover();
+      await shell.navigateToPanel('c2', 'q1');
+      expect(shell.activePageFormat).toBe('desktop-landscape');
+      expect(shell.canvasViewAvailable).toBeFalse();
+      expect(shell.viewMode).not.toBe('canvas');
+    });
+
+    it('opens the canvas chapter in canvas view in a format whose preset enables it', async () => {
+      screen = { w: 3840, h: 2160, dpr: 1 };
+      shell.manifest = withCanvas(['bigscreen-landscape']);
+      await init();
+      shell.hideCover();
+      await shell.navigateToPanel('c2', 'q1');
+      expect(shell.activePageFormat).toBe('bigscreen-landscape');
+      expect(shell.canvasViewAvailable).toBeTrue();
+      expect(shell.viewMode).toBe('canvas');
+    });
+
+    it('leaves canvas view when the screen changes to a format without it', async () => {
+      screen = { w: 3840, h: 2160, dpr: 1 };
+      shell.manifest = withCanvas(['bigscreen-landscape']);
+      await init();
+      shell.hideCover();
+      await shell.navigateToPanel('c2', 'q1');
+      expect(shell.viewMode).toBe('canvas');
+
+      screen = { w: 1920, h: 1080, dpr: 1 };
+      shell.onWindowResize();
+      expect(shell.activePageFormat).toBe('desktop-landscape');
+      expect(shell.canvasViewAvailable).toBeFalse();
+      expect(shell.viewMode).not.toBe('canvas');
+    });
+
+    it('with no page formats at all, any preset with canvasView turns it on', async () => {
+      shell.manifest = withCanvas(['bigscreen-landscape'], false);
+      await init();
+      shell.hideCover();
+      await shell.navigateToPanel('c2', 'q1');
+      expect(shell.activePageFormat).toBeNull();
+      expect(shell.canvasViewAvailable).toBeTrue();
+    });
+  });
+
   describe('page view navigation', () => {
     it('a thumbnail opens the page that shows the panel', async () => {
       await init();

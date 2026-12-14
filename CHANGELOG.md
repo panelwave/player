@@ -15,6 +15,13 @@ semver. The reader-facing product changelog lives on the docs site
   label now takes the largest size (9–18 px) at which its longest word fits on
   one line and all its lines fit the button; at 9 px a word that is still too
   long breaks instead of being clipped.
+- **Canvas view per format:** a chapter on the infinite canvas now opens in
+  canvas view only in a page format whose output preset enables `canvasView`
+  (as the schema defines it). Before, one preset with `canvasView` turned it
+  on in every format, so a print render (A4 page, PDF export) of such a
+  chapter showed the canvas camera instead of the page. A change of format
+  (window resize) enters or leaves canvas view; a work without pages keeps
+  the old rule (any preset).
 
 ## [2.10.0] — 2026-12-14
 

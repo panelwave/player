@@ -2778,14 +2778,18 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /**
    * Canvas view is available when the current chapter has a canvas layout
-   * and at least one output preset enables `canvasView` (the player does not
-   * track an active output format — same pragmatic rule as
-   * `FlowEngineService.getDefaultTransition`). Entering a canvas chapter
-   * auto-switches to canvas view; leaving one falls back to panel view.
+   * and the active page format's output preset enables `canvasView` (schema
+   * 1.4: a per-format switch, so a print format such as A4 keeps its pages).
+   * Only while no page format is known (a work without pages) does any
+   * preset with `canvasView` count. Entering a canvas chapter auto-switches
+   * to canvas view; leaving one falls back to panel view.
    */
   private updateCanvasAvailability(): void {
     const presets = this.manifestService.getManifest()?.settings?.outputPresets ?? {};
-    const enabled = Object.values(presets).some((preset) => preset?.canvasView === true);
+    const format = this.activePageFormat;
+    const enabled = format
+      ? presets[format]?.canvasView === true
+      : Object.values(presets).some((preset) => preset?.canvasView === true);
     this.canvasViewAvailable = enabled && !!this.currentChapter?.canvas;
 
     if (this.viewModeOverride === 'panel') {
@@ -4550,6 +4554,12 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       return;
     }
     this.activePageFormat = next;
+    // Canvas view is switched on per format: the new one may enter or leave it.
+    const viewBefore = this.viewMode;
+    this.updateCanvasAvailability();
+    if (this.viewMode === 'canvas' && viewBefore !== 'canvas') {
+      this.jumpCameraToCurrentPanel();
+    }
     // The format decides the panel line timeline audio is placed on.
     this.syncPanelAudio();
     if (this.viewMode === 'page') {
