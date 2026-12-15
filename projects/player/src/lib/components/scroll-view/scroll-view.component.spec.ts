@@ -1,6 +1,7 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { ScrollViewComponent } from './scroll-view.component';
+import { ScrollCardDirective, ScrollViewComponent } from './scroll-view.component';
 import { ManifestService } from '../../services/manifest.service';
 import { PreloadService } from '../../services/preload.service';
 import { FlowEngineService } from '../../services/flow-engine.service';
@@ -24,6 +25,21 @@ const linear = (id: string, prefix: string, count: number): Chapter => {
 
 const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
+/** A host that draws the strip's cards through `pwScrollCard`, as the shell does. */
+@Component({
+  imports: [ScrollViewComponent, ScrollCardDirective],
+  template: `
+    <pw-scroll-view [controller]="controller" style="display: block; width: 400px; height: 800px">
+      <ng-template pwScrollCard let-item let-index="index">
+        <p class="probe">{{ item.kind }}&#64;{{ index }}</p>
+      </ng-template>
+    </pw-scroll-view>
+  `,
+})
+class CardHostComponent {
+  controller!: ScrollViewController;
+}
+
 describe('ScrollViewComponent', () => {
   let fixture: ComponentFixture<ScrollViewComponent>;
   let component: ScrollViewComponent;
@@ -35,7 +51,23 @@ describe('ScrollViewComponent', () => {
   const items = (): HTMLElement[] => Array.from(host().querySelectorAll<HTMLElement>('.pw-scroll-item'));
   const panelItems = (): HTMLElement[] => items().filter((el) => el.dataset['kind'] === 'panel');
 
-  function setup(chapters: Chapter[], start: [string, string], preload: object | null = null): void {
+  function setup(
+    chapters: Chapter[],
+    start: [string, string],
+    preload: object | null = null,
+    over: Partial<ScrollPathSource> = {}
+  ): void {
+    createController(chapters, start, over);
+    fixture = TestBed.createComponent(ScrollViewComponent);
+    component = fixture.componentInstance;
+    host().style.width = `${W}px`;
+    host().style.height = `${VH}px`;
+    fixture.componentRef.setInput('controller', controller);
+    fixture.componentRef.setInput('preload', preload);
+    fixture.detectChanges();
+  }
+
+  function createController(chapters: Chapter[], start: [string, string], over: Partial<ScrollPathSource> = {}): void {
     manifest = TestBed.inject(ManifestService);
     manifest.loadManifestFromObject({
       panelwave: { version: '1.20.0' },
@@ -56,6 +88,7 @@ describe('ScrollViewComponent', () => {
       isDecision: () => false,
       isLocked: () => false,
       needsAgeGate: () => false,
+      ...over,
     };
     controller = new ScrollViewController(source, () => live.clone(), {
       homeFormat: 'mobile-portrait',
@@ -63,13 +96,6 @@ describe('ScrollViewComponent', () => {
       getAsset: (id) => manifest.getAsset(id, 'en-US'),
     });
     controller.start(start[0], start[1]);
-    fixture = TestBed.createComponent(ScrollViewComponent);
-    component = fixture.componentInstance;
-    host().style.width = `${W}px`;
-    host().style.height = `${VH}px`;
-    fixture.componentRef.setInput('controller', controller);
-    fixture.componentRef.setInput('preload', preload);
-    fixture.detectChanges();
   }
 
   async function scrollTo(top: number): Promise<void> {
@@ -218,5 +244,29 @@ describe('ScrollViewComponent', () => {
     expect(card.textContent).toContain('Chapter c2');
     const divider = controller.indexOfKey('chapter:c2#1');
     expect(controller.layout.heightOf(divider)).toBe(card.offsetHeight);
+  });
+
+  it('a chapter divider shows the chapter number and title and is a named region (P14)', async () => {
+    setup([linear('c1', 'p', 1), linear('c2', 'q', 20)], ['c1', 'p1']);
+    await frame();
+    fixture.detectChanges();
+    const card = host().querySelector<HTMLElement>('.pw-scroll-card-chapter')!;
+    expect(card.querySelector('.pw-scroll-chapter-number')?.textContent?.trim()).toBe('Chapter 2');
+    expect(card.querySelector('.pw-scroll-chapter-title')?.textContent?.trim()).toBe('Chapter c2');
+    expect(card.getAttribute('role')).toBe('region');
+    expect(card.getAttribute('aria-label')).toBe('Chapter 2');
+  });
+
+  it("draws the other cards through the host's pwScrollCard template, with the item and its index", async () => {
+    createController([linear('c1', 'p', 3)], ['c1', 'p1'], {
+      isDecision: (_c, id) => id === 'p2',
+    });
+    const hostFixture = TestBed.createComponent(CardHostComponent);
+    hostFixture.componentInstance.controller = controller;
+    hostFixture.detectChanges();
+    await frame();
+    hostFixture.detectChanges();
+    const probe = (hostFixture.nativeElement as HTMLElement).querySelector('.pw-scroll-card-decision .probe');
+    expect(probe?.textContent?.trim()).toBe(`decision@${controller.indexOfKey('decision:p2#1')}`);
   });
 });

@@ -253,3 +253,25 @@
     gap: 16px;
   }
 }
+
+/* In place (the gate card of the vertical scroll view): no backdrop, part of the page. */
+.age-gate-overlay.inline {
+  position: static;
+  display: block;
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  z-index: auto;
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+
+.age-gate-overlay.inline .age-gate-modal {
+  max-height: none;
+  margin: 0 auto;
+  overflow: visible;
+  transform: none;
+  transition: none;
+  box-shadow: none;
+}

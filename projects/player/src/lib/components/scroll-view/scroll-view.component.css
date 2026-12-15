@@ -67,3 +67,22 @@
   font-size: 1.5rem;
   font-weight: 600;
 }
+
+.pw-scroll-card-chapter {
+  /* The layout's height (scrollChapterHeight): half the strip width, at least 160 px. */
+  aspect-ratio: 2 / 1;
+}
+
+.pw-scroll-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pw-scroll-chapter-number {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}

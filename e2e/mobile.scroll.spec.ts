@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { stubExternalImages, stubManifest, toolbarContainer } from './helpers/player';
 import { panelNumber, scrollManifest } from './fixtures/scroll-manifest';
+import { scrollStoryManifest } from './fixtures/scroll-story-manifest';
 
 /**
  * Vertical scroll view on a phone (panelwave-cms/docs/improvements/scroll-view.md,
@@ -118,5 +119,62 @@ test.describe('vertical scroll view on a phone', () => {
     await chooseView(page, 'scroll');
     const first = Math.floor((here - 1) / 4) * 4 + 1;
     await expect(current(page)).toHaveAttribute('data-key', `p${String(first).padStart(3, '0')}#1`);
+  });
+});
+
+test.describe('scroll view cards (Block G)', () => {
+  const card = (page: Page, kind: string) => page.locator(`pw-scroll-view .pw-scroll-item[data-kind="${kind}"]`);
+  const keys = (page: Page) =>
+    page.locator('pw-scroll-view .pw-scroll-item').evaluateAll((els) => els.map((el) => el.getAttribute('data-key')));
+
+  async function openStory(page: Page): Promise<void> {
+    await stubExternalImages(page);
+    await stubManifest(page, scrollStoryManifest());
+    await page.goto('/?view=scroll&scrollView=on');
+    await expect(items(page).first()).toBeVisible({ timeout: 30_000 });
+  }
+
+  test('a choice card branches the strip, and Change choice takes the branch back', async ({ page }) => {
+    await openStory(page);
+    const choice = card(page, 'decision');
+    await choice.scrollIntoViewIfNeeded();
+    await expect(choice.getByRole('heading', { name: 'Choose your path' })).toBeVisible();
+    const left = choice.getByRole('button', { name: /Go left/ });
+    const right = choice.getByRole('button', { name: /Go right/ });
+    await expect(left).toHaveAttribute('aria-pressed', 'false');
+    // Nothing below the card until the reader decides.
+    expect((await keys(page)).filter((key) => /^[LRx]/.test(key ?? ''))).toEqual([]);
+
+    await left.click();
+    await expect(left).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('pw-scroll-view .pw-scroll-item[data-key="L1#1"]')).toHaveCount(1);
+    expect(await keys(page)).not.toContain('R1#1');
+
+    await choice.getByRole('button', { name: 'Change choice' }).click();
+    await expect(page.locator('pw-scroll-view .pw-scroll-item[data-key="L1#1"]')).toHaveCount(0);
+    await expect(left).toHaveAttribute('aria-pressed', 'false');
+
+    await right.click();
+    await expect(page.locator('pw-scroll-view .pw-scroll-item[data-key="R1#1"]')).toHaveCount(1);
+    expect(await keys(page)).not.toContain('L1#1');
+  });
+
+  test('a sold panel ends the strip in an inline paywall card', async ({ page }) => {
+    await openStory(page);
+    await card(page, 'decision').getByRole('button', { name: /Go left/ }).click();
+    const lock = card(page, 'lock');
+    await expect(lock).toHaveCount(1);
+    await lock.scrollIntoViewIfNeeded();
+    const paywall = lock.locator('pw-paywall-overlay .paywall-modal');
+    await expect(paywall).toBeVisible();
+    await expect(paywall).toHaveAttribute('role', 'region');
+    await expect(paywall.locator('.close-btn')).toHaveCount(0);
+    await expect(paywall.locator('.purchase-option .option-name')).toHaveText('Full book');
+    // Nothing is planned past the lock.
+    const all = await keys(page);
+    expect(all[all.length - 1]).toBe('lock:x1#1');
+    // Escape does not take the card away.
+    await page.keyboard.press('Escape');
+    await expect(paywall).toBeVisible();
   });
 });

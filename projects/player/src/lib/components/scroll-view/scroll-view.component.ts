@@ -15,8 +15,10 @@
  * scrolling (setting `scrollTop` stops WebKit momentum) unless they exceed
  * half a viewport height (concept §8.4).
  *
- * Cards (chapter divider, cover, decision, lock, gate, end, stop) are
- * placeholders here; Block G draws them.
+ * The cover and the chapter dividers are drawn here. The other cards
+ * (decision, lock, gate, end, stop) come from the host's
+ * `<ng-template pwScrollCard let-item>`: they need the shell's state (choices,
+ * the paywall, the age gate, likes). Every card is measured from the DOM.
  */
 import {
   AfterViewInit,
@@ -31,13 +33,17 @@ import {
   Output,
   SimpleChanges,
   ViewChild,
+  ContentChild,
   Directive,
+  TemplateRef,
   computed,
   forwardRef,
   effect,
   inject,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { TranslateService } from '@ngx-translate/core';
 import type { BalloonConfig, Character, Hotspot, LocaleCode, PreloadSettings, VariableContext } from '../../types';
 import { PanelBodyComponent } from '../panel-body/panel-body.component';
 import { ManifestService } from '../../services/manifest.service';
@@ -49,9 +55,44 @@ import type { ScrollRange } from '../../utils/scroll-layout';
 import { quantizeTargetWidth, selectImageVariantForWidth } from '../../utils/image-variant-utils';
 import { resolvePanelBorder, type ResolvedPanelBorder } from '../../utils/panel-border';
 import { pickLocalizedText } from '../../utils/panel-body-utils';
+import { FootnoteViewCache, type PanelFootnoteView } from '../../utils/footnote-view';
+import { footnoteMarkSize, type ResolvedFootnote } from '../../utils/footnote-marks';
+import { footnoteText } from '../overlays/footnote-marks/footnote-marks.component';
+import { uiText } from '../../utils/ui-text';
+
+/** English fallback for the `scroll.*` keys the strip itself shows. */
+const SCROLL_TEXT_EN: Record<string, string> = {
+  content_warning: 'Content warning: {{list}}',
+  show: 'Show',
+};
 
 /** Scrolling has ended after this long without a scroll event (no `scrollend`). */
 export const SCROLL_IDLE_MS = 150;
+
+/** Context of a card template: the item and its index in the strip. */
+export interface ScrollCardContext {
+  $implicit: ScrollPathItem;
+  index: number;
+}
+
+/**
+ * The host's card template (`<ng-template pwScrollCard let-item let-index="index">`):
+ * drawn for decision, lock, gate, end and stop items.
+ */
+@Directive({ selector: 'ng-template[pwScrollCard]' })
+export class ScrollCardDirective {
+  readonly template = inject<TemplateRef<ScrollCardContext>>(TemplateRef);
+
+  static ngTemplateContextGuard(_dir: ScrollCardDirective, ctx: unknown): ctx is ScrollCardContext {
+    return true;
+  }
+}
+
+/** A footnote mark activated on a strip panel. */
+export interface ScrollFootnoteEvent {
+  item: ScrollPathItem;
+  footnoteId: string;
+}
 
 /** A hotspot activated on a strip item. */
 export interface ScrollHotspotEvent {
@@ -63,7 +104,7 @@ export interface ScrollHotspotEvent {
 
 @Component({
   selector: 'pw-scroll-view',
-  imports: [PanelBodyComponent, forwardRef(() => ScrollMeasureDirective)],
+  imports: [PanelBodyComponent, NgTemplateOutlet, forwardRef(() => ScrollMeasureDirective)],
   templateUrl: './scroll-view.component.html',
   styleUrls: ['./scroll-view.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,6 +115,7 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   private readonly manifestService = inject(ManifestService);
   private readonly preloadService = inject(PreloadService);
   private readonly assetUrlService = inject(AssetUrlService);
+  private readonly translate = inject(TranslateService, { optional: true });
 
   @Input({ required: true }) controller!: ScrollViewController;
   @Input() locale: LocaleCode = 'en-US';
@@ -90,11 +132,22 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   @Input() coverUrl = '';
   @Input() coverSrcset = '';
   @Input() coverSizes = '';
+  /**
+   * The footnotes of a chapter, numbered as the shell numbers them (panel id
+   * → notes); null = none. Marks are drawn while `footnotesEnabled`.
+   */
+  @Input() footnotes: ((chapterId: string) => ReadonlyMap<string, readonly ResolvedFootnote[]> | null) | null = null;
+  @Input() footnotesEnabled = true;
+  /** The footnote whose sheet is open (its mark is drawn active). */
+  @Input() activeFootnote: { panelId: string; footnoteId: string } | null = null;
 
   @Output() hotspotActivate = new EventEmitter<ScrollHotspotEvent>();
   @Output() lockedActivate = new EventEmitter<ScrollPathItem>();
   /** A tap on a panel outside hotspots and balloons (the shell toggles the toolbar). */
   @Output() panelTap = new EventEmitter<ScrollPathItem>();
+  @Output() footnoteActivate = new EventEmitter<ScrollFootnoteEvent>();
+
+  @ContentChild(ScrollCardDirective) cardTemplate?: ScrollCardDirective;
 
   @ViewChild('scroller', { static: true }) scrollerRef!: ElementRef<HTMLElement>;
 
@@ -132,6 +185,7 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   /** Variant width per item key (physical px): upgrade-only while mounted. */
   private readonly targetWidths = new Map<string, number>();
   private readonly preloaded = new Set<string>();
+  private readonly footnoteViews = new FootnoteViewCache();
 
   private frame = 0;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -227,6 +281,52 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
     return pickLocalizedText(chapter?.title, this.locale);
   }
 
+  /** The chapter divider's number line (*Chapter 2*): its place among the work's chapters. */
+  chapterNumber(item: ScrollPathItem): string {
+    const chapters = this.manifestService.getManifest()?.chapters ?? [];
+    const index = chapters.findIndex((chapter) => chapter.id === item.chapterId);
+    return index < 0 ? '' : uiText(this.translate, 'navigation.chapter_n', 'Chapter {{n}}', { n: index + 1 });
+  }
+
+  /** A hotspot choice taken in the card below the panel: its hotspot is drawn as chosen. */
+  chosenAfter(mounted: ScrollMountedItem): string | null {
+    const next = this.controller.items()[mounted.index + 1];
+    return next?.kind === 'decision' ? (next.chosen ?? null) : null;
+  }
+
+  /** The footnote marks of a strip panel (null: none, or the toggle is off). */
+  footnotesOf(item: ScrollPathItem): PanelFootnoteView | null {
+    if (!this.footnotesEnabled || !this.footnotes || !item.panelId) return null;
+    const notes = this.footnotes(item.chapterId)?.get(item.panelId);
+    if (!notes?.length) return null;
+    const lang = this.translate?.currentLang ?? '';
+    return this.footnoteViews.get(item.key, notes, item.panel, this.speechEnabled, lang, (note) =>
+      footnoteText(this.translate, note.kind === 'source' ? 'mark_source' : 'mark_note', { n: note.number }));
+  }
+
+  /** Mark size: 2.2 % of the shorter side of the strip as shown (16–26 px), as panel view. */
+  footnoteMarkPx(): number {
+    return footnoteMarkSize(Math.min(this.stripWidth(), this.viewportHeight()));
+  }
+
+  activeFootnoteOf(item: ScrollPathItem): string | null {
+    return this.activeFootnote && this.activeFootnote.panelId === item.panelId ? this.activeFootnote.footnoteId : null;
+  }
+
+  onFootnote(item: ScrollPathItem, footnoteId: string): void {
+    this.footnoteActivate.emit({ item, footnoteId });
+  }
+
+  /** The panel's content warnings (format identifiers), or null: the panel is blurred behind them. */
+  contentWarningOf(item: ScrollPathItem): string | null {
+    const warnings = (item.panel?.contentWarnings ?? []).filter((warning) => typeof warning === 'string' && warning.trim());
+    return warnings.length ? this.text('content_warning', { list: warnings.join(', ') }) : null;
+  }
+
+  text(key: string, params?: Record<string, unknown>): string {
+    return uiText(this.translate, 'scroll.' + key, SCROLL_TEXT_EN[key], params);
+  }
+
   /** Card items observe their own height (they size to their content). */
   observeCard(element: HTMLElement): void {
     if (!this.cardObserver && typeof ResizeObserver !== 'undefined') {
@@ -247,6 +347,22 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
     const target = event.target as HTMLElement | null;
     if (target?.closest('button, a, [role="button"], .pw-hotspot, .pw-speech-bubble')) return;
     this.panelTap.emit(item);
+  }
+
+  /**
+   * Plan again below the current item (a store change that is not a commit,
+   * concept §7.3); unchanged items keep their DOM.
+   */
+  replan(): void {
+    const scroller = this.scrollerRef.nativeElement;
+    this.zone.run(() => this.controller.replanBelowCurrent(scroller.scrollTop, this.viewportHeight()));
+    this.refresh();
+  }
+
+  /** The items changed outside a scroll (a choice, a jump, *Change choice*): extend, mount, preload. */
+  refresh(): void {
+    this.syncStripHeight();
+    this.tick();
   }
 
   /** The scroll position (bookmarks). */

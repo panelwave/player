@@ -1,0 +1,170 @@
+/* Cards of the vertical scroll view: a column in the strip, theme colours. */
+
+:host {
+  display: block;
+  width: 100%;
+}
+
+.pw-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 8px 0;
+  color: var(--pw-theme-on-surface, #fff);
+  font-family: var(--pw-theme-font-ui, inherit);
+  text-align: center;
+}
+
+.pw-card-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.pw-card-text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+
+.pw-card-icon {
+  display: inline-flex;
+  font-size: 28px;
+  opacity: 0.8;
+}
+
+/* Choice card */
+
+.pw-choice-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.pw-choice-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: var(--pw-theme-radius, 12px);
+  background: var(--pw-theme-surface, rgba(255, 255, 255, 0.08));
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.pw-choice-option:hover:not([aria-disabled='true']) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.pw-choice-option:focus-visible,
+.pw-card-button:focus-visible,
+.pw-card-link:focus-visible {
+  outline: 2px solid var(--pw-theme-accent, #4c8dff);
+  outline-offset: 2px;
+}
+
+.pw-choice-option[aria-disabled='true'] {
+  cursor: default;
+}
+
+.pw-choice-option--chosen {
+  border-color: var(--pw-theme-accent, #4c8dff);
+  background: rgba(76, 141, 255, 0.22);
+}
+
+.pw-choice-option--dimmed {
+  opacity: 0.45;
+}
+
+.pw-choice-number {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.pw-choice-label {
+  flex: 1;
+}
+
+.pw-choice-check {
+  display: inline-flex;
+  color: var(--pw-theme-accent, #4c8dff);
+}
+
+/* Buttons */
+
+.pw-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.pw-card-button,
+.pw-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.95rem;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pw-card-button {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pw-card-button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.pw-card-button--on {
+  color: #ff6b81;
+  border-color: currentColor;
+}
+
+.pw-card-button--primary {
+  border-color: var(--pw-theme-accent, #4c8dff);
+  background: var(--pw-theme-accent, #4c8dff);
+  color: #fff;
+}
+
+.pw-card-link {
+  border: none;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-choice-option {
+    transition: none;
+  }
+}

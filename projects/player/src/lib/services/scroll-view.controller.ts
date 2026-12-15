@@ -299,17 +299,63 @@ export class ScrollViewController {
     return added;
   }
 
-  /** The reader picked an option of the decision card (the shell has committed the choice). */
+  /** The reader picked an option of the decision card; `mutations` go to the simulation (see {@link chooseOnLive}). */
   choose(to: string, mutations?: readonly Mutation[]): ScrollPathItem[] {
     if (!this.walker) return [];
-    const items = this.walker.items;
-    const at = items.length - 1;
     const added = this.walker.choose(to, mutations);
-    // The decision item changed (chosen): a new object, so OnPush cards see it.
-    if (items[at]?.kind === 'decision') items[at] = { ...items[at] };
-    this.items.set([...items]);
+    // The walker replaced the decision item (chosen): take its items even when nothing was added.
+    this.setItems([...this.walker.items]);
     this.appendItems(added, false);
     return added;
+  }
+
+  /** Index of the last item whose edge effects are in the live store. */
+  get committedIndex(): number {
+    return this.committed;
+  }
+
+  /**
+   * Commit the edge effects of the items up to `index` now, in reading order
+   * (a choice or a jump is made there, so the reader has read up to it).
+   */
+  commitThrough(index: number): void {
+    const items = this.items();
+    const to = Math.min(index, items.length - 1);
+    if (to <= this.committed) return;
+    const effects = items.slice(this.committed + 1, to + 1).filter((item) => item.effects?.length);
+    this.committed = to;
+    if (effects.length) this.commits$.next(effects);
+  }
+
+  /**
+   * A choice on the open decision card (concept §7.2), made on the live
+   * store: the shell has committed through the card ({@link commitThrough})
+   * and applied the choice's own effects (edge mutations, the hotspot's
+   * action). The branch is planned on a fresh simulation of that store.
+   */
+  chooseOnLive(to: string): ScrollPathItem[] {
+    const items = this.items();
+    if (items[items.length - 1]?.kind !== 'decision') return [];
+    this.walker = ScrollPathWalker.resume(this.source, this.simulation(), items);
+    this.committed = Math.max(this.committed, items.length - 1);
+    return this.choose(to);
+  }
+
+  /**
+   * A jump from item `index` (a hotspot `goTo` off the path, concept §7.3):
+   * the items below it go, and the strip continues at `panelId` on a fresh
+   * simulation of the live store (the shell has committed through `index`
+   * and applied the jump's mutations). Returns the index to scroll to: the
+   * target panel, else the item that stops the strip in front of it (a lock,
+   * a gate, the end); -1 when nothing was added.
+   */
+  jumpAfter(index: number, panelId: string): number {
+    if (!this.walker || index < 0 || index >= this.items().length) return -1;
+    this.cutAfter(index);
+    const added = this.walker.jumpTo(panelId);
+    this.appendItems(added);
+    const target = added.find((item) => item.kind === 'panel' && item.panelId === panelId) ?? added.find((item) => item.kind !== 'chapter');
+    return target ? this.indexOfKey(target.key) : -1;
   }
 
   /**
@@ -345,10 +391,24 @@ export class ScrollViewController {
    * keep their identity, so the DOM does not change.
    */
   replanBelowCurrent(scrollTop: number, viewportHeight: number): void {
-    const at = this.current();
-    if (at < 0) return;
-    const before = this.items().slice(at + 1);
+    // From the last committed item: the live store holds the effects up to
+    // there (a choice commits through its card), so walking them again
+    // would apply them twice.
+    const at = Math.max(this.current(), this.committed);
+    if (at < 0 || !this.walker) return;
+    const items = this.items();
+    const before = items.slice(at + 1);
+    const chosen = items[at]?.kind === 'decision' ? items[at].chosen : undefined;
     this.cutAfter(at);
+    if (chosen && this.walker) {
+      // The choice made there stands (its effects are in the live store): its branch is planned again.
+      this.choose(chosen);
+      // The card came out the same: keep its identity (no DOM change).
+      if (sameItem(this.walker.items[at], items[at])) {
+        this.walker.items[at] = items[at];
+        this.setItems([...this.walker.items]);
+      }
+    }
     this.fill(scrollTop, viewportHeight);
     const after = this.items();
     let same = 0;
@@ -661,5 +721,18 @@ export class ScrollViewController {
 }
 
 function sameItem(a: ScrollPathItem, b: ScrollPathItem): boolean {
-  return a.key === b.key && a.kind === b.kind && a.variantId === b.variantId && a.chosen === b.chosen;
+  return (
+    a.key === b.key &&
+    a.kind === b.kind &&
+    a.variantId === b.variantId &&
+    a.chosen === b.chosen &&
+    optionTargets(a) === optionTargets(b) &&
+    // The same panel over another edge carries other effects (they are committed from the item).
+    a.effectsChapterId === b.effectsChapterId &&
+    (a.effects === b.effects || JSON.stringify(a.effects ?? null) === JSON.stringify(b.effects ?? null))
+  );
+}
+
+function optionTargets(item: ScrollPathItem): string {
+  return (item.options ?? []).map((option) => option.to).join('|');
 }

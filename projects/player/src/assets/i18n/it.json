@@ -458,5 +458,15 @@
     "presenter_keys_next": "Avanti: →, PagGiù, Spazio, il telecomando",
     "presenter_keys_back": "Indietro: ←, PagSu",
     "presenter_keys_more": "Modalità di avanzamento: V · Riproduzione automatica: A · Schermo intero sul palco: F · Vai a: J · Dimensione del testo: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Cambia scelta",
+    "the_end": "Fine",
+    "end_of_chapter": "Fine del capitolo",
+    "back_to_top": "Torna su",
+    "stop_message": "Questa parte della storia si ripete. Continua a leggere nella vista vignetta.",
+    "continue_panel_view": "Continua nella vista vignetta",
+    "content_warning": "Avviso sui contenuti: {{list}}",
+    "show": "Mostra"
   }
 }

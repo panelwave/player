@@ -458,5 +458,15 @@
     "presenter_keys_next": "Next: →, PageDown, Space, the clicker",
     "presenter_keys_back": "Back: ←, PageUp",
     "presenter_keys_more": "Step mode: V · Autoplay: A · Stage fullscreen: F · Jump list: J · Text size: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Change choice",
+    "the_end": "The end",
+    "end_of_chapter": "End of the chapter",
+    "back_to_top": "Back to top",
+    "stop_message": "This part of the story repeats. Read on in panel view.",
+    "continue_panel_view": "Continue in panel view",
+    "content_warning": "Content warning: {{list}}",
+    "show": "Show"
   }
 }

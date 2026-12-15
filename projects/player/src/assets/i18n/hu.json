@@ -458,5 +458,15 @@
     "presenter_keys_next": "Tovább: →, PageDown, szóköz, távirányító",
     "presenter_keys_back": "Vissza: ←, PageUp",
     "presenter_keys_more": "Léptetés: V · Automatikus lejátszás: A · Vetítőablak teljes képernyőn: F · Ugrási lista: J · Szövegméret: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Választás módosítása",
+    "the_end": "Vége",
+    "end_of_chapter": "A fejezet vége",
+    "back_to_top": "Vissza az elejére",
+    "stop_message": "A történetnek ez a része ismétlődik. Olvass tovább képkockanézetben.",
+    "continue_panel_view": "Folytatás képkockanézetben",
+    "content_warning": "Tartalmi figyelmeztetés: {{list}}",
+    "show": "Megjelenítés"
   }
 }

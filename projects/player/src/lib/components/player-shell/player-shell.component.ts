@@ -54,6 +54,7 @@ import type {
   PlayerChapterCompleteEvent,
   PlayerNavigationAttempt,
   PlayerViewChange,
+  VariableStore,
 } from '../../types';
 import type { Character as RosterCharacter } from '../modals/character-roster/character-roster.component';
 
@@ -90,9 +91,21 @@ import { ImageCacheService } from '../../services/image-cache.service';
 import { PANELWAVE_ICON_DATA_URI } from '../../utils/brand';
 
 import { ViewportComponent, type ViewportPreloadTarget } from '../viewport/viewport.component';
-import { ScrollViewComponent, type ScrollHotspotEvent } from '../scroll-view/scroll-view.component';
+import {
+  ScrollCardDirective,
+  ScrollViewComponent,
+  type ScrollFootnoteEvent,
+  type ScrollHotspotEvent,
+} from '../scroll-view/scroll-view.component';
+import {
+  ScrollChoiceCardComponent,
+  ScrollEndCardComponent,
+  ScrollLockedCardComponent,
+  ScrollStopCardComponent,
+  type ScrollChoiceRow,
+} from '../scroll-view/scroll-cards.component';
 import { ScrollViewController, type ScrollStripContext } from '../../services/scroll-view.controller';
-import type { ScrollPathItem, ScrollPathSource } from '../../utils/scroll-path';
+import type { ScrollChoiceOption, ScrollPathItem, ScrollPathSource } from '../../utils/scroll-path';
 import { scrollDeviceClass, scrollViewOffer, type ScrollViewHostMode, type ScrollViewOffer } from '../../utils/scroll-device';
 import { scrollOpeningView } from '../../utils/scroll-opening';
 import { CanvasStageComponent } from '../canvas-stage/canvas-stage.component';
@@ -236,7 +249,12 @@ export interface EntitlementAdapter {
     VideoModalComponent,
     FootnoteSheetComponent,
     NotesOverlayComponent,
-    ScrollViewComponent
+    ScrollViewComponent,
+    ScrollCardDirective,
+    ScrollChoiceCardComponent,
+    ScrollEndCardComponent,
+    ScrollLockedCardComponent,
+    ScrollStopCardComponent
 ],
     templateUrl: './player-shell.component.html',
     styleUrls: ['./player-shell.component.css'],
@@ -813,6 +831,16 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** The strip while scroll view is open. */
   scrollController: ScrollViewController | null = null;
   private scrollSubscription: Subscription | null = null;
+  /** >0 while the shell itself writes to the store for the strip (no re-plan for its own writes). */
+  private stripMuted = 0;
+  /** Counts store changes, to tell whether a hotspot action changed the story state. */
+  private storeVersion = 0;
+  private stripReplanQueued = false;
+  /** The store before each choice on the strip, by decision key (*Change choice*). */
+  private readonly stripSnapshots = new Map<string, VariableStore>();
+  private readonly stripGates = new Map<string, PaywallGate | null>();
+  private readonly stripFootnoteMemo = new Map<string, ReadonlyMap<string, readonly ResolvedFootnote[]> | null>();
+  private readonly stripRowsMemo = new Map<string, { item: ScrollPathItem; locale: string; rows: ScrollChoiceRow[] }>();
   @ViewChild(ScrollViewComponent) private scrollViewComponent?: ScrollViewComponent;
   /** Autoplay was on when scroll view opened: it comes back when the reader leaves it. */
   private autoplayBeforeScroll = false;
@@ -1360,7 +1388,23 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** The footnotes of the panel whose sheet is open. */
   get footnoteSheetNotes(): readonly ResolvedFootnote[] {
     const sheet = this.footnoteSheet;
-    return (sheet && this.chapterFootnotes?.get(sheet.panelId)) || [];
+    return (sheet && this.sheetFootnotes(sheet)?.get(sheet.panelId)) || [];
+  }
+
+  /** The footnotes the sheet's panel is numbered in: its own chapter in scroll view, else the current one. */
+  private sheetFootnotes(sheet: { chapterId?: string }): ReadonlyMap<string, readonly ResolvedFootnote[]> | null {
+    return this.viewMode === 'scroll' && sheet.chapterId ? this.stripFootnotes(sheet.chapterId) : this.chapterFootnotes;
+  }
+
+  /**
+   * The sheet's panel is shown: on the current page (page view), in the
+   * strip (scroll view: the reader reads on while it is open), else the
+   * current panel.
+   */
+  private footnoteSheetPanelShown(panelId: string): boolean {
+    if (this.viewMode === 'page') return this.currentPagePanelIds.includes(panelId);
+    if (this.viewMode === 'scroll') return (this.scrollController?.indexOfPanel(panelId) ?? -1) >= 0;
+    return this.getCurrentPanelId() === panelId;
   }
 
   /** The "Notes & sources" overview content. */
@@ -1433,20 +1477,14 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   get footnoteSheetOpen(): boolean {
     const sheet = this.footnoteSheet;
     if (!sheet || this.coverVisible) return false;
-    const shown = this.viewMode === 'page'
-      ? this.currentPagePanelIds.includes(sheet.panelId)
-      : this.getCurrentPanelId() === sheet.panelId;
-    return shown && this.footnoteSheetNotes.length > 0;
+    return this.footnoteSheetPanelShown(sheet.panelId) && this.footnoteSheetNotes.length > 0;
   }
 
   /** The sheet belongs to a panel that is no longer shown (panel / page / chapter change): close it. */
   private closeFootnoteSheetIfGone(): void {
     const sheet = this.footnoteSheet;
     if (!sheet) return;
-    const shown = this.viewMode === 'page'
-      ? this.currentPagePanelIds.includes(sheet.panelId)
-      : this.getCurrentPanelId() === sheet.panelId;
-    if (!shown || !this.chapterFootnotes?.get(sheet.panelId)?.length) {
+    if (!this.footnoteSheetPanelShown(sheet.panelId) || !this.sheetFootnotes(sheet)?.get(sheet.panelId)?.length) {
       this.closeFootnoteSheet();
     }
   }
@@ -1502,7 +1540,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   footnotesEnabled = true;
 
   /** The open footnote sheet: the panel and the footnote the reader activated. */
-  footnoteSheet: { panelId: string; footnoteId: string } | null = null;
+  /** The open footnote sheet; `chapterId` in scroll view (the strip spans chapters). */
+  footnoteSheet: { panelId: string; footnoteId: string; chapterId?: string } | null = null;
 
   /** The "Notes & sources" overview (toolbar). */
   notesVisible = false;
@@ -3331,6 +3370,20 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     const settings = manifest?.settings;
     const ageOnly = (panelId: string): boolean =>
       !this.entitlementAdapter && this.paywallService.evaluate(panelId).reason === 'age_verification_required';
+    // A decision (concept §7.2): two or more open edges with a label, else a
+    // hotspot choice (`goTo` hotspots to two or more panels, the stage rule).
+    const choices = (chapter: Chapter, panelId: string, context: Record<string, unknown>, panel: Panel): ScrollChoiceOption[] => {
+      const edges = (chapter.graph?.edges ?? []).filter(
+        (edge) =>
+          edge.from === panelId &&
+          (!edge.condition || evaluateJsonLogic(edge.condition, context)) &&
+          !!this.localizedText(authoredEdgeLabel(edge))
+      );
+      if (edges.length > 1) return edges.map((edge) => ({ to: edge.to, edge }));
+      return stageHotspotChoices(panel?.hotspots, (hotspot) => !hotspot.visibleIf || evaluateJsonLogic(hotspot.visibleIf, context)).map(
+        (hotspot) => ({ to: (hotspot.action as HotspotGoToAction).to, hotspot })
+      );
+    };
     return {
       chapters: manifest?.chapters ?? [],
       inScope: (chapterId) => this.inScope(chapterId),
@@ -3343,13 +3396,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
           this.flowEngine.getDefaultTransition(settings),
           this.flowEngine.getDefaultCameraMove(settings)
         ),
-      isDecision: (chapter, panelId, context) =>
-        (chapter.graph?.edges ?? []).filter(
-          (edge) =>
-            edge.from === panelId &&
-            (!edge.condition || evaluateJsonLogic(edge.condition, context)) &&
-            !!this.localizedText(authoredEdgeLabel(edge))
-        ).length > 1,
+      isDecision: (chapter, panelId, context, panel) => choices(chapter, panelId, context, panel).length > 1,
+      choices,
       isLocked: (_chapterId, panelId, panel) =>
         (isLockedPanel(panel) || this.paywallService.isPanelLocked(panelId)) && !ageOnly(panelId),
       needsAgeGate: (_chapterId, panelId) => this.paywallService.isPanelLocked(panelId) && ageOnly(panelId),
@@ -3401,6 +3449,23 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     subscription.add(controller.commits$.subscribe((items) => this.onStripCommits(items)));
     subscription.add(controller.currentChange$.subscribe((item) => this.onStripCurrent(item)));
     subscription.add(controller.seen$.subscribe((item) => this.onStripSeen(item)));
+    // A store change that is not a commit (a hotspot, the settings, an
+    // entitlement, the age gate): the strip below the reader is planned again (§7.3).
+    subscription.add(
+      this.variableStore.store.pipe(skip(1)).subscribe(() => {
+        this.storeVersion++;
+        if (!this.stripMuted) this.scheduleStripReplan();
+      })
+    );
+    subscription.add(
+      this.paywallService.changes$.subscribe(() => {
+        this.stripGates.clear();
+        if (!this.stripMuted) this.scheduleStripReplan();
+      })
+    );
+    this.stripSnapshots.clear();
+    this.stripGates.clear();
+    this.stripFootnoteMemo.clear();
     this.scrollSubscription = subscription;
     this.scrollController = controller;
     const start = controller.currentItem();
@@ -3412,6 +3477,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.scrollSubscription?.unsubscribe();
     this.scrollSubscription = null;
     this.scrollController = null;
+    this.stripSnapshots.clear();
+    this.stripGates.clear();
+    this.stripFootnoteMemo.clear();
+    this.stripRowsMemo.clear();
   }
 
   /**
@@ -3420,10 +3489,15 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * further down on exactly that state).
    */
   private onStripCommits(items: ScrollPathItem[]): void {
-    for (const item of items) {
-      if (item.effects?.length) {
-        this.variableStore.applyMutations(item.effects, { chapterId: item.effectsChapterId ?? item.chapterId });
+    this.stripMuted++;
+    try {
+      for (const item of items) {
+        if (item.effects?.length) {
+          this.variableStore.applyMutations(item.effects, { chapterId: item.effectsChapterId ?? item.chapterId });
+        }
       }
+    } finally {
+      this.stripMuted--;
     }
     this.refreshVariableContext();
     this.cdr.markForCheck();
@@ -3499,8 +3573,254 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.cdr.markForCheck();
   }
 
+  /**
+   * A hotspot on a strip panel (concept §7.3). A `goTo` of the hotspot
+   * choice whose card is open below the panel chooses that option. Any
+   * other `goTo` scrolls down to its target when the path below already
+   * leads there, else the strip continues at the target after this panel
+   * (the reader's place: the current panel when that is further down).
+   * Other actions run as in panel view; a store change re-plans below.
+   */
   onStripHotspot(event: ScrollHotspotEvent): void {
-    this.onHotspotActivate({ hotspot: event.hotspot, x: event.x, y: event.y, panelId: event.item.panelId ?? null });
+    const controller = this.scrollController;
+    const { item, hotspot } = event;
+    if (!controller) return;
+    const index = controller.indexOfKey(item.key);
+    if (index < 0) return;
+    this.trackHotspotClick(item.panelId ?? null, event.x, event.y, hotspot.id);
+    const card = controller.items()[index + 1];
+    if (card?.kind === 'decision' && hotspot.action?.type === 'goTo') {
+      const option = card.options?.findIndex((o) => o.hotspot?.id === hotspot.id) ?? -1;
+      if (option >= 0) {
+        // Its card decides: open → choose there; taken → *Change choice* in the card.
+        if (!card.chosen) this.onStripChoose(index + 1, card, option);
+        return;
+      }
+    }
+    const before = this.storeVersion;
+    let effect: HotspotUiEffect;
+    this.stripMuted++;
+    try {
+      controller.commitThrough(Math.max(index, controller.current()));
+      effect = this.hotspotAction.execute(hotspot.action, { chapterId: item.chapterId });
+    } finally {
+      this.stripMuted--;
+    }
+    const storeChanged = this.storeVersion !== before;
+    this.refreshVariableContext();
+    if (effect.kind === 'navigate') {
+      if (item.panelId) {
+        this.madeChoices.set(item.panelId, effect.to);
+        this.refreshBranchVisibility();
+        this.trackDecision(item.chapterId, item.panelId, effect.to, {
+          choiceId: hotspot.id,
+          choiceLabel: this.localizedText(hotspot.label),
+          source: 'hotspot',
+        });
+      }
+      this.jumpInStrip(index, effect.to, storeChanged);
+    } else {
+      this.applyHotspotEffect(effect);
+      if (storeChanged) this.scheduleStripReplan();
+    }
+    this.cdr.markForCheck();
+  }
+
+  /** A `goTo` from strip item `from` to `panelId` (see {@link onStripHotspot}). */
+  private jumpInStrip(from: number, panelId: string, storeChanged: boolean): void {
+    const controller = this.scrollController;
+    if (!controller) return;
+    const targetChapter = this.manifestService.getPanel(panelId)?.chapterId;
+    if (targetChapter && !this.inScope(targetChapter)) {
+      this.navigationAttempt.emit({ direction: 'panel', target: panelId, blocked: 'outside-scope' });
+      return;
+    }
+    // From the reader's place, never above what the live store already holds.
+    let at = Math.max(from, controller.current(), controller.committedIndex);
+    if (controller.items()[at]?.kind === 'decision') at--;
+    const smooth: ScrollBehavior = this.motionReduced ? 'auto' : 'smooth';
+    if (!storeChanged) {
+      const ahead = controller.items().findIndex((it, i) => i > at && it.kind === 'panel' && it.panelId === panelId);
+      if (ahead >= 0) {
+        this.scrollViewComponent?.scrollToIndex(ahead, smooth);
+        return;
+      }
+    }
+    let target = -1;
+    this.stripMuted++;
+    try {
+      target = controller.jumpAfter(at, panelId);
+    } finally {
+      this.stripMuted--;
+    }
+    this.scrollViewComponent?.refresh();
+    if (target >= 0) this.scrollViewComponent?.scrollToIndex(target, smooth);
+  }
+
+  // ── Strip cards (concept §6.1, §7.2, §11) ────────────────────────────────
+
+  /** The rows of a choice card: the options' labels (edge label, hotspot label, target title; else "Option N"). */
+  stripChoiceRows(item: ScrollPathItem): ScrollChoiceRow[] {
+    const memo = this.stripRowsMemo.get(item.key);
+    if (memo && memo.item === item && memo.locale === this.locale) return memo.rows;
+    const chapter = this.manifestService.getChapter(item.chapterId);
+    const rows = (item.options ?? []).map((option) => ({ label: chapter ? this.stripOptionLabel(option, chapter) : '' }));
+    this.stripRowsMemo.set(item.key, { item, locale: this.locale, rows });
+    return rows;
+  }
+
+  stripChosenIndex(item: ScrollPathItem): number | null {
+    if (!item.chosen) return null;
+    const index = (item.options ?? []).findIndex((option) => option.to === item.chosen);
+    return index >= 0 ? index : null;
+  }
+
+  private stripOptionLabel(option: ScrollChoiceOption, chapter: Chapter): string {
+    if (option.edge) return this.branchLabel(option.edge, chapter);
+    return (
+      this.localizedText(option.hotspot?.label) || this.localizedText(this.manifestService.getPanel(option.to)?.panel.title)
+    );
+  }
+
+  /**
+   * The reader picked an option of the card at `index` (P10): the effects up
+   * to the card are committed, the choice's own effects applied, and the
+   * branch is appended below the card. The store before the choice is kept
+   * for *Change choice*.
+   */
+  onStripChoose(index: number, item: ScrollPathItem, optionIndex: number): void {
+    const controller = this.scrollController;
+    const option = item.options?.[optionIndex];
+    const chapter = this.manifestService.getChapter(item.chapterId);
+    if (!controller || !option || !chapter || !item.panelId || item.chosen) return;
+    if (controller.items()[index]?.key !== item.key) return;
+    const label = this.stripOptionLabel(option, chapter);
+    this.stripMuted++;
+    try {
+      controller.commitThrough(index);
+      this.stripSnapshots.set(item.key, this.variableStore.snapshot());
+      if (option.hotspot) {
+        this.trackDecision(chapter.id, item.panelId, option.to, {
+          choiceId: option.hotspot.id,
+          choiceLabel: label,
+          source: 'hotspot',
+          index: optionIndex,
+        });
+        this.hotspotAction.execute(option.hotspot.action, { chapterId: chapter.id });
+      } else {
+        this.trackDecision(chapter.id, item.panelId, option.to, {
+          choiceId: `${item.panelId}->${option.to}`,
+          choiceLabel: label,
+          source: 'branch',
+          index: optionIndex,
+        });
+        if (option.edge?.action?.length) {
+          this.variableStore.applyMutations(option.edge.action, { chapterId: chapter.id });
+        }
+      }
+      this.madeChoices.set(item.panelId, option.to);
+      controller.chooseOnLive(option.to);
+    } finally {
+      this.stripMuted--;
+    }
+    this.refreshBranchVisibility();
+    this.refreshVariableContext();
+    this.scrollViewComponent?.refresh();
+    this.cdr.markForCheck();
+  }
+
+  /** *Change choice* (P10): the branch below the card goes and the story state is the one before the choice. */
+  onStripChangeChoice(index: number, item: ScrollPathItem): void {
+    const controller = this.scrollController;
+    if (!controller || controller.items()[index]?.key !== item.key || !item.chosen) return;
+    const snapshot = this.stripSnapshots.get(item.key);
+    this.stripMuted++;
+    try {
+      if (snapshot) this.variableStore.restore(snapshot);
+      controller.cutAfter(index);
+    } finally {
+      this.stripMuted--;
+    }
+    this.stripSnapshots.delete(item.key);
+    if (item.panelId) this.madeChoices.delete(item.panelId);
+    this.refreshBranchVisibility();
+    this.refreshVariableContext();
+    this.scrollViewComponent?.refresh();
+    this.cdr.markForCheck();
+  }
+
+  /** The paywall gate of a lock card (null: an `x-locked` stub without a rule to offer). */
+  stripGate(item: ScrollPathItem): PaywallGate | null {
+    if (!item.panelId) return null;
+    const key = `${item.panelId}|${this.locale}`;
+    if (!this.stripGates.has(key)) this.stripGates.set(key, this.paywallService.gateFor(item.panelId, this.locale) ?? null);
+    return this.stripGates.get(key) ?? null;
+  }
+
+  /** A lock card's action: the host's, as from the paywall overlay (the card stays until the entitlement changes). */
+  onStripPaywallAction(gate: PaywallGate, action: PaywallAction): void {
+    if (action === 'dismiss') return;
+    const productId = action === 'purchase' || action === 'subscribe' ? this.paywallProductId : undefined;
+    this.trackingService.track('paywallAction', { ...this.paywallEventPayload(gate), action, productId });
+    this.paywallAction.emit({ action, gate, ...(productId ? { productId } : {}) });
+    this.paywallProductId = undefined;
+  }
+
+  stripMinimumAge(item: ScrollPathItem): number {
+    return (item.panelId ? this.paywallService.ruleFor(item.panelId)?.minimumAge : undefined) ?? 18;
+  }
+
+  /** The gate card was answered: a pass unlocks (the entitlement change re-plans the strip). */
+  onStripAgeVerify(result: AgeVerificationResult): void {
+    this.ageVerified.emit(result);
+    if (!result.verified || result.age === undefined) return;
+    this.persistAgeVerification(result.age);
+    this.paywallService.setSnapshot({ ...this.paywallService.getSnapshot(), ageVerified: true, age: result.age });
+    this.cdr.markForCheck();
+  }
+
+  /** *Back to top* on the end card. */
+  onStripTop(): void {
+    this.scrollViewComponent?.scrollToIndex(0, this.motionReduced ? 'auto' : 'smooth');
+  }
+
+  /** The loop guard's *Continue in panel view* (§7.4): panel view at the panel the strip stopped in front of. */
+  onStripStop(item: ScrollPathItem): void {
+    this.changeView('panel', 'menu');
+    if (item.panelId) void this.navigateToPanel(item.chapterId, item.panelId);
+  }
+
+  /** A footnote mark on a strip panel: the sheet opens for that panel (it stays while the reader reads on). */
+  onStripFootnote(event: ScrollFootnoteEvent): void {
+    const { item, footnoteId } = event;
+    if (!item.panelId) return;
+    const note = this.stripFootnotes(item.chapterId)?.get(item.panelId)?.find((n) => n.id === footnoteId);
+    if (!note) return;
+    this.footnoteSheet = { panelId: item.panelId, footnoteId, chapterId: item.chapterId };
+    this.trackingService.track('footnoteOpen', { panelId: item.panelId, chapterId: item.chapterId, footnoteId, kind: note.kind });
+    this.cdr.markForCheck();
+  }
+
+  /** A chapter's footnotes for the strip, numbered as the current chapter's (memoized per chapter, format and language). */
+  readonly stripFootnotes = (chapterId: string): ReadonlyMap<string, readonly ResolvedFootnote[]> | null => {
+    const key = `${chapterId}|${this.footnoteFormat ?? ''}|${this.locale}`;
+    if (!this.stripFootnoteMemo.has(key)) {
+      const chapter = this.manifestService.getChapter(chapterId);
+      this.stripFootnoteMemo.set(key, chapter ? this.footnoteService.chapterFootnotes(chapter, this.footnoteFormat, this.locale) : null);
+    }
+    return this.stripFootnoteMemo.get(key) ?? null;
+  };
+
+  /** Re-plan the strip once, after the current task (several store changes in a row count once). */
+  private scheduleStripReplan(): void {
+    if (this.stripReplanQueued) return;
+    this.stripReplanQueued = true;
+    queueMicrotask(() => {
+      this.stripReplanQueued = false;
+      if (this.viewMode !== 'scroll' || !this.scrollController) return;
+      this.scrollViewComponent?.replan();
+      this.cdr.markForCheck();
+    });
   }
 
   onStripLocked(item: ScrollPathItem): void {
@@ -3964,6 +4284,14 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Open the branch chooser with the paths currently open from this panel (or `panelId`). */
   onShowBranches(panelId?: string): void {
+    // Scroll view: the choice is a card on the strip (P10), the reader is taken there.
+    if (this.viewMode === 'scroll' && this.scrollController) {
+      const items = this.scrollController.items();
+      const from = Math.max(0, this.scrollController.current());
+      const card = items.findIndex((item, i) => i >= from && item.kind === 'decision' && !item.chosen);
+      if (card >= 0) this.scrollViewComponent?.scrollToIndex(card, this.motionReduced ? 'auto' : 'smooth');
+      return;
+    }
     this.branchChoices = this.computeBranchChoices(panelId);
     if (this.branchChoices.length === 0) {
       return;

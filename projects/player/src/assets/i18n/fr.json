@@ -458,5 +458,15 @@
     "presenter_keys_next": "Suivant : →, Pg suiv, Espace, la télécommande",
     "presenter_keys_back": "Précédent : ←, Pg préc",
     "presenter_keys_more": "Mode d’avance : V · Lecture auto : A · Plein écran sur la scène : F · Aller à : J · Taille du texte : Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Modifier le choix",
+    "the_end": "Fin",
+    "end_of_chapter": "Fin du chapitre",
+    "back_to_top": "Retour en haut",
+    "stop_message": "Cette partie de l'histoire se répète. Poursuivez la lecture en affichage par case.",
+    "continue_panel_view": "Continuer en affichage par case",
+    "content_warning": "Avertissement de contenu : {{list}}",
+    "show": "Afficher"
   }
 }

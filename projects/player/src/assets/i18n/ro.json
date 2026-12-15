@@ -458,5 +458,15 @@
     "presenter_keys_next": "Înainte: →, PageDown, Spațiu, telecomanda de prezentare",
     "presenter_keys_back": "Înapoi: ←, PageUp",
     "presenter_keys_more": "Mod de avansare: V · Redare automată: A · Ecran complet pe scenă: F · Lista de salt: J · Mărimea textului: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Schimbă alegerea",
+    "the_end": "Sfârșit",
+    "end_of_chapter": "Sfârșitul capitolului",
+    "back_to_top": "Înapoi sus",
+    "stop_message": "Această parte a poveștii se repetă. Citește mai departe în vizualizarea pe cadre.",
+    "continue_panel_view": "Continuă în vizualizarea pe cadre",
+    "content_warning": "Avertisment de conținut: {{list}}",
+    "show": "Afișează"
   }
 }

@@ -458,5 +458,15 @@
     "presenter_keys_next": "Siguiente: →, Av Pág, Espacio, el mando",
     "presenter_keys_back": "Anterior: ←, Re Pág",
     "presenter_keys_more": "Modo de avance: V · Reproducción automática: A · Pantalla completa en el escenario: F · Ir a: J · Tamaño del texto: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Cambiar elección",
+    "the_end": "Fin",
+    "end_of_chapter": "Fin del capítulo",
+    "back_to_top": "Volver arriba",
+    "stop_message": "Esta parte de la historia se repite. Sigue leyendo en la vista de viñeta.",
+    "continue_panel_view": "Seguir en la vista de viñeta",
+    "content_warning": "Aviso de contenido: {{list}}",
+    "show": "Mostrar"
   }
 }

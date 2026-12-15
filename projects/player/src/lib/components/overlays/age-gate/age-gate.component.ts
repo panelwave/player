@@ -91,6 +91,12 @@ export class AgeGateComponent {
   @Input() allowDismiss = true;
 
   /**
+   * Drawn in place, not over the page (the gate card of the vertical scroll
+   * view): no backdrop and no close button; Escape and clicks outside do nothing.
+   */
+  @Input() inline = false;
+
+  /**
    * Verification completed
    */
   @Output() verify = new EventEmitter<AgeVerificationResult>();
@@ -117,7 +123,7 @@ export class AgeGateComponent {
    */
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    if (this.visible && this.allowDismiss) {
+    if (this.visible && this.allowDismiss && !this.inline) {
       this.onDismiss();
     }
   }
@@ -210,11 +216,18 @@ export class AgeGateComponent {
     }
   }
 
+  /** Escape on the overlay itself: dismiss (not in place). */
+  onEscapeKey(event: Event): void {
+    if (this.inline) return;
+    event.stopPropagation();
+    this.onDismiss();
+  }
+
   /**
    * Handle backdrop click
    */
   onBackdropClick(event: MouseEvent): void {
-    if (event.target === event.currentTarget && this.allowDismiss) {
+    if (!this.inline && event.target === event.currentTarget && this.allowDismiss) {
       this.onDismiss();
     }
   }

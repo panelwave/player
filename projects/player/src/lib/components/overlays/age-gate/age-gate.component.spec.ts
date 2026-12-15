@@ -272,6 +272,21 @@ describe('AgeGateComponent', () => {
       expect(closed).toBe(1);
     });
 
+    it('inline (a gate card on the scroll strip): a region without close, not dismissable', () => {
+      fixture.componentRef.setInput('inline', true);
+      fixture.componentRef.setInput('allowDismiss', true);
+      fixture.detectChanges();
+      expect(q('.age-gate-overlay')?.classList).toContain('inline');
+      expect(q('.age-gate-modal')?.getAttribute('role')).toBe('region');
+      expect(q('.age-gate-modal')?.hasAttribute('aria-modal')).toBeFalse();
+      expect(q('.close-btn')).toBeNull();
+      q<HTMLElement>('.age-gate-overlay')?.click();
+      q<HTMLElement>('.age-gate-overlay')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(closed).toBe(0);
+      expect(q('.verify-btn')).not.toBeNull();
+    });
+
     it('document Escape dismisses only while visible', () => {
       fixture.componentRef.setInput('visible', false);
       fixture.detectChanges();

@@ -315,6 +315,107 @@ describe('ScrollViewController', () => {
     expect(controller.items().length).toBeGreaterThan(4);
   });
 
+  it('commitThrough() commits the effects up to an item once, in reading order', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    const commits: string[][] = [];
+    controller.commits$.subscribe((items) => commits.push(keys(items)));
+    controller.commitThrough(2);
+    expect(commits).toEqual([['p2#1', 'p3#1']]);
+    expect(controller.committedIndex).toBe(2);
+    controller.commitThrough(1);
+    controller.commitThrough(2);
+    expect(commits.length).toBe(1);
+    // The reading line passing them commits nothing again.
+    controller.update(2 * 420, VH, 0);
+    expect(commits.length).toBe(1);
+  });
+
+  describe('choices on the live store', () => {
+    // p1 -(n = 1)-> p2, the decision at p2; branch a sets `side`.
+    const branching = (): Chapter =>
+      chapter('c1', ['p1', 'p2', 'a', 'a2', 'b'], [
+        { from: 'p1', to: 'p2', action: [{ op: 'set', var: 'n', value: 1 }] } as Edge,
+        { from: 'p2', to: 'a', label: { 'en-US': 'A' } } as Edge,
+        { from: 'p2', to: 'b', label: { 'en-US': 'B' } } as Edge,
+        { from: 'a', to: 'a2' } as Edge,
+      ]);
+
+    it('chooseOnLive() plans the branch on the live store and counts the card as committed', () => {
+      const controller = create([branching()]);
+      controller.fill(0, VH);
+      expect(keys(controller.items())).toEqual(['p1#1', 'p2#1', 'decision:p2#1']);
+      controller.commitThrough(2);
+      const added = controller.chooseOnLive('a');
+      expect(keys(added)).toEqual(['a#1']);
+      expect(controller.committedIndex).toBe(2);
+      expect(controller.items()[2].chosen).toBe('a');
+      // Not on an open decision: nothing.
+      expect(controller.chooseOnLive('b')).toEqual([]);
+    });
+
+    it('a re-plan keeps the choice, the card and the branch, and commits nothing twice', () => {
+      const controller = create([branching()]);
+      controller.fill(0, VH);
+      const commits: string[][] = [];
+      controller.commits$.subscribe((items) => commits.push(keys(items)));
+      controller.commitThrough(2);
+      controller.chooseOnLive('a');
+      controller.fill(0, VH);
+      const card = controller.items()[2];
+      const branch = controller.items()[3];
+      controller.replanBelowCurrent(0, VH);
+      expect(keys(controller.items())).toEqual(['p1#1', 'p2#1', 'decision:p2#1', 'a#1', 'a2#1', 'end']);
+      expect(controller.items()[2]).toBe(card);
+      expect(controller.items()[3]).toBe(branch);
+      controller.update(controller.layout.topOf(4), VH, 0);
+      expect(commits).toEqual([['p2#1']]);
+    });
+  });
+
+  describe('jumpAfter()', () => {
+    it('cuts below the item and continues at the target; returns its index', () => {
+      const controller = create([linear('c1', 'p', 30)]);
+      controller.fill(0, VH);
+      const target = controller.jumpAfter(1, 'p20');
+      expect(keys(controller.items())).toEqual(['p1#1', 'p2#1', 'p20#1']);
+      expect(target).toBe(2);
+      // The view fills below (refresh) from the reader's place.
+      controller.fill(0, VH);
+      expect(keys(controller.items()).slice(0, 4)).toEqual(['p1#1', 'p2#1', 'p20#1', 'p21#1']);
+      // The jump's own target carries no edge effects (the shell applied the jump).
+      expect(controller.items()[2].effects).toBeUndefined();
+    });
+
+    it('a jump into another chapter returns the panel, not the divider', () => {
+      const controller = create([linear('c1', 'p', 5), linear('c2', 'q', 5)]);
+      controller.fill(0, VH);
+      expect(controller.jumpAfter(0, 'q3')).toBe(2);
+      expect(keys(controller.items()).slice(0, 3)).toEqual(['p1#1', 'chapter:c2#1', 'q3#1']);
+    });
+
+    it('out of range: nothing', () => {
+      const controller = create([linear('c1', 'p', 5)]);
+      expect(controller.jumpAfter(99, 'p3')).toBe(-1);
+    });
+  });
+
+  it('a re-plan that reaches a panel over another edge takes the new item (its effects differ)', () => {
+    const c1 = chapter('c1', ['p1', 'p2', 'p3'], [
+      { from: 'p1', to: 'p2', condition: { '!': { var: 'alt' } }, priority: 2, action: [{ op: 'set', var: 'via', value: 'main' }] } as Edge,
+      { from: 'p1', to: 'p2', priority: 1, action: [{ op: 'set', var: 'via', value: 'alt' }] } as Edge,
+      { from: 'p2', to: 'p3' } as Edge,
+    ]);
+    const controller = create([c1]);
+    controller.fill(0, VH);
+    const before = controller.items()[1];
+    expect(before.effects?.[0]).toEqual(jasmine.objectContaining({ value: 'main' }));
+    live.applyMutations([{ op: 'set', var: 'alt', value: true }], { chapterId: 'c1' });
+    controller.replanBelowCurrent(0, VH);
+    expect(controller.items()[1]).not.toBe(before);
+    expect(controller.items()[1].effects?.[0]).toEqual(jasmine.objectContaining({ value: 'alt' }));
+  });
+
   it('keeps a jump target current while the strip rests there, even when it is shorter than the reading line', () => {
     // A 2000 px viewport puts the reading line 800 px down: two panels below a panel's top.
     const tall = 2000;

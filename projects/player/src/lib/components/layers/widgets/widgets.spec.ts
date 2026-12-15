@@ -394,6 +394,23 @@ describe('content widgets', () => {
       expect(getComputedStyle(h2).marginTop).toBe('0px'); // first child
     });
 
+    it('keeps its scroll to itself, except in the scroll view strip, where it chains on (scroll view §11)', () => {
+      const { fixture } = setup(ScrollTextLayerComponent);
+      fixture.componentRef.setInput('layer', { kind: 'scrollText', id: 's1', width: 400, height: 300, text: { 'en-US': 'x' } });
+      fixture.detectChanges();
+      const scroller = () => el(fixture).querySelector('.scroller') as HTMLElement;
+      const strip = document.createElement('div');
+      document.body.appendChild(strip);
+      try {
+        strip.appendChild(el(fixture));
+        expect(getComputedStyle(scroller()).overscrollBehaviorY).toBe('contain');
+        strip.classList.add('pw-scroll-strip');
+        expect(getComputedStyle(scroller()).overscrollBehaviorY).toBe('auto');
+      } finally {
+        strip.remove();
+      }
+    });
+
     it('renders plain text paragraphs per locale', () => {
       const { fixture } = setup(ScrollTextLayerComponent);
       fixture.componentRef.setInput('layer', { kind: 'scrollText', id: 's1', width: 400, height: 300, text: { 'en-US': 'One', 'de-DE': 'Eins\n\nZwei' } });

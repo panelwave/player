@@ -458,5 +458,15 @@
     "presenter_keys_next": "Weiter: →, Bild ab, Leertaste, der Presenter",
     "presenter_keys_back": "Zurück: ←, Bild auf",
     "presenter_keys_more": "Schrittart: V · Automatisch weiter: A · Vollbild auf der Bühne: F · Sprungliste: J · Textgröße: Strg + / Strg −"
+  },
+  "scroll": {
+    "change_choice": "Auswahl ändern",
+    "the_end": "Ende",
+    "end_of_chapter": "Ende des Kapitels",
+    "back_to_top": "Nach oben",
+    "stop_message": "Dieser Teil der Geschichte wiederholt sich. Lies in der Panelansicht weiter.",
+    "continue_panel_view": "In der Panelansicht weiterlesen",
+    "content_warning": "Inhaltshinweis: {{list}}",
+    "show": "Anzeigen"
   }
 }

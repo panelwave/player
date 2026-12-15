@@ -458,5 +458,15 @@
     "presenter_keys_next": "Dalej: →, PageDown, spacja, pilot",
     "presenter_keys_back": "Wstecz: ←, PageUp",
     "presenter_keys_more": "Tryb kroku: V · Autoodtwarzanie: A · Pełny ekran na scenie: F · Lista „Przejdź do”: J · Rozmiar tekstu: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Zmień wybór",
+    "the_end": "Koniec",
+    "end_of_chapter": "Koniec rozdziału",
+    "back_to_top": "Do góry",
+    "stop_message": "Ta część historii się powtarza. Czytaj dalej w widoku kadru.",
+    "continue_panel_view": "Kontynuuj w widoku kadru",
+    "content_warning": "Ostrzeżenie dotyczące treści: {{list}}",
+    "show": "Pokaż"
   }
 }

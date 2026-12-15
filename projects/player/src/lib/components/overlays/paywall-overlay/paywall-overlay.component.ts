@@ -123,6 +123,13 @@ export class PaywallOverlayComponent {
   /** The work on its reader site (for `link_out`). */
   @Input() purchaseLinkUrl?: string;
 
+  /**
+   * Drawn in place, not over the page (the lock card of the vertical scroll
+   * view): no backdrop, no close button and no *Maybe later*; Escape and
+   * clicks outside do nothing. The content and the purchase policy are the same.
+   */
+  @Input() inline = false;
+
   /** Options and sign-in are offered (policy `in_place`). */
   get inPlace(): boolean {
     return this.purchaseUi !== 'link_out' && this.purchaseUi !== 'hidden';
@@ -172,7 +179,7 @@ export class PaywallOverlayComponent {
    */
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    if (this.visible) {
+    if (this.visible && !this.inline) {
       this.onDismiss();
     }
   }
@@ -242,11 +249,18 @@ export class PaywallOverlayComponent {
     this.close.emit();
   }
 
+  /** Escape on the overlay itself: dismiss (not in place). */
+  onEscapeKey(event: Event): void {
+    if (this.inline) return;
+    event.stopPropagation();
+    this.onDismiss();
+  }
+
   /**
    * Handle backdrop click
    */
   onBackdropClick(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
+    if (!this.inline && event.target === event.currentTarget) {
       this.onDismiss();
     }
   }

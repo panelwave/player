@@ -36,17 +36,33 @@
             [characters]="characters"
             [targetWidth]="targetWidthFor(m)"
             [border]="borderOf(m)"
+            [chosenTarget]="chosenAfter(m)"
+            [footnotes]="footnotesOf(m.item)"
+            [footnoteMarkSize]="footnoteMarkPx()"
+            [activeFootnoteId]="activeFootnoteOf(m.item)"
+            [contentWarningText]="contentWarningOf(m.item)"
+            [showText]="text('show')"
+            (footnoteActivate)="onFootnote(m.item, $event)"
             (hotspotActivate)="onHotspot(m.item, $event)"
             (lockedActivate)="lockedActivate.emit(m.item)"
             (click)="onPanelClick(m.item, $event)"
           />
         } @else {
-          <div pwScrollMeasure [class]="'pw-scroll-card pw-scroll-card-' + m.item.kind" role="article">
+          <div pwScrollMeasure [class]="'pw-scroll-card pw-scroll-card-' + m.item.kind"
+               [attr.role]="m.item.kind === 'cover' ? 'article' : 'region'"
+               [attr.aria-label]="m.item.kind === 'chapter' ? chapterNumber(m.item) : null">
             @if (m.item.kind === 'chapter') {
-              <h2 class="pw-scroll-chapter-title">{{ chapterTitle(m.item) }}</h2>
-            } @else if (m.item.kind === 'cover' && coverUrl) {
-              <img class="pw-scroll-cover-image" [src]="coverUrl" [attr.srcset]="coverSrcset || null"
-                   [attr.sizes]="coverSizes || null" [alt]="label" fetchpriority="high" />
+              <div class="pw-scroll-chapter">
+                <p class="pw-scroll-chapter-number">{{ chapterNumber(m.item) }}</p>
+                <h2 class="pw-scroll-chapter-title">{{ chapterTitle(m.item) }}</h2>
+              </div>
+            } @else if (m.item.kind === 'cover') {
+              @if (coverUrl) {
+                <img class="pw-scroll-cover-image" [src]="coverUrl" [attr.srcset]="coverSrcset || null"
+                     [attr.sizes]="coverSizes || null" [alt]="label" fetchpriority="high" />
+              }
+            } @else if (cardTemplate) {
+              <ng-container *ngTemplateOutlet="cardTemplate.template; context: { $implicit: m.item, index: m.index }" />
             }
           </div>
         }

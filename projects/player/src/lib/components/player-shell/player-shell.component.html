@@ -121,9 +121,61 @@
           [coverUrl]="coverUrl"
           [coverSrcset]="coverSrcset"
           [coverSizes]="coverSizes"
+          [footnotes]="stripFootnotes"
+          [footnotesEnabled]="footnoteMarksShown"
+          [activeFootnote]="footnoteSheetOpen ? footnoteSheet : null"
+          (footnoteActivate)="onStripFootnote($event)"
           (panelTap)="onStripTap()"
           (hotspotActivate)="onStripHotspot($event)"
           (lockedActivate)="onStripLocked($event)">
+          <!-- The strip's cards (concept §6.1): they act on the shell's state. -->
+          <ng-template pwScrollCard let-item let-index="index">
+            @switch (item.kind) {
+              @case ('decision') {
+                <pw-scroll-choice-card
+                  [options]="stripChoiceRows(item)"
+                  [chosenIndex]="stripChosenIndex(item)"
+                  (choose)="onStripChoose(index, item, $event)"
+                  (changeChoice)="onStripChangeChoice(index, item)" />
+              }
+              @case ('lock') {
+                @if (stripGate(item); as gate) {
+                  <pw-paywall-overlay
+                    [inline]="true"
+                    [visible]="true"
+                    [gate]="gate"
+                    [purchaseOptions]="gate.options || []"
+                    [locale]="locale"
+                    [purchaseUi]="purchaseUi"
+                    [purchaseLinkUrl]="purchaseLinkUrl"
+                    (purchase)="paywallProductId = $event"
+                    (action)="onStripPaywallAction(gate, $event)" />
+                } @else {
+                  <pw-scroll-locked-card />
+                }
+              }
+              @case ('gate') {
+                <pw-age-gate
+                  [inline]="true"
+                  [visible]="true"
+                  [minimumAge]="stripMinimumAge(item)"
+                  [locale]="locale"
+                  [allowDismiss]="false"
+                  (verify)="onStripAgeVerify($event)" />
+              }
+              @case ('end') {
+                <pw-scroll-end-card
+                  [scopeEnd]="!!scopedChapterId"
+                  [liked]="liked"
+                  (share)="onShare()"
+                  (like)="onLike()"
+                  (top)="onStripTop()" />
+              }
+              @case ('stop') {
+                <pw-scroll-stop-card (continueInPanelView)="onStripStop(item)" />
+              }
+            }
+          </ng-template>
         </pw-scroll-view>
         <div class="pw-scroll-progress" aria-hidden="true">
           <div class="pw-scroll-progress-fill" [style.transform]="'scaleX(' + scrollProgress + ')'"></div>

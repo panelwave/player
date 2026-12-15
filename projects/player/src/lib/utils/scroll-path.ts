@@ -15,7 +15,7 @@
  * player (graph steps, locks, gates) comes in through {@link ScrollPathSource},
  * so it stays pure and testable on fixtures.
  */
-import type { Chapter, Mutation, Panel } from '../types';
+import type { Chapter, Edge, Hotspot, Mutation, Panel } from '../types';
 import { isChapterEndPanel } from './reading-order';
 import { resolvePanelVariant } from './variant-utils';
 
@@ -27,6 +27,17 @@ export const SCROLL_TERMINAL_KINDS: ReadonlySet<ScrollItemKind> = new Set(['deci
 
 /** One panel at most this many times in a strip (the loop guard, §7.4). */
 export const SCROLL_LOOP_LIMIT = 3;
+
+/**
+ * One option of a decision (concept §7.2): a labelled edge, or a `goTo`
+ * hotspot of a hotspot choice. Labels are localized when the card is drawn.
+ */
+export interface ScrollChoiceOption {
+  /** The panel the option leads to. */
+  to: string;
+  edge?: Edge;
+  hotspot?: Hotspot;
+}
 
 /** One item of the strip. */
 export interface ScrollPathItem {
@@ -53,6 +64,8 @@ export interface ScrollPathItem {
   effectsChapterId?: string;
   /** decision: the panel the reader picked, once picked. */
   chosen?: string;
+  /** decision: the options, evaluated on the simulated store where the reader decides. */
+  options?: ScrollChoiceOption[];
 }
 
 /** The simulated variable store (a `VariableStoreService.clone()`), or the live one. */
@@ -73,6 +86,8 @@ export interface ScrollPathSource {
   next(chapter: Chapter, panelId: string, context: Record<string, unknown>): { nextPanelId: string | null; action?: Mutation[] };
   /** The reader decides at this panel (labelled edges, hotspot choices). */
   isDecision(chapter: Chapter, panelId: string, context: Record<string, unknown>, panel: Panel): boolean;
+  /** The options of a decision (the choice card's rows); absent: the card has none to offer. */
+  choices?(chapter: Chapter, panelId: string, context: Record<string, unknown>, panel: Panel): ScrollChoiceOption[];
   /** The panel is locked (paywall rules, `x-locked` stubs). */
   isLocked(chapterId: string, panelId: string, panel: Panel): boolean;
   /** The panel needs the age question first. */
@@ -208,11 +223,25 @@ export class ScrollPathWalker {
   choose(to: string, mutations?: readonly Mutation[]): ScrollPathItem[] {
     const decision = this.terminal;
     if (!decision || decision.kind !== 'decision' || !this.cursor) return [];
-    decision.chosen = to;
+    // A new object: views and re-plans compare items by identity.
+    this.items[this.items.length - 1] = { ...decision, chosen: to };
     const from = this.items.length;
     const fromChapter = this.cursor.chapterId;
     if (mutations?.length) this.sim.applyMutations(mutations, { chapterId: fromChapter });
     this.goTo(fromChapter, to, undefined);
+    return this.items.slice(from);
+  }
+
+  /**
+   * A jump (a hotspot `goTo` off the path, concept §7.3): continue the strip
+   * at `panelId` after its last panel, with a chapter divider when the
+   * chapter changes. The shell has applied the jump's mutations to the live
+   * store, which the simulation was cloned from. Nothing after a terminal item.
+   */
+  jumpTo(panelId: string): ScrollPathItem[] {
+    if (this.terminal || !this.cursor) return [];
+    const from = this.items.length;
+    this.goTo(this.cursor.chapterId, panelId, undefined);
     return this.items.slice(from);
   }
 
@@ -263,7 +292,14 @@ export class ScrollPathWalker {
     }
     const context = sim.createContext(cursor.chapterId);
     if (this.src.isDecision(chapter, cursor.panelId, context, current.panel)) {
-      this.items.push({ key: `decision:${current.key}`, kind: 'decision', chapterId: cursor.chapterId, panelId: cursor.panelId });
+      const options = this.src.choices?.(chapter, cursor.panelId, context, current.panel);
+      this.items.push({
+        key: `decision:${current.key}`,
+        kind: 'decision',
+        chapterId: cursor.chapterId,
+        panelId: cursor.panelId,
+        ...(options ? { options } : {}),
+      });
       return;
     }
     const result = this.src.next(chapter, cursor.panelId, context);

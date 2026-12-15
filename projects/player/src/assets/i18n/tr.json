@@ -458,5 +458,15 @@
     "presenter_keys_next": "İleri: →, PageDown, Boşluk, sunum kumandası",
     "presenter_keys_back": "Geri: ←, PageUp",
     "presenter_keys_more": "Adım modu: V · Otomatik oynatma: A · Sahnede tam ekran: F · Atlama listesi: J · Metin boyutu: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Seçimi değiştir",
+    "the_end": "Son",
+    "end_of_chapter": "Bölümün sonu",
+    "back_to_top": "Başa dön",
+    "stop_message": "Hikâyenin bu kısmı tekrarlanıyor. Panel görünümünde okumaya devam edin.",
+    "continue_panel_view": "Panel görünümünde devam et",
+    "content_warning": "İçerik uyarısı: {{list}}",
+    "show": "Göster"
   }
 }

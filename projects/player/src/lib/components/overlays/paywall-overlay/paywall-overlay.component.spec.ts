@@ -250,6 +250,38 @@ describe('PaywallOverlayComponent', () => {
     });
   });
 
+  describe('inline (a lock card on the scroll strip)', () => {
+    beforeEach(() => set({ inline: true, purchaseOptions: options, showLogin: true }));
+
+    it('is a region in the page, without close button or back actions', () => {
+      expect(q('.paywall-overlay')?.classList).toContain('inline');
+      expect(q('.paywall-modal')?.getAttribute('role')).toBe('region');
+      expect(q('.paywall-modal')?.hasAttribute('aria-modal')).toBeFalse();
+      expect(q('.close-btn')).toBeNull();
+      expect(q('.paywall-actions')).toBeNull();
+      expect(qa('.purchase-option').length).toBeGreaterThan(0);
+      expect(q('.login-btn')).not.toBeNull();
+    });
+
+    it('cannot be dismissed: backdrop, Escape and document Escape do nothing', () => {
+      q<HTMLElement>('.paywall-overlay')?.click();
+      const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+      const stop = spyOn(ev, 'stopPropagation').and.callThrough();
+      q<HTMLElement>('.paywall-overlay')?.dispatchEvent(ev);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(stop).not.toHaveBeenCalled();
+      expect(closed).toBe(0);
+      expect(actions).toEqual([]);
+    });
+
+    it('still offers the purchase and sign-in actions', () => {
+      qa('.purchase-option')[0].click();
+      q<HTMLButtonElement>('.login-btn')?.click();
+      expect(purchases.length).toBe(1);
+      expect(actions).toContain('login');
+    });
+  });
+
   describe('built-in text without ngx-translate', () => {
     it('falls back to English for every built-in string (no raw keys)', () => {
       set({ purchaseOptions: [], showLogin: true, gate: { scope: 'work', preview: { previewPanels: 2, mode: 'blur' } }, allowPreview: true });

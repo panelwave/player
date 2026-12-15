@@ -458,5 +458,15 @@
     "presenter_keys_next": "Далі: →, PageDown, Пробіл, пульт",
     "presenter_keys_back": "Назад: ←, PageUp",
     "presenter_keys_more": "Крок: V · Автогортання: A · Сцена на весь екран: F · Список переходів: J · Розмір тексту: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Змінити вибір",
+    "the_end": "Кінець",
+    "end_of_chapter": "Кінець розділу",
+    "back_to_top": "Угору",
+    "stop_message": "Ця частина історії повторюється. Читайте далі у вигляді кадру.",
+    "continue_panel_view": "Продовжити у вигляді кадру",
+    "content_warning": "Попередження про вміст: {{list}}",
+    "show": "Показати"
   }
 }

@@ -458,5 +458,15 @@
     "presenter_keys_next": "Avançar: →, Page Down, Espaço, o passador de slides",
     "presenter_keys_back": "Voltar: ←, Page Up",
     "presenter_keys_more": "Modo de avanço: V · Reprodução automática: A · Tela cheia no palco: F · Ir para: J · Tamanho do texto: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Mudar escolha",
+    "the_end": "Fim",
+    "end_of_chapter": "Fim do capítulo",
+    "back_to_top": "Voltar ao topo",
+    "stop_message": "Esta parte da história se repete. Continue lendo na visualização por quadro.",
+    "continue_panel_view": "Continuar na visualização por quadro",
+    "content_warning": "Aviso de conteúdo: {{list}}",
+    "show": "Mostrar"
   }
 }

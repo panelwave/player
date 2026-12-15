@@ -160,6 +160,55 @@ describe('scroll-path', () => {
       walker.begin('c1', 'p1');
       expect(walker.choose('p3')).toEqual([]);
     });
+
+    it('the card carries the options of the source, evaluated where the reader decides', () => {
+      const src = source(branching(), {
+        choices: (c, id, ctx) =>
+          (c.graph?.edges ?? [])
+            .filter((e) => e.from === id && !!e.label && (!e.condition || evaluateJsonLogic(e.condition, ctx)))
+            .map((edge) => ({ to: edge.to, edge })),
+      });
+      const walker = new ScrollPathWalker(src, live.clone());
+      walker.begin('c1', 'p1');
+      walker.step();
+      expect(walker.items[1].options?.map((o) => o.to)).toEqual(['a', 'b']);
+      expect(walker.items[1].options?.[0].edge?.label).toEqual({ 'en-US': 'Left' });
+    });
+
+    it('choose() replaces the card with a new object (views compare by identity)', () => {
+      const walker = new ScrollPathWalker(source(branching()), live.clone());
+      walker.begin('c1', 'p1');
+      walker.step();
+      const card = walker.items[1];
+      walker.choose('a');
+      expect(walker.items[1]).not.toBe(card);
+      expect(walker.items[1].key).toBe(card.key);
+      expect(card.chosen).toBeUndefined();
+    });
+  });
+
+  describe('jumpTo()', () => {
+    it('continues the strip at the target after its last panel', () => {
+      const walker = new ScrollPathWalker(source(linear()), live.clone());
+      walker.begin('c1', 'p1');
+      const added = walker.jumpTo('p3');
+      expect(keys(added)).toEqual(['p3#1']);
+      walker.extend(() => false);
+      expect(keys(walker.items)).toEqual(['p1#1', 'p3#1', 'chapter:c2#1', 'q1#1', 'q2#1', 'end']);
+    });
+
+    it('into another chapter with a divider', () => {
+      const walker = new ScrollPathWalker(source(linear()), live.clone());
+      walker.begin('c1', 'p1');
+      expect(keys(walker.jumpTo('q2'))).toEqual(['chapter:c2#1', 'q2#1']);
+    });
+
+    it('nothing after a terminal item', () => {
+      const walker = new ScrollPathWalker(source(linear()), live.clone());
+      walker.begin('c1', 'p1');
+      walker.extend(() => false);
+      expect(walker.jumpTo('p2')).toEqual([]);
+    });
   });
 
   it('the loop guard stops the strip after the third visit to a panel', () => {

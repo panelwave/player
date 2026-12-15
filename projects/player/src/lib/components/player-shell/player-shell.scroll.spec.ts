@@ -101,6 +101,16 @@ describe('PlayerShellComponent vertical scroll view', () => {
     let now = 0;
     const fake = {
       scrollTop: 0,
+      replans: 0,
+      refresh() {
+        strip.update(fake.scrollTop, VH, now);
+        strip.fill(fake.scrollTop, VH);
+      },
+      replan() {
+        fake.replans++;
+        strip.replanBelowCurrent(fake.scrollTop, VH);
+        fake.refresh();
+      },
       scrollToIndex(index: number) {
         scrolledTo.push(index);
         fake.scrollTop = strip.layout.topOf(index);
@@ -119,6 +129,11 @@ describe('PlayerShellComponent vertical scroll view', () => {
   };
 
   const keys = (): string[] => controller().items().map((item) => item.key);
+  const fakeStrip = () => (shell as unknown as { scrollViewComponent: { scrollTop: number; replans: number } }).scrollViewComponent;
+  const item = (key: string) => {
+    const index = controller().indexOfKey(key);
+    return { index, item: controller().items()[index] };
+  };
 
   beforeEach(() => {
     width = spyOnProperty(window, 'innerWidth', 'get').and.returnValue(1920);
@@ -431,6 +446,224 @@ describe('PlayerShellComponent vertical scroll view', () => {
       expect(controller().currentItem()?.key).toBe('p2#1');
       controller().setContainerWidth(400);
       expect(controller().startTop()).toBe(controller().layout.topOf(controller().current()) + 100);
+    });
+  });
+
+  describe('cards and the story state (Block G)', () => {
+    const rect = { type: 'rect', x: 0, y: 0, w: 0.5, h: 0.5 };
+    const hotspot = (id: string, action: Record<string, unknown>) => ({ id, shape: rect, label: { 'en-US': id }, action });
+    /**
+     * s: s1 → s2 (sets `met`); at s2 the reader picks Left (sets `side`) or Right; both lead to x1.
+     * s1 has a goTo to s2 (on the path) and a setVariables hotspot; s2 a goTo to x1 (off the path).
+     * h: h1 has two goTo hotspots (a hotspot choice) to h2 and h3.
+     */
+    const story = (extra: Record<string, unknown> = {}): PanelWaveManifest =>
+      ({
+        ...buildManifest('scroll'),
+        chapters: [
+          {
+            id: 's',
+            title: { 'en-US': 'Start' },
+            panels: {
+              s1: { ...art('a1'), hotspots: [hotspot('ahead', { type: 'goTo', to: 's2' }), hotspot('note', { type: 'setVariables', mutations: [{ op: 'set', var: 'noted', value: true }] })] },
+              s2: { ...art('a2'), hotspots: [hotspot('skip', { type: 'goTo', to: 'x1', mutations: [{ op: 'set', var: 'skipped', value: true }] })] },
+              L1: { ...art('b1'), footnotes: [{ id: 'fn1', text: { 'en-US': 'A note.' } }] },
+              R1: art('b2'),
+              x1: art('b3'),
+            },
+            graph: {
+              entry: 's1',
+              edges: [
+                { from: 's1', to: 's2', action: [{ op: 'set', var: 'met', value: true }] },
+                { from: 's2', to: 'L1', label: { 'en-US': 'Left' }, action: [{ op: 'set', var: 'side', value: 'left' }] },
+                { from: 's2', to: 'R1', label: { 'en-US': 'Right' } },
+                { from: 'L1', to: 'x1' },
+                { from: 'R1', to: 'x1' },
+              ],
+            },
+            pages: [page('S1', ['s1', 's2']), page('S2', ['L1', 'R1', 'x1'])],
+          },
+          {
+            id: 'h',
+            title: { 'en-US': 'Hotspots' },
+            panels: {
+              h1: { ...art('c1'), hotspots: [hotspot('to-h2', { type: 'goTo', to: 'h2' }), hotspot('to-h3', { type: 'goTo', to: 'h3', mutations: [{ op: 'set', var: 'took', value: 'h3' }] })] },
+              h2: art('c2'),
+              h3: art('a1'),
+            },
+            graph: { entry: 'h1', edges: [] },
+            pages: [page('H1', ['h1', 'h2', 'h3'])],
+          },
+        ],
+        ...extra,
+      }) as unknown as PanelWaveManifest;
+    const vars = () => TestBed.inject(VariableStoreService).createContext('s');
+    const tap = (key: string, hotspotId: string) => {
+      const { item: it } = item(key);
+      const spot = (shell.manifest!.chapters.find((c) => c.id === it.chapterId)!.panels[it.panelId!] as { hotspots: never[] }).hotspots
+        .find((h: { id: string }) => h.id === hotspotId)!;
+      shell.onStripHotspot({ item: it, hotspot: spot, x: 0.2, y: 0.2 });
+    };
+
+    beforeEach(() => phone());
+    afterEach(() => localStorage.removeItem('pw-age-verified'));
+
+    it('a decision is a choice card; picking an option commits up to it, applies the edge and appends the branch (P10)', async () => {
+      await init(story());
+      mountStrip();
+      expect(keys()).toEqual(['chapter:s#1', 's1#1', 's2#1', 'decision:s2#1']);
+      const card = item('decision:s2#1');
+      expect(shell.stripChoiceRows(card.item).map((row) => row.label)).toEqual(['Left', 'Right']);
+      expect(shell.stripChosenIndex(card.item)).toBeNull();
+      shell.onStripChoose(card.index, card.item, 0);
+      expect(keys().slice(3, 5)).toEqual(['decision:s2#1', 'L1#1']);
+      expect(vars()['met']).toBeTrue();
+      expect(vars()['side']).toBe('left');
+      expect(shell.stripChosenIndex(controller().items()[card.index])).toBe(0);
+      expect(tracked.find((t) => t.name === 'decision')?.data).toEqual(
+        jasmine.objectContaining({ fromPanelId: 's2', toPanelId: 'L1', source: 'branch', choiceLabel: 'Left' })
+      );
+      // Reading on commits nothing twice: `met` came with the card.
+      const commits: string[][] = [];
+      controller().commits$.subscribe((items) => commits.push(items.map((i) => i.key)));
+      controller().update(controller().layout.topOf(item('L1#1').index), VH, 10_000);
+      expect(commits.flat()).not.toContain('s2#1');
+    });
+
+    it('Change choice cuts the strip below the card and restores the story state', async () => {
+      await init(story());
+      mountStrip();
+      const card = item('decision:s2#1');
+      shell.onStripChoose(card.index, card.item, 0);
+      shell.onStripChangeChoice(card.index, controller().items()[card.index]);
+      expect(keys()).toEqual(['chapter:s#1', 's1#1', 's2#1', 'decision:s2#1']);
+      expect(vars()['side']).toBeUndefined();
+      expect(vars()['met']).toBeTrue();
+      expect(shell.stripChosenIndex(controller().items()[card.index])).toBeNull();
+      shell.onStripChoose(card.index, controller().items()[card.index], 1);
+      expect(keys()[4]).toBe('R1#1');
+    });
+
+    it('the branch button scrolls to the open choice card', async () => {
+      await init(story());
+      mountStrip();
+      shell.onShowBranches();
+      expect(shell.branchChooserVisible).toBeFalse();
+      expect(scrolledTo).toEqual([item('decision:s2#1').index]);
+    });
+
+    it('a hotspot goTo to a panel further down scrolls there, the strip stays (§7.3)', async () => {
+      await init(story());
+      mountStrip();
+      const before = controller().items();
+      tap('s1#1', 'ahead');
+      expect(scrolledTo).toEqual([item('s2#1').index]);
+      expect(controller().items()[2]).toBe(before[2]);
+    });
+
+    it('a hotspot goTo off the path cuts below the reader and continues at its target (§7.3)', async () => {
+      await init(story());
+      mountStrip();
+      tap('s2#1', 'skip');
+      expect(keys().slice(0, 4)).toEqual(['chapter:s#1', 's1#1', 's2#1', 'x1#1']);
+      expect(vars()['skipped']).toBeTrue();
+      expect(vars()['met']).toBeTrue();
+      expect(scrolledTo).toEqual([3]);
+    });
+
+    it('a store change that is not a commit re-plans below the reader, keeping unchanged items', async () => {
+      await init(story());
+      mountStrip();
+      const before = controller().items();
+      tap('s1#1', 'note');
+      expect(vars()['noted']).toBeTrue();
+      await flush();
+      expect(fakeStrip().replans).toBe(1);
+      expect(controller().items()[2]).toBe(before[2]);
+      expect(controller().items()[3]).toBe(before[3]);
+      // The shell's own commits do not re-plan.
+      controller().update(controller().layout.topOf(2), VH, 50_000);
+      await flush();
+      expect(fakeStrip().replans).toBe(1);
+    });
+
+    it('goTo hotspots to two panels are a choice card; tapping one chooses it there (§7.2)', async () => {
+      await init(story());
+      await shell.navigateToChapter('h');
+      mountStrip();
+      const card = item('decision:h1#1');
+      expect(card.index).toBeGreaterThan(0);
+      expect(shell.stripChoiceRows(card.item).map((row) => row.label)).toEqual(['to-h2', 'to-h3']);
+      tap('h1#1', 'to-h3');
+      expect(keys()[card.index + 1]).toBe('h3#1');
+      expect(TestBed.inject(VariableStoreService).createContext('h')['took']).toBe('h3');
+      expect(tracked.find((t) => t.name === 'decision')?.data).toEqual(jasmine.objectContaining({ source: 'hotspot', toPanelId: 'h3', choiceId: 'to-h3' }));
+    });
+
+    it('a locked panel is an inline paywall card; an entitlement change unlocks the strip (P11)', async () => {
+      await init(story({ paywall: { rules: [{ id: 'buy-s2', scope: 'panel', refId: 's2', entitlementType: 'purchase', requiredProductIds: ['book'] }] } }));
+      mountStrip();
+      expect(keys()).toEqual(['chapter:s#1', 's1#1', 'lock:s2#1']);
+      const lock = item('lock:s2#1').item;
+      expect(shell.stripGate(lock)).toEqual(jasmine.objectContaining({ scope: 'panel' }));
+      const actions: unknown[] = [];
+      shell.paywallAction.subscribe((a) => actions.push(a));
+      shell.onStripPaywallAction(shell.stripGate(lock)!, 'login');
+      expect(actions).toEqual([jasmine.objectContaining({ action: 'login' })]);
+      const paywall = (shell as unknown as { paywallService: { setSnapshot(s: unknown): void; getSnapshot(): object } }).paywallService;
+      paywall.setSnapshot({ ...paywall.getSnapshot(), purchasedProductIds: ['book'] });
+      await flush();
+      expect(keys().slice(0, 4)).toEqual(['chapter:s#1', 's1#1', 's2#1', 'decision:s2#1']);
+    });
+
+    it('an age-gated panel is an inline gate card; a pass unlocks the strip', async () => {
+      await init(story({ paywall: { rules: [{ id: 'adult-s2', scope: 'panel', refId: 's2', entitlementType: 'age_gate', minimumAge: 16 }] } }));
+      mountStrip();
+      expect(keys()).toEqual(['chapter:s#1', 's1#1', 'gate:s2#1']);
+      expect(shell.stripMinimumAge(item('gate:s2#1').item)).toBe(16);
+      shell.onStripAgeVerify({ verified: false });
+      await flush();
+      expect(keys()[2]).toBe('gate:s2#1');
+      shell.onStripAgeVerify({ verified: true, age: 30 });
+      await flush();
+      expect(keys().slice(0, 3)).toEqual(['chapter:s#1', 's1#1', 's2#1']);
+      expect(localStorage.getItem('pw-age-verified')).toContain('30');
+    });
+
+    it('the end card goes back to the top; the stop card continues in panel view at its panel', async () => {
+      await init(story());
+      mountStrip();
+      await shell.navigateToChapter('h');
+      mountStrip();
+      const card = item('decision:h1#1');
+      shell.onStripChoose(card.index, card.item, 0);
+      controller().fill(0, VH * 10);
+      expect(keys()[card.index + 1]).toBe('h2#1');
+      expect(keys()[keys().length - 1]).toBe('end');
+      shell.onStripTop();
+      expect(scrolledTo[scrolledTo.length - 1]).toBe(0);
+
+      shell.onStripStop({ key: 'stop:x1', kind: 'stop', chapterId: 's', panelId: 'x1' });
+      await flush();
+      expect(shell.viewMode).toBe('panel');
+      expect(shell.getCurrentPanelId()).toBe('x1');
+    });
+
+    it("a footnote mark on a strip panel opens the sheet for that panel, numbered in its chapter", async () => {
+      await init(story());
+      mountStrip();
+      const notes = shell.stripFootnotes('s');
+      expect(notes?.get('L1')?.map((n) => n.id)).toEqual(['fn1']);
+      expect(shell.stripFootnotes('s')).toBe(notes);
+      const card = item('decision:s2#1');
+      shell.onStripChoose(card.index, card.item, 0);
+      shell.onStripFootnote({ item: item('L1#1').item, footnoteId: 'fn1' });
+      expect(shell.footnoteSheet).toEqual(jasmine.objectContaining({ panelId: 'L1', footnoteId: 'fn1', chapterId: 's' }));
+      expect(shell.footnoteSheetOpen).toBeTrue();
+      expect(tracked.find((t) => t.name === 'footnoteOpen')?.data).toEqual(jasmine.objectContaining({ panelId: 'L1', footnoteId: 'fn1' }));
+      // An unknown note opens nothing new.
+      shell.onStripFootnote({ item: item('L1#1').item, footnoteId: 'nope' });
+      expect(shell.footnoteSheet?.footnoteId).toBe('fn1');
     });
   });
 });

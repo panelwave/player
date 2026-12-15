@@ -315,3 +315,25 @@
   color: inherit;
   text-decoration: underline;
 }
+
+/* In place (the lock card of the vertical scroll view): no backdrop, part of the page. */
+.paywall-overlay.inline {
+  position: static;
+  display: block;
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  z-index: auto;
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+
+.paywall-overlay.inline .paywall-modal {
+  max-height: none;
+  margin: 0 auto;
+  overflow: visible;
+  transform: none;
+  transition: none;
+  box-shadow: none;
+}
