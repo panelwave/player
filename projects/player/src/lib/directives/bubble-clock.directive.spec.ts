@@ -30,7 +30,8 @@ const voicedTimedPanel = { layers: [], speechBubbles: [{ ...timedBubbles[0], aud
       [pwBubbleClockKey]="key"
       [pwBubbleClockOrder]="order"
       [pwBubbleClockReducedMotion]="reducedMotion"
-      [pwBubbleClockStatic]="isStatic">
+      [pwBubbleClockStatic]="isStatic"
+      [pwBubbleClockRunning]="running">
       <pw-video-layer><video class="layer-video"></video></pw-video-layer>
       <video class="stray-video"></video>
       <audio class="widget-audio"></audio>
@@ -49,6 +50,7 @@ class HostComponent {
   reducedMotion = false;
   isStatic = false;
   withOverlay = false;
+  running = true;
 }
 
 describe('BubbleClockDirective', () => {
@@ -128,6 +130,67 @@ describe('BubbleClockDirective', () => {
   afterEach(() => {
     (window as unknown as { IntersectionObserver: unknown }).IntersectionObserver = originalObserver;
     document.documentElement.classList.remove('pw-print');
+  });
+
+  describe('running (vertical scroll view)', () => {
+    it('not running: waits at 0 and follows nothing, even when shown', () => {
+      host.running = false;
+      fixture.detectChanges();
+      expect(clock().state).toBe('waiting');
+      expect(observerCallback).toBeNull();
+      expect(voices.attach).not.toHaveBeenCalled();
+    });
+
+    it('turning it on starts the clock once the panel is shown', () => {
+      host.running = false;
+      fixture.detectChanges();
+      host.running = true;
+      fixture.detectChanges();
+      expect(observerCallback).not.toBeNull();
+      setShown(true);
+      expect(clock().state).toBe('running');
+    });
+
+    it('turning it off pauses the clock where it is', () => {
+      fixture.detectChanges();
+      setShown(true);
+      expect(clock().state).toBe('running');
+      host.running = false;
+      fixture.detectChanges();
+      expect(clock().state).toBe('paused');
+      expect(observerCallback).toBeNull();
+    });
+
+    it('turning it on again restarts from 0', () => {
+      fixture.detectChanges();
+      setShown(true);
+      host.running = false;
+      fixture.detectChanges();
+      host.running = true;
+      fixture.detectChanges();
+      expect(clock().state).toBe('waiting');
+      expect(clock().elapsed()).toBe(0);
+    });
+
+    it('a voiced panel attaches its voices only while running', () => {
+      host.panel = voicedTimedPanel;
+      host.running = false;
+      fixture.detectChanges();
+      expect(voices.attach).not.toHaveBeenCalled();
+      host.running = true;
+      fixture.detectChanges();
+      expect(voices.attach).toHaveBeenCalledTimes(1);
+      host.running = false;
+      fixture.detectChanges();
+      expect(detach).toHaveBeenCalled();
+    });
+
+    it('a panel without timed or voiced balloons is done whether running or not', () => {
+      host.panel = untimedPanel;
+      host.running = false;
+      fixture.detectChanges();
+      expect(clock().state).toBe('done');
+    });
   });
 
   it('is done right away when no balloon on the panel is timed', () => {

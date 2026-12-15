@@ -13,7 +13,8 @@ import { PanelAnimationDirective } from './panel-animation.directive';
       [pwPanelAnimationKey]="key"
       [pwPanelAnimationReducedMotion]="reducedMotion"
       [pwPanelAnimationStatic]="isStatic"
-      [pwPanelAnimationHoldMs]="holdMs">
+      [pwPanelAnimationHoldMs]="holdMs"
+      [pwPanelAnimationRunning]="running">
       <div class="pw-panel-camera">
         <div data-layer-id="l1" class="layer"></div>
         <div data-layer-id="l2" class="layer"></div>
@@ -28,6 +29,7 @@ class HostComponent {
   reducedMotion = false;
   isStatic = false;
   holdMs: number | null = null;
+  running = true;
 }
 
 describe('PanelAnimationDirective', () => {
@@ -368,6 +370,69 @@ describe('PanelAnimationDirective', () => {
     fixture.detectChanges();
     setVisible(true);
     expect(() => { flushFrame(0); flushFrame(100); }).not.toThrow();
+  });
+
+  describe('running (vertical scroll view)', () => {
+    const opacity = (): number => parseFloat(layer('l1').style.opacity);
+
+    it('not running: shows the start state and does not watch or play', () => {
+      host.running = false;
+      host.animations = fade;
+      fixture.detectChanges();
+      flushFrame(0);
+      expect(opacity()).toBe(0);
+      expect(observerCallback).toBeNull();
+      flushFrame(500);
+      expect(opacity()).toBe(0);
+    });
+
+    it('turning it on plays from the start; turning it off holds the frame reached', () => {
+      host.running = false;
+      host.animations = fade;
+      fixture.detectChanges();
+      flushFrame(0);
+
+      host.running = true;
+      fixture.detectChanges();
+      setVisible(true);
+      flushFrame(1000);
+      for (const ts of [1100, 1200, 1300, 1400, 1500]) flushFrame(ts);
+      expect(opacity()).toBeCloseTo(0.5, 5);
+
+      host.running = false;
+      fixture.detectChanges();
+      expect(frames.size).toBe(0);
+      expect(observerCallback).toBeNull();
+      expect(opacity()).toBeCloseTo(0.5, 5);
+    });
+
+    it('turning it on again replays from 0', () => {
+      host.animations = fade;
+      fixture.detectChanges();
+      setVisible(true);
+      flushFrame(0);
+      flushFrame(800);
+      host.running = false;
+      fixture.detectChanges();
+
+      host.running = true;
+      fixture.detectChanges();
+      flushFrame(2000);
+      expect(opacity()).toBe(0);
+      setVisible(true);
+      flushFrame(3000);
+      flushFrame(3250);
+      expect(opacity()).toBeCloseTo(0.25, 5);
+    });
+
+    it('reduced motion shows the end state even while not running', () => {
+      host.running = false;
+      host.reducedMotion = true;
+      host.animations = fade;
+      fixture.detectChanges();
+      flushFrame(0);
+      expect(opacity()).toBe(1);
+    });
   });
 
   it('removes its styles and stops on destroy', () => {

@@ -17,6 +17,10 @@
  *   (panel view: immediately, it is the current panel) and restarts whenever
  *   `pwPanelAnimationKey` (the panel id) or the animation itself changes.
  * - Looping animations pause while the panel is off-screen.
+ * - `pwPanelAnimationRunning` (default true): while false the start state is
+ *   shown and nothing plays (vertical scroll view: a panel that is not the
+ *   current one yet). Turning it on plays from the start; turning it off
+ *   holds the frame reached.
  * - Reduced motion: no motion, the end state is applied once.
  * - `pwPanelAnimationStatic`: no motion either — the end state is held (the
  *   outgoing panel of a transition); with `pwPanelAnimationHoldMs` the state
@@ -40,6 +44,7 @@ import {
   NgZone,
   OnChanges,
   OnDestroy,
+  SimpleChanges,
   inject,
 } from '@angular/core';
 import type { NormalizedRect, PanelAnimations } from '../types';
@@ -91,6 +96,9 @@ export class PanelAnimationDirective implements OnChanges, OnDestroy {
   /** With `pwPanelAnimationStatic`: hold the state at this time (ms into the animation) instead of the end. */
   @Input() pwPanelAnimationHoldMs: number | null = null;
 
+  /** False: show the start state and do not play yet. On: play from the start. Off again: hold the frame reached. */
+  @Input() pwPanelAnimationRunning = true;
+
   private tracks: KeyframeTracks = new Map();
   private camera: { start: NormalizedRect; end: NormalizedRect } | null = null;
   private durationMs = 0;
@@ -111,8 +119,21 @@ export class PanelAnimationDirective implements OnChanges, OnDestroy {
   private readonly originals = new Map<HTMLElement, Map<string, string>>();
   private readonly layerElements = new Map<string, HTMLElement>();
 
-  ngOnChanges(): void {
+  ngOnChanges(changes?: SimpleChanges): void {
+    const keys = changes ? Object.keys(changes) : [];
+    if (keys.length === 1 && keys[0] === 'pwPanelAnimationRunning' && !changes!['pwPanelAnimationRunning'].firstChange) {
+      if (this.pwPanelAnimationRunning) this.restart();
+      else this.hold();
+      return;
+    }
     this.restart();
+  }
+
+  /** Stop playing and keep the frame reached (styles stay as they are). */
+  private hold(): void {
+    this.cancelFrame();
+    this.stopObserving?.();
+    this.stopObserving = null;
   }
 
   ngOnDestroy(): void {
@@ -166,6 +187,9 @@ export class PanelAnimationDirective implements OnChanges, OnDestroy {
       this.requestFrame(() => {
         if (!this.started) this.applyAt(0);
       });
+
+      // Not running yet: the start state waits for the panel to become current.
+      if (!this.pwPanelAnimationRunning) return;
 
       this.stopObserving = observePanelShown(this.host, (shown) => this.onVisibility(shown));
     });
