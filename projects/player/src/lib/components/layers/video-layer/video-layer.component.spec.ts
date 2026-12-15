@@ -527,7 +527,7 @@ describe('VideoLayerComponent', () => {
       expect(component.showUnmuteButton).toBe(false);
     });
 
-    it('follows the engine master mute (toolbar Audio toggle) and restores the authored state', async () => {
+    it('follows the engine master mute (stage All muted) and restores the authored state', async () => {
       const engine = TestBed.inject(AudioEngineService);
       gesture.set(true);
       component.muted = false;
@@ -541,6 +541,22 @@ describe('VideoLayerComponent', () => {
       expect(component.showUnmuteButton).toBe(false);
 
       engine.setMasterMuted(false);
+      expect(videoEl.muted).toBe(false);
+    });
+
+    it('follows the media mute (toolbar Audio toggle) and restores the authored state', async () => {
+      const engine = TestBed.inject(AudioEngineService);
+      gesture.set(true);
+      component.muted = false;
+      component.onLoadedMetadata();
+      setupVideoElement(10);
+      await component.play();
+
+      engine.setMediaMuted(true);
+      expect(videoEl.muted).toBe(true);
+      expect(component.showUnmuteButton).toBe(false);
+
+      engine.setMediaMuted(false);
       expect(videoEl.muted).toBe(false);
     });
 

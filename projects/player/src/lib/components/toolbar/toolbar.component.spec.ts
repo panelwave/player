@@ -251,13 +251,27 @@ describe('ToolbarComponent', () => {
       set({ audioEnabled: true, sfxEnabled: true });
       expect(merged().getAttribute('aria-pressed')).toBe('true');
       expect(merged().classList).toContain('active');
+      expect(iconName('Toggle music and SFX')).toBe('lucideVolume2');
       set({ sfxEnabled: false });
       expect(merged().getAttribute('aria-pressed')).toBe('mixed');
-      expect(merged().classList).toContain('active');
       set({ audioEnabled: false });
       expect(merged().getAttribute('aria-pressed')).toBe('false');
       expect(merged().classList).not.toContain('active');
       expect(iconName('Toggle music and SFX')).toBe('lucideVolumeX');
+    });
+
+    it('shows the muted look while only one channel is on, either one', () => {
+      // Regression: "music off, SFX on" looked fully on while the music and
+      // video sound stayed silent.
+      for (const state of [
+        { audioEnabled: false, sfxEnabled: true },
+        { audioEnabled: true, sfxEnabled: false },
+      ]) {
+        set(state);
+        expect(merged().getAttribute('aria-pressed')).toBe('mixed');
+        expect(merged().classList).not.toContain('active');
+        expect(iconName('Toggle music and SFX')).toBe('lucideVolumeX');
+      }
     });
 
     it('mutes both when both are on', () => {
@@ -267,8 +281,15 @@ describe('ToolbarComponent', () => {
       expect(sfx).toHaveBeenCalledTimes(1);
     });
 
-    it('mutes only the channel still on', () => {
+    it('turns on only the channel that is off (music off, SFX on)', () => {
       set({ audioEnabled: false, sfxEnabled: true });
+      merged().click();
+      expect(audio).toHaveBeenCalledTimes(1);
+      expect(sfx).not.toHaveBeenCalled();
+    });
+
+    it('turns on only the channel that is off (music on, SFX off)', () => {
+      set({ audioEnabled: true, sfxEnabled: false });
       merged().click();
       expect(audio).not.toHaveBeenCalled();
       expect(sfx).toHaveBeenCalledTimes(1);

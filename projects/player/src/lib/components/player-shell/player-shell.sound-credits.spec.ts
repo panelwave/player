@@ -73,7 +73,7 @@ describe('PlayerShellComponent sound credits', () => {
         { provide: TrackingService, useValue: { configure: () => undefined, setConsent: () => undefined, track: () => undefined, flushSync: () => undefined } },
         { provide: VideoControllerService, useValue: { passComplete$: new Subject() } },
         { provide: VideoSequencerService, useValue: { queueComplete: new Subject(), start: () => undefined, reset: () => undefined, getStallTimeout: () => 10_000 } },
-        { provide: AudioEngineService, useValue: jasmine.createSpyObj('AudioEngineService', ['setMasterVolume', 'setRoleVolume', 'setMasterMuted', 'setRoleMuted']) },
+        { provide: AudioEngineService, useValue: jasmine.createSpyObj('AudioEngineService', ['setMasterVolume', 'setRoleVolume', 'setMasterMuted', 'setMediaMuted', 'setRoleMuted']) },
         { provide: PanelAudioService, useValue: { syncPanel: () => undefined, stopAll: () => undefined } },
         // The real one wakes the audio engine on the reader's first gesture — in these tests, a click on the sheet.
         { provide: BubbleVoiceService, useValue: { setEnabled: () => undefined, stopAll: () => undefined } },

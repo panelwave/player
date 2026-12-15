@@ -456,17 +456,29 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   /**
-   * Merged Audio button: anything on → both off; both off → both on.
+   * The merged Audio button shows "on" (highlight, speaker icon) only when
+   * music and sound effects are both on. With one of them off it shows the
+   * muted icon, so the button never claims a sound the reader cannot hear;
+   * `aria-pressed="mixed"` (see {@link audioSfxPressed}) tells it apart from
+   * both off.
+   */
+  get audioSfxOn(): boolean {
+    return this.audioEnabled && this.sfxEnabled;
+  }
+
+  /**
+   * Merged Audio button: both on → both off; otherwise (one or both off)
+   * → both on, so a click always does what the icon shows.
    * Emits the existing per-channel toggles, so the host needs no new output.
    */
   onToggleAudioAndSfx(): void {
-    if (this.audioEnabled || this.sfxEnabled) {
-      if (this.audioEnabled) this.toggleAudio.emit();
-      if (this.sfxEnabled) this.toggleSfx.emit();
-    } else {
+    if (this.audioSfxOn) {
       this.toggleAudio.emit();
       this.toggleSfx.emit();
+      return;
     }
+    if (!this.audioEnabled) this.toggleAudio.emit();
+    if (!this.sfxEnabled) this.toggleSfx.emit();
   }
 
   /**

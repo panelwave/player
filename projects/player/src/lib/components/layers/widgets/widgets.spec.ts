@@ -325,6 +325,15 @@ describe('content widgets', () => {
       engine.setMasterMuted(false);
     });
 
+    it('follows the media mute (the reader\'s Audio toggle)', () => {
+      const { fixture } = make();
+      const audio = el(fixture).querySelector('audio') as HTMLAudioElement;
+      engine.setMediaMuted(true);
+      expect(audio.muted).toBeTrue();
+      engine.setMediaMuted(false);
+      expect(audio.muted).toBeFalse();
+    });
+
     it('resamplePeaks keeps the maximum of each bucket', () => {
       expect(resamplePeaks([0.1, 0.9, 0.2, 0.4], 2)).toEqual([0.9, 0.4]);
       expect(resamplePeaks([0.5], 3)).toEqual([0.5, 0.5, 0.5]);

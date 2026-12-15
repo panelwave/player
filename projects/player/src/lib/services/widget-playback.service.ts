@@ -162,7 +162,7 @@ export class WidgetPlaybackService implements OnDestroy {
     const onEnded = onStop('ended');
     audio.addEventListener('pause', onPause);
     audio.addEventListener('ended', onEnded);
-    const muteSub = this.engine?.masterMuted$.subscribe((muted) => (audio.muted = muted)) ?? new Subscription();
+    const muteSub = this.engine?.mediaMuted$.subscribe((muted) => (audio.muted = muted)) ?? new Subscription();
     this.parked.set(id, {
       ...parked,
       handle,

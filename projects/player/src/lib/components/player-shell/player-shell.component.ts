@@ -1422,7 +1422,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   speechEnabled = true;
 
   /**
-   * Audio toggle state (master mute: every engine bus and video sound).
+   * Audio toggle state: the music and ambient buses and the sound outside
+   * the buses (video, audio widgets) — not sound effects, voices or spoken
+   * descriptions, which have their own toggles.
    * Reader preference when set, else the manifest's settings.ui.audioDefault.
    */
   audioEnabled = true;
@@ -3350,6 +3352,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /**
    * Push the toggle states and stored volumes into the mixer. Mutes and
    * volumes are independent in the engine, so toggling never loses a level.
+   *
+   * Each toggle owns its own sound: Audio the music and ambient buses plus
+   * the sound outside the buses (video, audio widgets); SFX, Voices and
+   * Describe panels their buses. Audio does not mute the master — off, it
+   * would silence voices and sound effects whose own toggles still show on.
    */
   private applyAudioPreferences(): void {
     if (this.stageActive) {
@@ -3358,14 +3365,15 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     }
     this.applyStageCurtain(false);
     const prefs = this.playerState.getPreferences();
-    // Music and ambience are only ever changed by stage mode: back to neutral.
-    this.audioEngine.setRoleMuted('music', false);
-    this.audioEngine.setRoleMuted('ambient', false);
+    // Music and ambience volumes are only ever changed by stage mode: back to neutral.
     this.audioEngine.setRoleVolume('music', 1);
     this.audioEngine.setRoleVolume('ambient', 1);
     this.audioEngine.setMasterVolume(prefs.masterVolume ?? 1);
     this.audioEngine.setRoleVolume('sfx', prefs.sfxVolume ?? 1);
-    this.audioEngine.setMasterMuted(!this.audioEnabled);
+    this.audioEngine.setMasterMuted(false);
+    this.audioEngine.setRoleMuted('music', !this.audioEnabled);
+    this.audioEngine.setRoleMuted('ambient', !this.audioEnabled);
+    this.audioEngine.setMediaMuted(!this.audioEnabled);
     this.audioEngine.setRoleMuted('sfx', !this.sfxEnabled);
     this.audioEngine.setRoleMuted('voiceover', !this.voicesEnabled);
     this.audioEngine.setRoleMuted('description', !this.descriptionsEnabled);
@@ -3382,6 +3390,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   private applyStageAudio(live: StageLiveState): void {
     this.audioEngine.setMasterVolume(1);
     this.audioEngine.setMasterMuted(live.allMuted);
+    // The reader's Audio toggle does not reach video sound on stage either.
+    this.audioEngine.setMediaMuted(false);
     this.audioEngine.setRoleVolume('sfx', live.sfxVolume);
     this.audioEngine.setRoleMuted('sfx', false);
     this.audioEngine.setRoleVolume('music', live.musicVolume);

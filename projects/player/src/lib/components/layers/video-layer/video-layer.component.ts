@@ -69,8 +69,8 @@ export class VideoLayerComponent implements OnInit, OnChanges, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly assetUrl = inject(AssetUrlService);
 
-  /** Follows the player-wide Audio toggle (engine master mute). */
-  private masterMuteSub?: Subscription;
+  /** Follows the reader's Audio toggle (engine mediaMuted$, which includes the master mute). */
+  private mediaMuteSub?: Subscription;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Video source URL (forward variant). */
@@ -293,12 +293,13 @@ export class VideoLayerComponent implements OnInit, OnChanges, OnDestroy {
   ngOnInit(): void {
     this.syncSequencerRegistration();
     // The toolbar's Audio toggle silences video sound too: while the engine
-    // is master-muted the element stays muted whatever was authored; on
-    // unmute the authored/gesture-derived state is restored.
-    this.masterMuteSub = this.audioEngine.masterMuted$.subscribe((masterMuted) => {
+    // mutes the sound outside its buses (mediaMuted$) the element stays muted
+    // whatever was authored; on unmute the authored/gesture-derived state is
+    // restored.
+    this.mediaMuteSub = this.audioEngine.mediaMuted$.subscribe((mediaMuted) => {
       const effective = this.computeEffectiveMuted();
       this.setElementMuted(effective);
-      if (masterMuted) {
+      if (mediaMuted) {
         this.showUnmuteButton = false;
       } else if (this.video && !this.video.paused) {
         this.showUnmuteButton = this.wantsSound() && effective;
@@ -374,7 +375,7 @@ export class VideoLayerComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.masterMuteSub?.unsubscribe();
+    this.mediaMuteSub?.unsubscribe();
     this.stopFrameStepping();
     this.cancelPendingSwap();
     this.detachReverseVariantListener();
@@ -527,10 +528,10 @@ export class VideoLayerComponent implements OnInit, OnChanges, OnDestroy {
     // Apply autoplay policy: non-gesture playback must start muted.
     const effectiveMuted = this.computeEffectiveMuted();
     this.setElementMuted(effectiveMuted);
-    // No affordance while the reader muted the whole player: unmuting one
-    // video would contradict the toolbar's Audio toggle.
+    // No affordance while the reader's Audio toggle is off: unmuting one
+    // video would contradict it.
     this.showUnmuteButton =
-      this.wantsSound() && effectiveMuted && !this.audioEngine.isMasterMuted();
+      this.wantsSound() && effectiveMuted && !this.audioEngine.isMediaMuted();
 
     // Ensure we start from the configured offset when at the beginning.
     if (video.currentTime < this.startTimeSec || video.ended) {
@@ -689,7 +690,7 @@ export class VideoLayerComponent implements OnInit, OnChanges, OnDestroy {
 
   private computeEffectiveMuted(): boolean {
     // Player-wide Audio toggle off: silent, whatever is authored.
-    if (this.audioEngine.isMasterMuted()) {
+    if (this.audioEngine.isMediaMuted()) {
       return true;
     }
     // Pingpong: muted during the reverse phase regardless of setting, and

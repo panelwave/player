@@ -173,4 +173,32 @@ test.describe('spoken lines', () => {
     await balloon(page, 'b-now').dispatchEvent('click');
     await expect.poll(() => plays(page), { timeout: 15000 }).toEqual(['now-en', 'later-en', 'now-en']);
   });
+
+  test('music off does not silence the voices; the merged Audio button shows it and turns music back on', async ({ page }) => {
+    // Regression (2026-12-15): a reader whose saved preferences had music
+    // off and sound effects on heard no voices — the Audio toggle muted the
+    // master output — while the merged Audio button looked fully on.
+    await page.addInitScript(() =>
+      localStorage.setItem('pw-preferences', JSON.stringify({ audio: false, sfx: true, voices: true }))
+    );
+    await stubManifest(page, bubbleVoicesManifest());
+    await openPlayer(page);
+    await expectPanel(page, 'pGate');
+    await expect.poll(() => plays(page), { timeout: 15000 }).toEqual(['now-en', 'later-en']);
+
+    await showToolbar(page);
+    const merged = page.locator('.toolbar-btn.audio-merged');
+    const separate = page.locator('.toolbar-btn.audio-separate').first();
+    const isMerged = await merged.isVisible();
+    const audio = isMerged ? merged : separate;
+    await expect(audio).not.toHaveClass(/\bactive\b/);
+    await expect(audio).toHaveAttribute('aria-pressed', isMerged ? 'mixed' : 'false');
+    await expect(toolbarButton(page, "Hear/mute the characters' voices")).toHaveAttribute('aria-pressed', 'true');
+
+    await audio.click();
+    await expect(audio).toHaveClass(/\bactive\b/);
+    await expect
+      .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pw-preferences') ?? '{}')))
+      .toEqual(expect.objectContaining({ audio: true, sfx: true, voices: true }));
+  });
 });

@@ -133,7 +133,7 @@ export class AudioPlayerLayerComponent implements OnInit, OnChanges, AfterViewIn
     this.handle = { id: this.id, pause: () => this.pause(), keepPlaying: () => this.layer?.keepPlaying === true };
     this.playback?.register(this.handle);
     this.subs.add(
-      this.engine.masterMuted$.subscribe((muted) => {
+      this.engine.mediaMuted$.subscribe((muted) => {
         if (this.audioEl) this.audioEl.muted = muted;
       })
     );
@@ -209,7 +209,7 @@ export class AudioPlayerLayerComponent implements OnInit, OnChanges, AfterViewIn
     // Moved here within the same task: a playing element does not pause.
     host.appendChild(audio);
     for (const [type, fn] of this.listeners) audio.addEventListener(type, fn);
-    audio.muted = this.engine.isMasterMuted();
+    audio.muted = this.engine.isMediaMuted();
     this.audioEl = audio;
     if (!audio.paused) {
       this.playing = true;

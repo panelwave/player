@@ -146,6 +146,7 @@ describe('PlayerShellComponent stage mode', () => {
       'setMasterVolume',
       'setRoleVolume',
       'setMasterMuted',
+      'setMediaMuted',
       'setRoleMuted',
       'setRoleDuck',
       'stopAll',

@@ -5,8 +5,8 @@
 
 import { Injectable, inject } from '@angular/core';
 import { HeldAssetsService } from './held-assets.service';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { distinctUntilChanged } from 'rxjs/operators';
+import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs/operators';
 import type { SequenceAudioTrack } from '../types';
 
 /**
@@ -145,6 +145,8 @@ export class AudioEngineService {
 
   /** Master mute flag (independent of the master volume). */
   private readonly masterMutedSubject = new BehaviorSubject<boolean>(false);
+  /** Mute flag for the sound outside the buses (video, audio widgets), see {@link setMediaMuted}. */
+  private readonly mediaMutedSubject = new BehaviorSubject<boolean>(false);
   /** Per-bus duck factors by source (1 = none), see {@link setRoleDuck}. */
   private readonly duckFactors = new Map<AudioRole, Map<string, number>>();
 
@@ -156,12 +158,24 @@ export class AudioEngineService {
   private levelSamples?: Float32Array<ArrayBuffer>;
 
   /**
-   * Master mute state. Video layers follow this too, so the toolbar's Audio
-   * toggle silences the whole player, not only the WebAudio buses.
+   * Master mute state: everything is silent, the buses and the sound outside
+   * them (see {@link mediaMuted$}). The reader's toolbar does not use it; a
+   * live reading does (stage mode's *All muted*).
    */
   readonly masterMuted$: Observable<boolean> = this.masterMutedSubject
     .asObservable()
     .pipe(distinctUntilChanged());
+
+  /**
+   * Whether the sound that plays outside the buses — video layers, the video
+   * modal, audio-player widgets, each through its own media element — is
+   * muted: by the master mute or by {@link setMediaMuted} (the reader's Audio
+   * toggle). Those elements follow this, not the bus mutes.
+   */
+  readonly mediaMuted$: Observable<boolean> = combineLatest([this.masterMutedSubject, this.mediaMutedSubject]).pipe(
+    map(([master, media]) => master || media),
+    distinctUntilChanged()
+  );
 
   /**
    * Autoplay allowed flag
@@ -424,6 +438,25 @@ export class AudioEngineService {
    */
   isMasterMuted(): boolean {
     return this.masterMutedSubject.value;
+  }
+
+  /**
+   * Mute/unmute the sound outside the buses (video layers, the video modal,
+   * audio-player widgets) without touching the buses. The reader's Audio
+   * toggle sets it together with the music and ambient buses, so sound
+   * effects, voices and spoken descriptions keep their own toggles.
+   */
+  setMediaMuted(muted: boolean): void {
+    if (this.mediaMutedSubject.value !== muted) {
+      this.mediaMutedSubject.next(muted);
+    }
+  }
+
+  /**
+   * Whether the sound outside the buses is muted (master mute or {@link setMediaMuted}).
+   */
+  isMediaMuted(): boolean {
+    return this.masterMutedSubject.value || this.mediaMutedSubject.value;
   }
 
   /**
