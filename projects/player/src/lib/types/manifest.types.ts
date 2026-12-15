@@ -641,6 +641,19 @@ export interface OutputPreset {
 
   /** Default camera move for edges without an explicit cameraMove (schema 1.4+). */
   defaultCameraMove?: CameraMove;
+
+  /**
+   * Offer vertical scroll view (schema 1.20+, default false). Read from the
+   * preset of the screen's home format (`mobile-portrait` on phones,
+   * `tablet-portrait` on tablets), whatever page sequence is active.
+   */
+  scrollView?: boolean;
+
+  /** Vertical scroll view (schema 1.20+): gap between panels as a share of the strip width, 0–0.5 (default 0.05). */
+  scrollGap?: number;
+
+  /** Vertical scroll view (schema 1.20+): the view a new reader starts in (default `ask`). */
+  startView?: 'ask' | 'page' | 'scroll';
 }
 
 /**
