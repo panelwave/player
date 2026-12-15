@@ -25,6 +25,7 @@ import { PanelDescriptionService } from '../../services/panel-description.servic
 import type { PanelWaveManifest, PlayerViewChange } from '../../types';
 import type { ScrollViewController } from '../../services/scroll-view.controller';
 import { PlayerStateService } from '../../services/player-state.service';
+import { loadScrollView } from '../../utils/scroll-loader';
 
 const VH = 800;
 const placements = (ids: string[]) => ids.map((panelId, i) => ({ panelId, x: i * 0.5, y: 0, w: 0.5, h: 1 }));
@@ -76,6 +77,10 @@ const buildManifest = (startView: 'ask' | 'page' | 'scroll' = 'ask'): PanelWaveM
   }) as unknown as PanelWaveManifest;
 
 describe('PlayerShellComponent vertical scroll view', () => {
+  // The strip's chunk (T7) is here before the specs run; opening without it is covered in E2E.
+  beforeAll(async () => {
+    await loadScrollView();
+  });
   let shell: PlayerShellComponent;
   let width: jasmine.Spy;
   let height: jasmine.Spy;

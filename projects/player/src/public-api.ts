@@ -359,3 +359,31 @@ export {
   type IframeUrlVerdict,
 } from './lib/utils/widget-utils';
 export * from './lib/player.component';
+
+// ---------------------------------------------------------------------------
+// Internal: shared with the lazy vertical-scroll-view chunk (format 1.20).
+// The bundler can import across chunks only what the entry exports; these
+// ɵ-prefixed names are not part of the public API and may change in any
+// release.
+// ---------------------------------------------------------------------------
+export {
+  quantizeTargetWidth as ɵquantizeTargetWidth,
+  selectImageVariantForWidth as ɵselectImageVariantForWidth,
+} from './lib/utils/image-variant-utils';
+export { resolvePanelBorder as ɵresolvePanelBorder } from './lib/utils/panel-border';
+export {
+  footnoteInsetPx as ɵfootnoteInsetPx,
+  layerAltTextFor as ɵlayerAltTextFor,
+  pickLocalizedText as ɵpickLocalizedText,
+} from './lib/utils/panel-body-utils';
+export { mainImageLayerId as ɵmainImageLayerId } from './lib/utils/panel-description-utils';
+export { FootnoteViewCache as ɵFootnoteViewCache } from './lib/utils/footnote-view';
+export { footnoteMarkSize as ɵfootnoteMarkSize } from './lib/utils/footnote-marks';
+export { footnoteText as ɵfootnoteText } from './lib/components/overlays/footnote-marks/footnote-marks.component';
+export { LayerRendererComponent as ɵLayerRendererComponent } from './lib/components/layer-renderer/layer-renderer.component';
+export { PanelBorderComponent as ɵPanelBorderComponent } from './lib/components/panel-border/panel-border.component';
+export { LockedPanelComponent as ɵLockedPanelComponent } from './lib/components/locked-panel/locked-panel.component';
+export { PanelAnimationDirective as ɵPanelAnimationDirective } from './lib/directives/panel-animation.directive';
+export { artworkLetteringScale as ɵartworkLetteringScale } from './lib/utils/balloon-config';
+export { knownArtworkAspect as ɵknownArtworkAspect } from './lib/utils/layer-reference';
+export { isChapterEndPanel as ɵisChapterEndPanel } from './lib/utils/reading-order';

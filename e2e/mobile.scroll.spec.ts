@@ -427,3 +427,24 @@ test.describe('scroll view accessibility (Block J)', () => {
     await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['key'])).toBe('p002#1');
   });
 });
+
+test.describe('lazy chunk (Block J, T7)', () => {
+  test('a phone fetches the strip once scroll view is offered, before the reader picks it', async ({ page }) => {
+    const found: string[] = [];
+    page.on('response', async (response) => {
+      if (!/\.js(\?|$)/.test(response.url())) return;
+      const body = await response.text().catch(() => '');
+      if (body.includes('pw-scroll-scroller')) found.push('strip');
+      if (body.includes('pw-vp-backdrop')) found.push('sheet');
+    });
+    await stubExternalImages(page);
+    await stubManifest(page, { ...scrollManifest(12), settings: { outputPresets: { 'mobile-portrait': { scrollView: true } } } });
+    await page.goto('/');
+    await expect(page.getByRole('dialog', { name: 'How do you want to read?' })).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => found).toContain('sheet');
+    // Prefetched while the sheet asks: Vertical scroll opens without a further download.
+    await expect.poll(() => found).toContain('strip');
+    await page.getByRole('button', { name: 'Vertical scroll' }).click();
+    await expect(current(page)).toHaveAttribute('data-key', 'p001#1');
+  });
+});

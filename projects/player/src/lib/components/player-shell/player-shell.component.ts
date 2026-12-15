@@ -105,7 +105,8 @@ import {
   ScrollStopCardComponent,
   type ScrollChoiceRow,
 } from '../scroll-view/scroll-cards.component';
-import { ScrollViewController, type ScrollStripContext } from '../../services/scroll-view.controller';
+import type { ScrollViewController, ScrollStripContext } from '../../services/scroll-view.controller';
+import { loadScrollView, scrollKit } from '../../utils/scroll-loader';
 import type { ScrollChoiceOption, ScrollPathItem, ScrollPathSource } from '../../utils/scroll-path';
 import {
   scrollDeviceClass,
@@ -114,7 +115,7 @@ import {
   type ScrollViewHostMode,
   type ScrollViewOffer,
 } from '../../utils/scroll-device';
-import { scrollOpeningView } from '../../utils/scroll-opening';
+import { scrollOpeningView, type OpeningViewResult } from '../../utils/scroll-opening';
 import { clearViewPromptDismissals, recordViewPromptDismissal, viewPromptAllowed } from '../../utils/view-prompt';
 import { CanvasStageComponent } from '../canvas-stage/canvas-stage.component';
 import { CanvasCameraService, CameraState } from '../../services/canvas-camera.service';
@@ -857,7 +858,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   private readonly stripGates = new Map<string, PaywallGate | null>();
   private readonly stripFootnoteMemo = new Map<string, ReadonlyMap<string, readonly ResolvedFootnote[]> | null>();
   private readonly stripRowsMemo = new Map<string, { item: ScrollPathItem; locale: string; rows: ScrollChoiceRow[] }>();
-  @ViewChild(ScrollViewComponent) private scrollViewComponent?: ScrollViewComponent;
+  // By template reference, not by class: the strip is a lazy chunk (`@defer`, concept T7).
+  @ViewChild('strip') private scrollViewComponent?: ScrollViewComponent;
   /** Autoplay was on when scroll view opened: it comes back when the reader leaves it. */
   private autoplayBeforeScroll = false;
   /** Where a resumed scroll-view bookmark starts inside its panel. */
@@ -866,6 +868,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   viewPromptDue = false;
   /** The device class scroll view was last offered for (`none` on desktops). */
   private scrollDevice: ScrollDeviceClass = 'none';
+  /** A switch to scroll view waiting for its chunk (`changeView`); any other switch cancels it. */
+  private scrollKitWaiting: { source: PlayerViewChange['source'] } | null = null;
   private availableViewsMemo: { key: string; value: ViewMode[] } | null = null;
   private readingOrderMemo: { chapter: Chapter; order: string[] } | null = null;
 
@@ -1763,6 +1767,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    */
   ngOnInit(): void {
     this.initialized = true;
+    // A reader who chose scroll view, or a link to it: fetch the strip while the manifest loads (T7).
+    if (this.initialViewMode === 'scroll' || this.viewModeOverride === 'scroll' || this.rememberedReadingView() === 'scroll') {
+      loadScrollView().catch(() => undefined);
+    }
     this.toolbarVisible = this.showToolbar;
     this.themeService.attach(this.host.nativeElement);
     this.themeService.setOverride(this.themeOverride);
@@ -2271,6 +2279,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         this.warmBehindCover();
       }
       const panelLink = linked && !linkedPage && !!panelChapterId;
+      // Opening in scroll view: wait for its chunk (fetched since the offer was known, T7).
+      if (this.openingView(panelLink ? 'panel' : 'page', linkedPage?.page).view === 'scroll') {
+        await loadScrollView().catch(() => undefined);
+      }
       this.enterInitialView(panelLink ? 'panel' : 'page', linkedPage?.page);
       this.initialViewDone = true;
       this.sendSessionStart();
@@ -3393,7 +3405,22 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** Switch the view and report it (`viewChange`). */
   changeView(mode: ViewMode, source: PlayerViewChange['source']): void {
     const from = this.viewMode;
+    this.scrollKitWaiting = null;
     if (from === mode || this.stageActive) return;
+    // Scroll view before its chunk arrived (a tap right after opening): switch once it is here.
+    if (mode === 'scroll' && !scrollKit()) {
+      const waiting = (this.scrollKitWaiting = { source });
+      loadScrollView().then(
+        () => {
+          if (this.scrollKitWaiting !== waiting) return;
+          this.changeView('scroll', source);
+        },
+        () => {
+          if (this.scrollKitWaiting === waiting) this.scrollKitWaiting = null;
+        }
+      );
+      return;
+    }
     this.setViewMode(mode);
     if (this.viewMode !== from) {
       this.viewChange.emit({ from, to: this.viewMode, source });
@@ -3499,6 +3526,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     const excluded = !manifest || this.stageActive || isPrintRender();
     this.scrollOffer = excluded ? null : scrollViewOffer(manifest?.settings?.outputPresets, device, mode);
     this.scrollViewAvailable = !!this.scrollOffer;
+    // Offered here: fetch the chunk now, so a switch later is instant (T7).
+    if (this.scrollViewAvailable) loadScrollView().catch(() => undefined);
     if (!this.scrollViewAvailable && this.viewMode === 'scroll') {
       this.changeView('panel', 'host');
     }
@@ -3558,7 +3587,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * cover with the cover item. Autoplay is suspended while it is open.
    */
   private enterScrollView(options: { offset?: number } = {}): void {
-    if (!this.scrollOffer || !this.currentChapter || this.viewMode === 'scroll') return;
+    if (!this.scrollOffer || !this.currentChapter || this.viewMode === 'scroll' || !scrollKit()) return;
     const pageStart = this.viewMode === 'page' && this.currentPage ? this.firstPanelIdOf(this.currentPage) : undefined;
     const panelId = pageStart ?? this.getCurrentPanelId();
     if (!panelId) return;
@@ -3591,7 +3620,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** A new strip at a panel (the path from the chapter's entry above it, §7.5). */
   private startStrip(chapterId: string, panelId: string, options: { cover?: boolean; offset?: number } = {}): void {
     this.disposeStrip();
-    const controller = new ScrollViewController(this.scrollSource(), () => this.variableStore.clone(), this.scrollContext());
+    const kit = scrollKit();
+    if (!kit) return;
+    const controller = new kit.ScrollViewController(this.scrollSource(), () => this.variableStore.clone(), this.scrollContext());
     controller.start(chapterId, panelId, { cover: options.cover, divider: !options.cover, fromEntry: true, offset: options.offset });
     const subscription = new Subscription();
     subscription.add(controller.commits$.subscribe((items) => this.onStripCommits(items)));
@@ -5335,11 +5366,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * view mode keep theirs. Behind the cover the page sequence waits until
    * the cover is left.
    */
-  private enterInitialView(fallback: 'page' | 'panel', page?: Page): void {
-    // On stage the step mode decides: panel steps start in panel view.
+  /** Which view the work opens in (format 1.20, concept §10.3). */
+  private openingView(fallback: 'page' | 'panel', page?: Page): OpeningViewResult {
     const stageSteps = this.stageContext.settings?.steps;
-    // Vertical scroll view (format 1.20, concept §10.3).
-    const opening = scrollOpeningView({
+    return scrollOpeningView({
       offered: this.scrollViewAvailable,
       fallback,
       named: this.initialViewMode ?? (this.viewModeOverride === 'scroll' ? 'scroll' : null),
@@ -5350,11 +5380,18 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       remembered: this.rememberedReadingView(),
       startView: this.scrollOffer?.preset?.startView,
     });
+  }
+
+  private enterInitialView(fallback: 'page' | 'panel', page?: Page): void {
+    // On stage the step mode decides: panel steps start in panel view.
+    const stageSteps = this.stageContext.settings?.steps;
+    const opening = this.openingView(fallback, page);
     // The sheet asks on phones and tablets only, not where a host switches scroll view on for a desktop (§10.1).
     this.viewPromptDue = opening.ask && this.viewPrompt && this.scrollDevice !== 'none' && viewPromptAllowed();
     const offset = this.resumeScrollOffset;
     this.resumeScrollOffset = undefined;
-    if (opening.view === 'scroll') {
+    // Without its chunk (offline, a failed fetch) the work opens as it would without scroll view.
+    if (opening.view === 'scroll' && scrollKit()) {
       this.enterScrollView({ offset });
       return;
     }

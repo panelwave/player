@@ -107,7 +107,10 @@
 
       <!-- Vertical scroll view (format 1.20) -->
       @if (!stageWaiting && viewMode === 'scroll' && scrollController) {
+        <!-- The strip and its cards come from a lazy chunk (concept T7), fetched once scroll view is offered. -->
+        @defer (on immediate) {
         <pw-scroll-view
+          #strip
           [controller]="scrollController"
           [locale]="locale"
           [rtl]="footnotesRtl"
@@ -177,6 +180,7 @@
             }
           </ng-template>
         </pw-scroll-view>
+        }
         <div class="pw-scroll-progress" aria-hidden="true">
           <div class="pw-scroll-progress-fill" [style.transform]="'scaleX(' + scrollProgress + ')'"></div>
         </div>
@@ -400,10 +404,12 @@
 
       <!-- First-visit sheet: page or vertical scroll view (format 1.20) -->
       @if (viewPromptVisible) {
+        @defer (on immediate) {
         <pw-view-prompt
           [reducedMotion]="motionReduced"
           (pick)="onViewPromptPick($event)"
           (dismiss)="onViewPromptDismiss()" />
+        }
       }
 
       @if (notesVisible) {
