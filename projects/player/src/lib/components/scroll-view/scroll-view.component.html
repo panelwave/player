@@ -44,6 +44,9 @@
           <div pwScrollMeasure [class]="'pw-scroll-card pw-scroll-card-' + m.item.kind" role="article">
             @if (m.item.kind === 'chapter') {
               <h2 class="pw-scroll-chapter-title">{{ chapterTitle(m.item) }}</h2>
+            } @else if (m.item.kind === 'cover' && coverUrl) {
+              <img class="pw-scroll-cover-image" [src]="coverUrl" [attr.srcset]="coverSrcset || null"
+                   [attr.sizes]="coverSizes || null" [alt]="label" fetchpriority="high" />
             }
           </div>
         }

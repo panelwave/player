@@ -187,6 +187,17 @@ describe('ScrollViewComponent', () => {
     expect(scroller().scrollTop).toBe(top2 + 60);
   });
 
+  it('opens a strip that starts mid-chapter at its start panel (the height is written before scrolling)', async () => {
+    setup([linear('c1', 'p', 60)], ['c1', 'p1']);
+    controller.start('c1', 'p20', { fromEntry: true });
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(controller.startTop()).toBeGreaterThan(VH);
+    expect(scroller().scrollTop).toBe(controller.startTop());
+    expect(controller.currentItem()?.key).toBe('p20#1');
+  });
+
   it('prepends the previous chapter when scrolling stops at the top, keeping the place', async () => {
     setup([linear('c0', 'a', 3), linear('c1', 'p', 40)], ['c1', 'p1']);
     await scrollTo(0);

@@ -309,6 +309,33 @@ a.toolbar-btn {
   font-weight: 600;
 }
 
+/* View menu (three or more views) */
+.view-menu {
+  /* Fixed in the bar (its transform makes it the containing block), so the
+     sideways-scrolling .toolbar does not clip the menu; left is set per open. */
+  position: fixed;
+  bottom: 100%;
+  width: 220px;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+}
+
+.view-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.view-menu-label {
+  flex: 1;
+}
+
+.view-menu-check {
+  display: inline-flex;
+}
+
 /* Autoplay controls */
 .autoplay-controls {
   display: flex;

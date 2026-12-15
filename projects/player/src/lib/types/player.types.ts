@@ -119,9 +119,18 @@ export interface PlayerState {
 }
 
 /**
- * View mode
+ * View mode. `scroll` (format 1.20): the vertical scroll strip — host code
+ * with an exhaustive switch over view modes needs the new case.
  */
-export type ViewMode = 'page' | 'panel' | 'canvas';
+export type ViewMode = 'page' | 'panel' | 'canvas' | 'scroll';
+
+/** The reader (or the host) switched the view — the shell's `viewChange` output. */
+export interface PlayerViewChange {
+  from: ViewMode;
+  to: ViewMode;
+  /** `prompt`: the first-visit sheet; `menu`: the toolbar; `link`: a link's view; `host`: an input. */
+  source: 'prompt' | 'menu' | 'link' | 'host';
+}
 
 /**
  * Viewport state

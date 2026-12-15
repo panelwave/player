@@ -132,6 +132,15 @@ export class ScrollViewController {
   /** Artwork aspects learnt from loaded images (panels without dimensions), by panel id. */
   private readonly loadedAspect = new Map<string, number>();
 
+  /** Where the viewport's top starts inside the start item (share of its height). */
+  private startOffset = 0;
+  /**
+   * The target of the last jump (opening, a view switch, J/K, a link): it is
+   * the current item while the strip rests where the jump put it, also when
+   * it is shorter than the reading line's 40 % (the line would already be in
+   * the next panel). Leaving that position hands back to the reading line.
+   */
+  private pinned: { key: string; index: number; offset: number; arrived: boolean } | null = null;
   private lastScrollTop: number | null = null;
   private lastScrollTs = 0;
   private chromeTravel = 0;
@@ -172,8 +181,15 @@ export class ScrollViewController {
   // Building the strip
   // ---------------------------------------------------------------------------
 
-  /** Start a new strip at a panel (see {@link ScrollPathWalker.begin}). The start item is current and committed. */
-  start(chapterId: string, panelId: string, options: ScrollBeginOptions = {}): void {
+  /**
+   * Start a new strip at a panel (see {@link ScrollPathWalker.begin}). The
+   * start item is current and committed. `offset`: where the viewport's top
+   * starts inside it, as a share of its height (a bookmark).
+   */
+  start(chapterId: string, panelId: string, options: ScrollBeginOptions & { offset?: number } = {}): void {
+    this.startOffset = Math.min(1, Math.max(0, options.offset ?? 0));
+    this.lastScrollTop = null;
+    this.chromeTravel = 0;
     this.walker = new ScrollPathWalker(this.source, this.simulation());
     const { onPath } = this.walker.begin(chapterId, panelId, options);
     this.onPath.set(onPath);
@@ -186,7 +202,15 @@ export class ScrollViewController {
     this.relayout();
     const start = this.lastPanelIndex(items.length - 1);
     this.current.set(options.cover ? this.firstPanelIndex() : start);
+    this.pinned = null;
+    if (!options.cover) this.pin(start, this.startOffset);
     this.generation.update((g) => g + 1);
+  }
+
+  /** A jump to `index` (its top at the viewport's top, plus `offset` of its height): see {@link pinned}. */
+  pin(index: number, offset = 0): void {
+    const item = this.items()[index];
+    this.pinned = item?.kind === 'panel' ? { key: item.key, index, offset, arrived: false } : null;
   }
 
   /** The index the strip should open at: the start panel (or the cover). */
@@ -195,6 +219,40 @@ export class ScrollViewController {
     if (items[0]?.kind === 'cover') return 0;
     const index = this.current();
     return index >= 0 ? index : 0;
+  }
+
+  /** The scroll position the strip opens at: the start item's top (plus the start offset). */
+  startTop(): number {
+    const index = this.startIndex();
+    if (index < 0 || index >= this.layout.length) return 0;
+    return this.layout.topOf(index) + (this.items()[index]?.kind === 'panel' ? this.layout.heightOf(index) * this.startOffset : 0);
+  }
+
+  /** Where the viewport's top is inside the current panel, as a share of its height (bookmarks). */
+  offsetAt(scrollTop: number): number {
+    const index = this.current();
+    const height = index >= 0 ? this.layout.heightOf(index) : 0;
+    if (!(height > 0)) return 0;
+    return Math.min(1, Math.max(0, (scrollTop - this.layout.topOf(index)) / height));
+  }
+
+  /** The panel item showing `panelId` nearest the current item (forward first); -1 when none. */
+  indexOfPanel(panelId: string): number {
+    const items = this.items();
+    const from = Math.max(0, this.current());
+    for (let i = from; i < items.length; i++) if (items[i].kind === 'panel' && items[i].panelId === panelId) return i;
+    for (let i = from - 1; i >= 0; i--) if (items[i].kind === 'panel' && items[i].panelId === panelId) return i;
+    return -1;
+  }
+
+  /** The panel item after (`1`) or before (`-1`) the current one; else the strip's last / first item; -1 when none. */
+  adjacentIndex(direction: 1 | -1): number {
+    const items = this.items();
+    const from = this.current();
+    for (let i = from + direction; i >= 0 && i < items.length; i += direction) if (items[i].kind === 'panel') return i;
+    if (direction > 0 && items.length && from < items.length - 1) return items.length - 1;
+    if (direction < 0 && from > 0) return 0;
+    return -1;
   }
 
   /** New context (a language switch: localized images can change size). Call {@link relayout} after. */
@@ -504,9 +562,12 @@ export class ScrollViewController {
   }
 
   private updateCurrent(scrollTop: number, viewportHeight: number): void {
-    const line = this.layout.itemAt(scrollReadingLine(scrollTop, viewportHeight));
-    if (line < 0) return;
-    const index = this.lastPanelIndex(line);
+    let index = this.pinnedIndex(scrollTop, viewportHeight);
+    if (index === null) {
+      const line = this.layout.itemAt(scrollReadingLine(scrollTop, viewportHeight));
+      if (line < 0) return;
+      index = this.lastPanelIndex(line);
+    }
     if (index < 0 || index === this.current()) return;
     this.current.set(index);
     const items = this.items();
@@ -517,6 +578,27 @@ export class ScrollViewController {
     }
     this.currentChange$.next(items[index]);
     if (this.settled()) this.settle$.next(items[index]);
+  }
+
+  /** The pinned jump target while the strip rests at its position, else null (and the pin ends once left). */
+  private pinnedIndex(scrollTop: number, viewportHeight: number): number | null {
+    const pin = this.pinned;
+    if (!pin) return null;
+    if (this.keyList[pin.index] !== pin.key) pin.index = this.indexOfKey(pin.key);
+    if (pin.index < 0) {
+      this.pinned = null;
+      return null;
+    }
+    const wanted = this.layout.topOf(pin.index) + this.layout.heightOf(pin.index) * pin.offset;
+    // Near the end the strip cannot scroll that far: its lowest position counts.
+    const top = Math.min(wanted, Math.max(0, this.layout.totalHeight - viewportHeight));
+    if (Math.abs(scrollTop - top) <= 2) {
+      pin.arrived = true;
+      return pin.index;
+    }
+    // On the way there (smooth scrolling) the reading line decides; once left, the pin ends.
+    if (pin.arrived) this.pinned = null;
+    return null;
   }
 
   private updateSeen(scrollTop: number, viewportHeight: number, now: number): number | null {

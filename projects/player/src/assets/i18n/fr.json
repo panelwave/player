@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Vue",
     "view_toggle": "Basculer entre l’affichage par page et par case",
+    "view_menu": "Choisir l’affichage",
+    "view_page": "Affichage par page",
+    "view_panel": "Affichage par case",
+    "view_scroll": "Défilement vertical",
+    "view_canvas": "Affichage canevas",
     "language": "Langue",
     "select_language": "Choisir la langue",
     "speech": "Bulles",

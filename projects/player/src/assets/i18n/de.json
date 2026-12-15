@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Ansicht",
     "view_toggle": "Zwischen Seiten- und Panelansicht wechseln",
+    "view_menu": "Ansicht wählen",
+    "view_page": "Seitenansicht",
+    "view_panel": "Panelansicht",
+    "view_scroll": "Vertikale Scrollansicht",
+    "view_canvas": "Canvas-Ansicht",
     "language": "Sprache",
     "select_language": "Sprache auswählen",
     "speech": "Sprache",

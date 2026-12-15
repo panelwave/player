@@ -35,7 +35,7 @@
       }
 
       <!-- Viewport (panel / page view); on stage not before Start -->
-      @if (!coverVisible && !stageWaiting && viewMode !== 'canvas') {
+      @if (!coverVisible && !stageWaiting && viewMode !== 'canvas' && viewMode !== 'scroll') {
         <pw-viewport
           [transition]="displayTransition"
           [panel]="effectivePanel || currentPanel"
@@ -105,14 +105,40 @@
         </pw-canvas-stage>
       }
 
+      <!-- Vertical scroll view (format 1.20) -->
+      @if (!stageWaiting && viewMode === 'scroll' && scrollController) {
+        <pw-scroll-view
+          [controller]="scrollController"
+          [locale]="locale"
+          [rtl]="footnotesRtl"
+          [speechEnabled]="shownSpeech"
+          [reducedMotion]="motionReduced"
+          [variableContext]="variableContext"
+          [workBalloonConfig]="manifestBalloonConfig"
+          [characters]="manifestCharacters"
+          [preload]="manifestPreloadSettings"
+          [label]="workTitle"
+          [coverUrl]="coverUrl"
+          [coverSrcset]="coverSrcset"
+          [coverSizes]="coverSizes"
+          (panelTap)="onStripTap()"
+          (hotspotActivate)="onStripHotspot($event)"
+          (lockedActivate)="onStripLocked($event)">
+        </pw-scroll-view>
+        <div class="pw-scroll-progress" aria-hidden="true">
+          <div class="pw-scroll-progress-fill" [style.transform]="'scaleX(' + scrollProgress + ')'"></div>
+        </div>
+      }
+
       <!-- Reader chrome: never on stage (live readings) -->
       @if (!stageActive) {
       <!-- Full Toolbar -->
       <pw-toolbar
-        [visible]="toolbarVisible"
+        [visible]="toolbarVisible && !scrollChromeHidden"
         [locale]="locale"
         [availableLocales]="availableLocales"
         [viewMode]="viewMode"
+        [availableViews]="availableViews"
         [pageViewAvailable]="pageViewAvailable"
         [speechEnabled]="speechEnabled"
         [audioEnabled]="audioEnabled"
@@ -139,6 +165,7 @@
         [fullscreenAvailable]="fullscreenOffered"
         (toggleFullscreen)="toggleFullscreen()"
         (toggleView)="onToggleView()"
+        (selectView)="onSelectView($event)"
         (localeChange)="onLocaleChange($event)"
         (toggleSpeech)="onToggleSpeech()"
         (toggleAudio)="onToggleAudio()"
@@ -188,7 +215,7 @@
       }
 
       <!-- PanelWave icon: opens the toolbar -->
-      @if (!toolbarVisible && !stageActive) {
+      @if (!toolbarVisible && !stageActive && !scrollChromeHidden) {
         <button
           class="floating-icon"
           type="button"

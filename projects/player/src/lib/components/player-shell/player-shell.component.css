@@ -350,3 +350,27 @@
     transform: none;
   }
 }
+
+/* Vertical scroll view: the strip fills the content area; a 2 px line shows the place in the chapter. */
+pw-scroll-view {
+  position: absolute;
+  inset: 0;
+}
+
+.pw-scroll-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.pw-scroll-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--pw-theme-accent, rgba(255, 255, 255, 0.85));
+  transform-origin: left center;
+  transition: transform 0.2s ease;
+}

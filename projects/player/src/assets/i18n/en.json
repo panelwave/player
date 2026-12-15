@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "View",
     "view_toggle": "Toggle between page and panel view",
+    "view_menu": "Choose a view",
+    "view_page": "Page view",
+    "view_panel": "Panel view",
+    "view_scroll": "Vertical scroll view",
+    "view_canvas": "Canvas view",
     "language": "Language",
     "select_language": "Select language",
     "speech": "Speech",

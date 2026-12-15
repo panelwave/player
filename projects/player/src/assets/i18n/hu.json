@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Nézet",
     "view_toggle": "Váltás oldal- és képkockanézet között",
+    "view_menu": "Nézet kiválasztása",
+    "view_page": "Oldalnézet",
+    "view_panel": "Képkockanézet",
+    "view_scroll": "Függőleges görgetés",
+    "view_canvas": "Vászonnézet",
     "language": "Nyelv",
     "select_language": "Nyelv kiválasztása",
     "speech": "Buborékok",

@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Exibição",
     "view_toggle": "Alternar entre a visualização por página e por quadro",
+    "view_menu": "Escolher exibição",
+    "view_page": "Visualização por página",
+    "view_panel": "Visualização por quadro",
+    "view_scroll": "Rolagem vertical",
+    "view_canvas": "Visualização em canvas",
     "language": "Idioma",
     "select_language": "Escolher idioma",
     "speech": "Balões",

@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Görünüm",
     "view_toggle": "Sayfa ve panel görünümü arasında geçiş yap",
+    "view_menu": "Görünüm seç",
+    "view_page": "Sayfa görünümü",
+    "view_panel": "Panel görünümü",
+    "view_scroll": "Dikey kaydırma görünümü",
+    "view_canvas": "Tuval görünümü",
     "language": "Dil",
     "select_language": "Dil seç",
     "speech": "Balonlar",

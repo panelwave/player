@@ -86,6 +86,10 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   @Input() preload: PreloadSettings | null = null;
   /** Accessible name of the strip (the work's title). */
   @Input() label = '';
+  /** The cover image (the cover item); `srcset` / `sizes` as the shell's cover. */
+  @Input() coverUrl = '';
+  @Input() coverSrcset = '';
+  @Input() coverSizes = '';
 
   @Output() hotspotActivate = new EventEmitter<ScrollHotspotEvent>();
   @Output() lockedActivate = new EventEmitter<ScrollPathItem>();
@@ -245,14 +249,32 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
     this.panelTap.emit(item);
   }
 
+  /** The scroll position (bookmarks). */
+  get scrollTop(): number {
+    return this.scrollerRef.nativeElement.scrollTop;
+  }
+
   /** Scroll so the item's top is at the viewport's top (navigation, *Start of the chapter*). */
   scrollToIndex(index: number, behavior: ScrollBehavior = 'auto'): void {
     const scroller = this.scrollerRef.nativeElement;
     const top = this.controller.layout.topOf(index);
     if (!Number.isFinite(top)) return;
+    this.controller.pin(index);
+    this.syncStripHeight();
     if (behavior === 'auto') scroller.scrollTop = top;
     else scroller.scrollTo({ top, behavior });
     this.tick();
+  }
+
+  /**
+   * Write the strip's height to the DOM now: the binding follows only at the
+   * next change detection, and until then the browser clamps a scroll
+   * position below the old height (a strip that starts mid-chapter would
+   * open at its top).
+   */
+  private syncStripHeight(): void {
+    const strip = this.scrollerRef.nativeElement.firstElementChild as HTMLElement | null;
+    if (strip) strip.style.height = `${this.controller.layout.totalHeight}px`;
   }
 
   // ---------------------------------------------------------------------------
@@ -263,7 +285,11 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
     const scroller = this.scrollerRef.nativeElement;
     this.controller.setContainerWidth(scroller.clientWidth);
     this.controller.fill(0, this.viewportHeight(), this.minPanelsAhead());
-    this.scrollToIndex(this.controller.startIndex());
+    const top = this.controller.startTop();
+    this.controller.fill(top, this.viewportHeight(), this.minPanelsAhead());
+    this.syncStripHeight();
+    scroller.scrollTop = top;
+    this.tick();
   }
 
   private onScroll(): void {
@@ -378,7 +404,10 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
     const anchor = this.controller.anchor(scroller.scrollTop, vh);
     this.zone.run(() => change());
     const top = anchor ? this.controller.scrollTopFor(anchor, vh) : null;
-    if (top !== null) scroller.scrollTop = top;
+    if (top !== null) {
+      this.syncStripHeight();
+      scroller.scrollTop = top;
+    }
     this.tick();
   }
 

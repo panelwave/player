@@ -2,18 +2,42 @@
   <div #bar class="toolbar">
     <!-- Left section: View and navigation controls -->
     <div class="toolbar-section toolbar-left">
-      <!-- View toggle (page/panel) -->
-      <button
-        class="toolbar-btn"
-        [class.disabled]="!pageViewAvailable"
-        [disabled]="!pageViewAvailable"
-        type="button"
-        [attr.aria-label]="'toolbar.view_toggle' | translate"
-        [attr.title]="'toolbar.view_toggle' | translate"
-        (click)="onToggleView()">
-        <span class="btn-icon"><pw-icon [name]="viewMode === 'page' ? 'lucideLayoutGrid' : viewMode === 'canvas' ? 'lucideGlobe' : 'lucideSquare'" /></span>
-        <span class="btn-label">{{ 'toolbar.view' | translate }}</span>
-      </button>
+      <!-- View toggle (two views) or view menu (three or more) -->
+      <div class="toolbar-dropdown view-dropdown">
+        <button
+          class="toolbar-btn view-btn"
+          [class.disabled]="!viewSwitchOffered"
+          [disabled]="!viewSwitchOffered"
+          type="button"
+          [attr.aria-label]="(viewMenuOffered ? 'toolbar.view_menu' : 'toolbar.view_toggle') | translate"
+          [attr.title]="(viewMenuOffered ? 'toolbar.view_menu' : 'toolbar.view_toggle') | translate"
+          [attr.aria-haspopup]="viewMenuOffered ? 'menu' : null"
+          [attr.aria-expanded]="viewMenuOffered ? viewMenuOpen : null"
+          (click)="onToggleView()">
+          <span class="btn-icon"><pw-icon [name]="viewIcon(viewMode)" /></span>
+          <span class="btn-label">{{ 'toolbar.view' | translate }}</span>
+        </button>
+        @if (viewMenuOpen && viewMenuOffered) {
+          <div class="dropdown-menu view-menu" role="menu" [style.left.px]="viewMenuLeft">
+            @for (mode of availableViews; track mode) {
+              <button
+                class="dropdown-item view-menu-item"
+                [class.active]="mode === viewMode"
+                type="button"
+                role="menuitemradio"
+                [attr.aria-checked]="mode === viewMode"
+                [attr.data-view]="mode"
+                (click)="onSelectView(mode)">
+                <span class="btn-icon"><pw-icon [name]="viewIcon(mode)" /></span>
+                <span class="view-menu-label">{{ viewLabel(mode) | translate }}</span>
+                @if (mode === viewMode) {
+                  <span class="view-menu-check"><pw-icon name="lucideCheck" /></span>
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
 
       <!-- Fullscreen / back to the browser view -->
       @if (fullscreenAvailable) {
@@ -136,7 +160,8 @@
         </button>
       }
 
-      <!-- Autoplay control -->
+      <!-- Autoplay control (not in scroll view: the reader scrolls) -->
+      @if (viewMode !== 'scroll') {
       <div class="toolbar-dropdown">
         <button
           class="toolbar-btn toggle-btn autoplay-btn"
@@ -190,8 +215,10 @@
           </div>
         }
       </div>
+      }
 
-      <!-- Thumbnails toggle -->
+      <!-- Thumbnails toggle (not in scroll view) -->
+      @if (viewMode !== 'scroll') {
       <button
         class="toolbar-btn toggle-btn"
         [class.active]="thumbnailsVisible"
@@ -203,6 +230,7 @@
         <span class="btn-icon"><pw-icon name="lucideImages" /></span>
         <span class="btn-label">{{ 'toolbar.thumbs' | translate }}</span>
       </button>
+      }
     </div>
 
     <!-- Right section: Navigation and info controls -->

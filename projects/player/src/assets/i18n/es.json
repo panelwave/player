@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Vista",
     "view_toggle": "Cambiar entre vista de página y vista de viñeta",
+    "view_menu": "Elegir vista",
+    "view_page": "Vista de página",
+    "view_panel": "Vista de viñeta",
+    "view_scroll": "Vista de desplazamiento vertical",
+    "view_canvas": "Vista de lienzo",
     "language": "Idioma",
     "select_language": "Elegir idioma",
     "speech": "Globos",

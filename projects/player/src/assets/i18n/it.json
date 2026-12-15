@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Vista",
     "view_toggle": "Alterna tra vista pagina e vista vignetta",
+    "view_menu": "Scegli la vista",
+    "view_page": "Vista pagina",
+    "view_panel": "Vista vignetta",
+    "view_scroll": "Vista a scorrimento verticale",
+    "view_canvas": "Vista tela",
     "language": "Lingua",
     "select_language": "Scegli la lingua",
     "speech": "Nuvolette",

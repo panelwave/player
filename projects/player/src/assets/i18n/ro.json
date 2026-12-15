@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Vizualizare",
     "view_toggle": "Comută între vizualizarea pe pagini și pe cadre",
+    "view_menu": "Alege vizualizarea",
+    "view_page": "Vizualizare pe pagini",
+    "view_panel": "Vizualizare pe cadre",
+    "view_scroll": "Derulare verticală",
+    "view_canvas": "Vizualizare canvas",
     "language": "Limbă",
     "select_language": "Alege limba",
     "speech": "Baloane",

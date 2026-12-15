@@ -315,6 +315,40 @@ describe('ScrollViewController', () => {
     expect(controller.items().length).toBeGreaterThan(4);
   });
 
+  it('keeps a jump target current while the strip rests there, even when it is shorter than the reading line', () => {
+    // A 2000 px viewport puts the reading line 800 px down: two panels below a panel's top.
+    const tall = 2000;
+    const controller = create([linear('c1', 'p', 30)], ['c1', 'p5']);
+    controller.fill(0, tall);
+    const top = controller.startTop();
+    controller.update(top, tall, 0);
+    expect(controller.currentItem()?.panelId).toBe('p5');
+    // Leaving the position hands back to the reading line, and coming back does not pin again.
+    controller.update(top + 10, tall, 100);
+    expect(controller.currentItem()?.panelId).toBe('p6');
+    controller.update(top, tall, 200);
+    expect(controller.currentItem()?.panelId).toBe('p6');
+
+    // A jump: on the way the reading line decides, at the target the target is current.
+    const target = controller.layout.topOf(10);
+    controller.fill(target, tall);
+    controller.pin(10);
+    controller.update(target / 2, tall, 300);
+    expect(controller.current()).not.toBe(10);
+    controller.update(target, tall, 400);
+    expect(controller.current()).toBe(10);
+  });
+
+  it('keeps the pin on its item when the previous chapter is prepended', () => {
+    const controller = create([linear('c0', 'a', 3), linear('c1', 'p', 20)], ['c1', 'p3']);
+    controller.fill(0, 2000);
+    controller.prependPrevious();
+    const index = controller.indexOfKey('p3#1');
+    expect(index).toBeGreaterThan(0);
+    controller.update(controller.layout.topOf(index), 2000, 0);
+    expect(controller.currentItem()?.key).toBe('p3#1');
+  });
+
   it('bumps the generation on start', () => {
     const controller = create([linear('c1', 'p', 3)]);
     const generation = controller.generation();

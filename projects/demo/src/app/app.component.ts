@@ -99,8 +99,11 @@ export class AppComponent implements OnInit, OnDestroy {
   /** Host's `muted`: applied through the shell's master audio toggle once it is ready. */
   muted?: boolean;
 
-  /** View to open in (`?view=panel|page` or the embed config's `initialViewMode`); default: the shell's. */
-  initialViewMode?: 'page' | 'panel';
+  /** View to open in (`?view=panel|page|scroll` or the embed config's `initialViewMode`); default: the shell's. */
+  initialViewMode?: 'page' | 'panel' | 'scroll';
+
+  /** Vertical scroll view (`?scrollView=on|off`; default `auto`: phones and tablets where the work offers it). */
+  scrollView: 'auto' | 'on' | 'off' = 'auto';
 
   /** Position a shared link opens (`?page=` / `?panel=`), as in the reader; where the reader reopens after a stage. */
   start = parseLocationSearch(window.location.search);
@@ -329,8 +332,12 @@ export class AppComponent implements OnInit, OnDestroy {
     const params = new URLSearchParams(window.location.search);
     this.devToolsOpen = params.get('devtools') === '1';
     const view = params.get('view');
-    if (view === 'panel' || view === 'page') {
+    if (view === 'panel' || view === 'page' || view === 'scroll') {
       this.initialViewMode = view;
+    }
+    const scrollView = params.get('scrollView');
+    if (scrollView === 'on' || scrollView === 'off') {
+      this.scrollView = scrollView;
     }
     const device = params.get('device');
     if (device && this.devices.some((d) => d.id === device)) {

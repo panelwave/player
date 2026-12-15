@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Weergave",
     "view_toggle": "Wisselen tussen pagina- en plaatjesweergave",
+    "view_menu": "Weergave kiezen",
+    "view_page": "Paginaweergave",
+    "view_panel": "Plaatjesweergave",
+    "view_scroll": "Verticaal scrollen",
+    "view_canvas": "Canvasweergave",
     "language": "Taal",
     "select_language": "Taal kiezen",
     "speech": "Ballonnen",

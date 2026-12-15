@@ -31,6 +31,11 @@ describe('ToolbarComponent', () => {
     translate.setTranslation('en', {
       toolbar: {
         view_toggle: 'Toggle view',
+        view_menu: 'Choose a view',
+        view_page: 'Page view',
+        view_panel: 'Panel view',
+        view_scroll: 'Vertical scroll view',
+        view_canvas: 'Canvas view',
         view: 'View',
         select_language: 'Language',
         speech_toggle: 'Toggle speech',
@@ -154,6 +159,84 @@ describe('ToolbarComponent', () => {
       expect(iconName('Toggle view')).toBe('lucideLayoutGrid');
       set({ viewMode: 'canvas' });
       expect(iconName('Toggle view')).toBe('lucideGlobe');
+    });
+  });
+
+  describe('view menu (three or more views)', () => {
+    const items = (): HTMLButtonElement[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('.view-menu-item')) as HTMLButtonElement[];
+
+    it('two views keep the plain toggle', () => {
+      set({ availableViews: ['page', 'panel'], viewMode: 'panel' });
+      const spy = jasmine.createSpy('toggleView');
+      component.toggleView.subscribe(spy);
+      btn('Toggle view')?.click();
+      fixture.detectChanges();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(items().length).toBe(0);
+    });
+
+    it('a single view disables the button', () => {
+      set({ availableViews: ['panel'], pageViewAvailable: true });
+      expect((btn('Toggle view') as HTMLButtonElement).disabled).toBeTrue();
+    });
+
+    it('opens a menu listing each view with the current one checked', () => {
+      set({ availableViews: ['page', 'panel', 'scroll'], viewMode: 'scroll' });
+      const b = btn('Choose a view') as HTMLButtonElement;
+      expect(b.getAttribute('aria-haspopup')).toBe('menu');
+      expect(b.getAttribute('aria-expanded')).toBe('false');
+      expect(iconName('Choose a view')).toBe('lucideGalleryVertical');
+      b.click();
+      fixture.detectChanges();
+      expect(b.getAttribute('aria-expanded')).toBe('true');
+      expect(items().map((i) => i.dataset['view'])).toEqual(['page', 'panel', 'scroll']);
+      expect(items().map((i) => i.textContent?.trim())).toEqual(['Page view', 'Panel view', 'Vertical scroll view']);
+      expect(items().map((i) => i.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true']);
+    });
+
+    it('choosing a view emits selectView and closes the menu; the current view emits nothing', () => {
+      set({ availableViews: ['page', 'panel', 'scroll', 'canvas'], viewMode: 'page' });
+      const select = jasmine.createSpy('selectView');
+      const toggle = jasmine.createSpy('toggleView');
+      component.selectView.subscribe(select);
+      component.toggleView.subscribe(toggle);
+      btn('Choose a view')?.click();
+      fixture.detectChanges();
+      items()[0].click();
+      fixture.detectChanges();
+      expect(select).not.toHaveBeenCalled();
+      expect(items().length).toBe(0);
+      btn('Choose a view')?.click();
+      fixture.detectChanges();
+      items()[2].click();
+      fixture.detectChanges();
+      expect(select).toHaveBeenCalledOnceWith('scroll');
+      expect(toggle).not.toHaveBeenCalled();
+      expect(items().length).toBe(0);
+    });
+
+    it('closes on Escape, on an outside pointerdown and when the toolbar hides', () => {
+      set({ availableViews: ['page', 'panel', 'scroll'], visible: true });
+      const open = (): void => {
+        btn('Choose a view')?.click();
+        fixture.detectChanges();
+        expect(items().length).toBe(3);
+      };
+      open();
+      items()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(items().length).toBe(0);
+      expect(document.activeElement).toBe(btn('Choose a view'));
+
+      open();
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(items().length).toBe(0);
+
+      open();
+      set({ visible: false });
+      expect(items().length).toBe(0);
     });
   });
 

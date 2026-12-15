@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Widok",
     "view_toggle": "Przełącz między widokiem strony a widokiem kadru",
+    "view_menu": "Wybierz widok",
+    "view_page": "Widok strony",
+    "view_panel": "Widok kadru",
+    "view_scroll": "Przewijanie pionowe",
+    "view_canvas": "Widok płótna",
     "language": "Język",
     "select_language": "Wybierz język",
     "speech": "Dymki",
