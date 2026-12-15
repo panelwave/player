@@ -281,6 +281,7 @@ Markup contract:
 | `data-aspect` | `16/9` | CSS aspect ratio of the box; CMS derives it from the work's page format. |
 | `data-locale`, `data-toolbar` (`true`), `data-cover` (`false`), `data-seconds-per-panel` | — | Passed through as URL params. |
 | `data-channel`, `data-track` (`0` = privacy mode), `data-purchase-ui` (`in_place` \| `link_out` \| `hidden`), `data-theme` (`light` \| `dark`), `data-sandbox`, `data-allow` (iframe attributes) | — | Loader 2.0, embed protocol 4: see [EMBEDDING.md](EMBEDDING.md). |
+| `data-view` | — | Loader 2.1: `page`, `panel` or `scroll` → `view=` in the frame URL. Only `scroll` offers vertical scroll view in a frame ([SCROLL_VIEW.md](SCROLL_VIEW.md)); `mount({ view })` does the same. |
 | `data-max-live` | `3` | v1.1: how many iframes stay mounted; farther ones return to the poster (state lost, acceptable for linear learning content; bookmark/variables persist via localStorage anyway). |
 
 Loader behaviour:

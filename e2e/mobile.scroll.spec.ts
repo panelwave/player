@@ -333,6 +333,9 @@ test.describe('first-visit sheet (Block I)', () => {
 
   test('a swipe down dismisses the sheet', async ({ page }) => {
     await open(page);
+    // The sheet slides in (0.25 s); measure it once it has settled, or the swipe starts below it.
+    await expect(sheet(page)).toBeVisible();
+    await page.locator('.pw-vp-sheet').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const box = (await page.locator('.pw-vp-sheet').boundingBox())!;
     const x = box.x + box.width / 2;
     const y = box.y + 20;

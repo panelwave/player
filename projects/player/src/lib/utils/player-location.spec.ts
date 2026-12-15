@@ -1,6 +1,15 @@
-import { locationUrl, parseLocationSearch } from './player-location';
+import { locationUrl, parseLinkedView, parseLocationSearch } from './player-location';
 
 describe('player location URLs', () => {
+  it('parseLinkedView accepts page, panel and scroll only', () => {
+    expect(parseLinkedView('scroll')).toBe('scroll');
+    expect(parseLinkedView('page')).toBe('page');
+    expect(parseLinkedView('panel')).toBe('panel');
+    expect(parseLinkedView('canvas')).toBeUndefined();
+    expect(parseLinkedView(null)).toBeUndefined();
+    expect(parseLinkedView(3)).toBeUndefined();
+  });
+
   describe('parseLocationSearch', () => {
     it('reads a page or a panel link', () => {
       expect(parseLocationSearch('?page=pg-D3')).toEqual({ pageId: 'pg-D3' });

@@ -9,7 +9,7 @@
  * purchase UI / theme options and the embed protocol 4 port handshake.
  */
 
-export const LOADER_VERSION = '2.0.0';
+export const LOADER_VERSION = '2.1.0';
 
 /** `eager`: mount at once · `lazy`: when near the viewport · `auto`: first eager, rest lazy · `click`: on tap. */
 export type LoadingStrategy = 'eager' | 'lazy' | 'auto' | 'click';
@@ -53,6 +53,12 @@ export interface EmbedElementOptions {
   sandbox?: string;
   /** 2.0: iframe permissions policy; absent = `autoplay; fullscreen`. */
   allow?: string;
+  /**
+   * The view to open in (`data-view`, `view=`): `page`, `panel` or `scroll`.
+   * Only `scroll` offers vertical scroll view in a frame; without it the
+   * framed player never shows the strip.
+   */
+  view?: 'page' | 'panel' | 'scroll';
 }
 
 export type OptionsResult = { ok: true; options: EmbedElementOptions } | { ok: false; error: string };
@@ -114,6 +120,7 @@ export function readOptions(get: (name: string) => string | null): OptionsResult
   const sandboxRaw = get('sandbox');
   const sandbox = sandboxRaw === null ? null : sandboxRaw.trim().split(/\s+/).filter(Boolean).join(' ');
   const allow = (get('allow') ?? '').trim();
+  const view = (get('view') ?? '').trim();
   return {
     ok: true,
     options: {
@@ -136,6 +143,7 @@ export function readOptions(get: (name: string) => string | null): OptionsResult
       exclusiveAudio: flag(get('exclusive-audio'), false),
       ...(sandbox !== null && SANDBOX_RE.test(sandbox) ? { sandbox } : {}),
       ...(allow && allow.length <= 500 && ALLOW_RE.test(allow) ? { allow } : {}),
+      ...(view === 'page' || view === 'panel' || view === 'scroll' ? { view } : {}),
     },
   };
 }
@@ -153,7 +161,8 @@ export function frameOrigin(src: string, baseHref: string): string | null {
 /**
  * The iframe URL: the player page plus the embed parameters (`embed=1`,
  * `origin`, `chapter`, `autoplay`, `toolbar`, `cover`, `lang`, `spp`; 2.0:
- * `ch`, `track`, `pui`, `bridge`). Existing query parameters of `src` are kept.
+ * `ch`, `track`, `pui`, `bridge`; 2.1: `view`). Existing query parameters of
+ * `src` are kept.
  */
 export function buildFrameUrl(options: EmbedElementOptions, baseHref: string, hostOrigin: string | null, nonce?: string): string {
   const url = new URL(options.src, baseHref);
@@ -172,6 +181,7 @@ export function buildFrameUrl(options: EmbedElementOptions, baseHref: string, ho
   params.set('cover', options.cover ? '1' : '0');
   if (options.locale) params.set('lang', options.locale);
   if (options.secondsPerPanel) params.set('spp', String(options.secondsPerPanel));
+  if (options.view) params.set('view', options.view);
   return url.toString();
 }
 
@@ -244,6 +254,8 @@ export interface MountOptions {
   /** Initial box shape until the player reports its own (`resize`), e.g. `3/4`. */
   aspect?: string;
   secondsPerPanel?: number;
+  /** The view to open in; `scroll` offers vertical scroll view in the frame. */
+  view?: 'page' | 'panel' | 'scroll';
   /**
    * iframe attributes a host must enforce (e.g. from a reader registry): `sandbox` tokens and the
    * permissions policy. Applied before the frame loads. The player needs at least
@@ -274,6 +286,7 @@ export function fromMountOptions(o: MountOptions): OptionsResult {
     'seconds-per-panel': o.secondsPerPanel === undefined ? null : String(o.secondsPerPanel),
     sandbox: str(o.frame?.sandbox),
     allow: str(o.frame?.allow),
+    view: str(o.view),
   };
   return readOptions((name) => map[name] ?? null);
 }

@@ -80,7 +80,7 @@ objects: `panelChange` → `{ panelId, previousPanelId, chapterId }`,
   chapterId: string | null,
   pageId: string | null,            // page view only
   panelId: string | null,
-  viewMode: 'cover' | 'panel' | 'page' | 'canvas' | null,
+  viewMode: 'cover' | 'panel' | 'page' | 'canvas' | 'scroll' | null,
   locale: string,
   entitlements: string[] | null,    // the host's tokens as last given
   variables: { [key]: value },      // flat context: global + session + persistent + current chapter/page
@@ -126,7 +126,8 @@ unused copy) and `preloadStatus` from `PreloadService.getQueueStatus()`.
   autoplay?, muted?, viewMode?, pageFormat?, secondsPerPanel?, showCover?, reducedMotion?,
   initialPanelId?, initialViewMode?, restart?,
   chapterScope?, showToolbar?,         // v2
-  resume?, purchaseUi?, hostFullscreen? // v4
+  resume?, purchaseUi?, hostFullscreen?, // v4
+  scrollView?                          // v4, additive (vertical scroll view)
 } }
 ```
 
@@ -146,12 +147,13 @@ only updates the settings (and the seed for the first load).
 |-----|-------------|---------|
 | `autoplay` | `autoplay` | live (toggles autoplay) |
 | `muted` | — (`setAudioEnabled(!muted)`) | live, and again on every `ready`: the host's flag wins over the work default and the stored preference |
-| `viewMode` (`auto`/`panel`/`canvas`) | `viewModeOverride` | live |
+| `viewMode` (`auto`/`panel`/`canvas`/`scroll`) | `viewModeOverride` | live; `scroll` switches to vertical scroll view and offers it (unless `scrollView` is `off`) |
+| `scrollView` (`auto`/`on`/`off`, additive in v4) | `scrollView` | live: where vertical scroll view is offered. A framed player starts with `off` unless the host names `scroll` (`viewMode`, `initialViewMode`, `view=scroll` in the frame URL). See [SCROLL_VIEW.md](SCROLL_VIEW.md#hosts). |
 | `pageFormat` (id or `auto`) | `pageFormat` | live (page view re-picks the page set) |
 | `secondsPerPanel` | `secondsPerPanel` | live (autoplay re-arms) |
 | `reducedMotion` | `reducedMotion` | live |
 | `showCover` | `showCover` | read at (re)start; `false` additionally drops a cover that is showing. `true` shows again only after `restart`. |
-| `initialPanelId`, `initialViewMode` | `initialPanelId`, `initialViewMode` | restart only (`config` keys, not `setOptions`) |
+| `initialPanelId`, `initialViewMode` (`page`/`panel`/`scroll`) | `initialPanelId`, `initialViewMode` | restart only (`config` keys, not `setOptions`) |
 | `chapterScope` (v2) | `chapterScope` | restart only (`config` key). Reader / standalone take it from the URL. |
 | `showToolbar` (v2) | `showToolbar` | live |
 | `purchaseUi` (v4: `in_place` / `link_out` / `hidden`) | `purchaseUi` | live |

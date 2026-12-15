@@ -71,8 +71,14 @@ export const EMBED_ERROR_LIMIT = 20;
 export interface EmbedOptions {
   autoplay?: boolean;
   muted?: boolean;
-  /** 'auto' | 'panel' | 'canvas' — the shell's `viewModeOverride`. */
+  /** 'auto' | 'panel' | 'canvas' | 'scroll' — the shell's `viewModeOverride` (`scroll` also offers scroll view). */
   viewMode?: string;
+  /**
+   * 'auto' | 'on' | 'off' — the shell's `scrollView` (vertical scroll view).
+   * Embeds default to `off` unless the host names `scroll` as a view
+   * (`viewMode`, `initialViewMode`, `view=scroll`).
+   */
+  scrollView?: string;
   /** Page format id or 'auto' — the shell's `pageFormat`. */
   pageFormat?: string;
   secondsPerPanel?: number;
@@ -132,7 +138,7 @@ export interface EmbedConfigData extends EmbedOptions {
   entitlements?: string[];
   /** Position to open at (restart only). */
   initialPanelId?: string;
-  /** View to open in (restart only). */
+  /** View to open in: 'page' | 'panel' | 'scroll' (restart only). */
   initialViewMode?: string;
   /** Play only this chapter (restart only, v2). */
   chapterScope?: string;
@@ -196,7 +202,7 @@ export interface EmbedStateSnapshot {
   chapterId: string | null;
   pageId: string | null;
   panelId: string | null;
-  /** 'cover' | 'panel' | 'page' | 'canvas', null before the shell exists. */
+  /** 'cover' | 'panel' | 'page' | 'canvas' | 'scroll', null before the shell exists. */
   viewMode: string | null;
   locale: string;
   /** The host's entitlement tokens as last given; null = anonymous reader. */

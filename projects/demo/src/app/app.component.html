@@ -93,7 +93,7 @@
             [initialVariables]="initialVariables"
             [viewModeOverride]="viewModeOverride"
             [initialViewMode]="initialViewMode"
-            [scrollView]="scrollView"
+            [scrollView]="shellScrollView"
             [viewPrompt]="!embedMode"
             [initialPageId]="start.pageId"
             [initialPanelId]="initialPanelId"
@@ -137,6 +137,8 @@
         (debugOverlayChange)="debugOverlay = $event"
         [stage]="!!stage"
         (stageChange)="setStage($event)"
+        [scroll]="devScroll"
+        (scrollChange)="setDevScroll($event)"
         (clearEvents)="events = []" />
     }
   </div>

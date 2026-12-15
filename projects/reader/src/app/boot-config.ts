@@ -5,10 +5,12 @@ import {
   parseChannelKey,
   parseChapterRef,
   parseEmbedFlag,
+  parseLinkedView,
   parseListingId,
   parsePurchaseUi,
   parseSecondsPerPanel,
   parseStageOptions,
+  type LinkedView,
   type PurchaseUiPolicy,
   type StageOptions,
 } from 'player';
@@ -60,6 +62,13 @@ export interface ReaderEmbedOptions {
    * reader server or the URL, and `motion=`, `loop=`, `role=` from the URL.
    */
   stage?: StageOptions;
+  /**
+   * The view to open in (`view=page|panel|scroll`), from the reader server or
+   * the URL. Embedded, `scroll` is also what offers vertical scroll view at
+   * all (P15 of the scroll-view concept): a frame without it never shows the
+   * strip or the first-visit sheet.
+   */
+  view?: LinkedView;
 }
 
 /** The URL parameters of stage mode (`parseStageOptions`). */
@@ -116,6 +125,8 @@ export function readEmbedOptions(win: Window): ReaderEmbedOptions {
   }
   const stage = parseStageOptions(stageParams);
   if (stage) out.stage = stage;
+  const view = parseLinkedView(injected['view']) ?? parseLinkedView(params.get('view'));
+  if (view) out.view = view;
   return out;
 }
 

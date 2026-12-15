@@ -42,6 +42,11 @@ export const LOCATION_PARAMS = { page: 'page', panel: 'panel', view: 'view' } as
 
 const LINKED_VIEWS: ReadonlySet<string> = new Set(['page', 'panel', 'scroll']);
 
+/** A view a link, a host option or an embed parameter names (`page`, `panel`, `scroll`), else undefined. */
+export function parseLinkedView(value: unknown): LinkedView | undefined {
+  return typeof value === 'string' && LINKED_VIEWS.has(value) ? (value as LinkedView) : undefined;
+}
+
 /** Ids are schema Identifiers: anything else in the URL is ignored. */
 const IDENTIFIER = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,199}$/;
 
@@ -56,8 +61,8 @@ export function parseLocationSearch(search: string): { pageId?: string; panelId?
   if (IDENTIFIER.test(pageId)) {
     return { pageId };
   }
-  const named = params.get(LOCATION_PARAMS.view) ?? '';
-  const view = LINKED_VIEWS.has(named) ? { view: named as LinkedView } : {};
+  const named = parseLinkedView(params.get(LOCATION_PARAMS.view));
+  const view = named ? { view: named } : {};
   const panelId = params.get(LOCATION_PARAMS.panel) ?? '';
   if (IDENTIFIER.test(panelId)) {
     return { panelId, ...view };

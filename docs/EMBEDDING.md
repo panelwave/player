@@ -47,6 +47,7 @@ with it and hands you typed events.
 | `resume` | `{ panelId, variables? }`: continue there once the player is ready. |
 | `autoplay`, `toolbar`, `cover`, `secondsPerPanel` | Player options as in the declarative form. |
 | `aspect` | Box shape until the player reports its own (`resize`), e.g. `3/4`. |
+| `view` | Loader 2.1: `page`, `panel` or `scroll`, the view to open in. A frame offers vertical scroll view only with `scroll` (or `setOptions({ viewMode: 'scroll' })` / `setOptions({ scrollView: 'on' })` later) and never shows the first-visit sheet — see [SCROLL_VIEW.md](SCROLL_VIEW.md). Declarative: `data-view`. |
 | `frame` | `{ sandbox?, allow? }`: iframe attributes your platform must enforce, e.g. from a reader registry. Set before the frame loads. The player needs at least `allow-scripts allow-same-origin`; `allow` defaults to `autoplay; fullscreen`. Declarative: `data-sandbox`, `data-allow`. |
 
 ## The handle
@@ -58,7 +59,7 @@ with it and hands you typed events.
 | `setLocale(locale)`, `setTheme('light' \| 'dark' \| theme)` | Live. |
 | `setPrivacy({ tracking })` | Analytics on or off, e.g. after your consent banner. |
 | `restore({ panelId, variables })` | Continue at a position. |
-| `setOptions({ autoplay, muted, showToolbar, purchaseUi, … })` | Live player options. |
+| `setOptions({ autoplay, muted, showToolbar, purchaseUi, viewMode, scrollView, … })` | Live player options. |
 | `purchaseHandled(productId?)` | You took over a purchase after `paywallAction`. |
 | `getState()` | Promise of the player's state snapshot. |
 | `frame`, `transport` | The iframe, and `'port'` / `'window'` / `'none'`. |

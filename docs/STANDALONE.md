@@ -45,10 +45,12 @@ Config (`PANELWAVE_CONFIG` / `panelwave.config.json`), all optional:
 | `showCover` | `true` | Open on the work's cover |
 | `showToolbar` | `true` | Show the reader toolbar |
 | `pageFormat` | chosen by screen size | Page format to show, e.g. `a4-portrait` (used when the work has pages in it) |
-| `viewMode` | page view when the work has pages | Start in `page` or `panel` view |
+| `view` (or `viewMode`) | the player's rule | Start in `page`, `panel` or `scroll` view (`scroll` where vertical scroll view is offered). `?view=` in the page URL wins; a `?page=` link opens page view. |
+| `scrollView` | `auto` | Vertical scroll view: `auto` (phones and tablets where the work offers it), `on` (any screen), `off`. In a frame (`?embed=1`) it is `off` unless the URL says `view=scroll`. See [SCROLL_VIEW.md](SCROLL_VIEW.md). |
+| `viewPrompt` | `true` (`false` in a frame) | The first-visit sheet that asks a phone reader for page or scroll view |
 | `reducedMotion` | `false` (or the OS setting) | Hold animations at their end state, no autoplay |
 | `chapters` | — | Per-chapter embed defaults `{ autoplay?, poster? }`, keyed by chapter id or uuid (see below) |
-| `print` | `false` | Static print render: implies no cover, no toolbar, page view and reduced motion, and adds the class `pw-print` to `<html>` for a print stylesheet. The CMS PDF export prints every page this way. |
+| `print` | `false` | Static print render: implies no cover, no toolbar, page view (never scroll view) and reduced motion, and adds the class `pw-print` to `<html>` for a print stylesheet. The CMS PDF export prints every page this way. |
 | `printOptions` | — | Only with `print`: how content widgets print — `{ widgets: 'qr' \| 'card' \| 'hide', linkBase: '<reader URL>', attachments: { '<file id>': <page> } }`, see [CONTENT_WIDGETS.md](CONTENT_WIDGETS.md#print-renders). |
 | `stage` | — | Stage mode for live readings: `true` or stage options (`StageOptions`, e.g. `{ "steps": "pages", "endCard": { "url": "<reader URL>" } }`) — see below. Never with `print`. |
 

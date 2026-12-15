@@ -26,10 +26,12 @@ it into a complete reading experience:
 
 - **Graph navigation:** branching and conditional paths, back/forward history,
   resume from the last position, per-edge transitions.
-- **Three view modes:** the work's authored **pages** (one page sequence per
+- **Four view modes:** the work's authored **pages** (one page sequence per
   output format, picked to suit the screen), classic one-panel-at-a-time
-  reading, or an **infinite canvas** where panels sit on a 2D stage and the
-  camera pans and zooms between them.
+  reading, an **infinite canvas** where panels sit on a 2D stage and the
+  camera pans and zooms between them, and on phones a **vertical scroll**
+  strip of full-width panels (format 1.20) with a first-visit sheet that asks
+  which way to read.
 - **Shareable positions:** the reading position is a URL (`?page=` /
   `?panel=`), so readers can bookmark and share a page or a panel.
 - **Layered panels:** image, video, text, audio and plugin layers, with
@@ -208,7 +210,7 @@ You can also pass a manifest object instead of a URL: `[manifest]="manifest"`
 | `locale` | `LocaleCode` | `'en-US'` | Initial locale (BCP-47) |
 | `initialChapterId` / `initialPanelId` | `string` | | Start at a specific position (otherwise: bookmark, then chapter entry). A panel opens in panel view; its chapter is looked up if you leave `initialChapterId` out |
 | `initialPageId` | `string` | | Start at a page in page view, e.g. from a `?page=` link. On a screen with another page format, the page showing the same panels opens |
-| `initialViewMode` | `'page' \| 'panel'` | page view when the work has pages | The view to open in |
+| `initialViewMode` | `'page' \| 'panel' \| 'scroll'` | page view when the work has pages | The view to open in (`scroll` where vertical scroll view is offered) |
 | `initialVariables` | `Record<string, unknown>` | | Seed story variables once at start. May set `readOnly` variables, e.g. a verified `user.age` from your account system |
 | `showToolbar` | `boolean` | `false` | Show the reader toolbar |
 | `showCover` | `boolean` | `true` | Open on the work's cover when reading starts at the beginning |
@@ -217,7 +219,9 @@ You can also pass a manifest object instead of a URL: `[manifest]="manifest"`
 | `pauseAutoplayWhenHidden` | `boolean` | `true` | Pause autoplay while the player is mostly off screen or its tab is hidden |
 | `pageFormat` | `'auto' \| OutputFormat` | `'auto'` | Page view's page sequence: `'auto'` picks the authored format that suits the screen, a format id forces one |
 | `reducedMotion` | `boolean` | `false` | Force reduced motion (the OS setting and the reader's preference also apply) |
-| `viewModeOverride` | `'auto' \| 'panel' \| 'canvas'` | `'auto'` | Force panel or infinite-canvas view |
+| `viewModeOverride` | `'auto' \| 'panel' \| 'canvas' \| 'scroll'` | `'auto'` | Force panel, infinite-canvas or vertical scroll view |
+| `scrollView` | `'auto' \| 'on' \| 'off'` | `'auto'` | Vertical scroll view: phones and tablets where the work offers it, any screen, or never. Embeds pass `off` unless the host asks for it |
+| `viewPrompt` | `boolean` | `true` | Allow the first-visit sheet (page or scroll?) on phones and tablets; embeds pass `false` |
 | `chapterScope` | `string` | | Play only this chapter: no jumps out of it, and the table of contents lists only it. Used for chapter embeds |
 | `shareUrl` | `string` | current address | The link the share dialog offers |
 | `themeOverride` | `PwThemeOverride \| null` | | Widget theme on top of the manifest's `ui.theme`; your fields win |
@@ -243,7 +247,8 @@ a new `entitlementSnapshot` re-evaluates the gates, and `locale`,
 | `panelChange` | `PlayerPanelChangeEvent`: `{ panel, chapter, panelId, previousPanelId? }` | The reader moves to a new panel. `panelId` is the panel's key in `chapter.panels` (read the id from here: `panel.id` is optional in the format and usually absent); `previousPanelId` is the panel before it, unset for the first panel after a (re)load |
 | `chapterChange` | `Chapter` | A chapter boundary is crossed |
 | `chapterComplete` | `PlayerChapterCompleteEvent`: `{ chapterId, panelId, isLastChapter }` | The reader reaches the end of a chapter (once per visit) |
-| `locationChange` | `PlayerLocation` | The reading position changes (cover, page, panel or canvas). Keep it in the address bar with `locationUrl()` and read it back with `parseLocationSearch()` |
+| `viewChange` | `PlayerViewChange` | The view changes: `{ from, to, source }`, `source` = `prompt` / `menu` / `link` / `host` |
+| `locationChange` | `PlayerLocation` | The reading position changes (cover, page, panel, canvas or scroll). Keep it in the address bar with `locationUrl()` and read it back with `parseLocationSearch()` |
 | `variableChange` | `{ key, value }` | A story variable changes |
 | `localeChange` | `LocaleCode` | The language is switched |
 | `navigationAttempt` | `{ direction, target?, blocked? }` | Any navigation attempt, allowed or not; `blocked: 'outside-scope'` when a jump would leave `chapterScope` |

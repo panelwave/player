@@ -177,6 +177,8 @@ export {
 // Reading position as a URL (?page= / ?panel=)
 export {
   LOCATION_PARAMS,
+  parseLinkedView,
+  type LinkedView,
   parseLocationSearch,
   locationUrl,
   type PlayerLocation,

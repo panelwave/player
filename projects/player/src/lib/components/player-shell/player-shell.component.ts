@@ -185,6 +185,9 @@ import { stageHotspotChoices, stageSkippedInteractions } from '../../utils/stage
 /** Stage mode: the mouse pointer hides after this long without movement. */
 export const STAGE_CURSOR_IDLE_MS = 2000;
 
+/** `manifestCharacters` of a work without characters (stable identity for OnPush inputs). */
+const NO_CHARACTERS: ManifestCharacter[] = [];
+
 /** Scroll view: a panel current for less than this sends no `dwell_time` (the dashboard's threshold). */
 export const SCROLL_DWELL_MIN_MS = 1000;
 
@@ -3212,17 +3215,27 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * Get current panel ID
    */
   getCurrentPanelId(): string | undefined {
-    if (!this.currentPanel || !this.currentChapter) return undefined;
+    const chapter = this.currentChapter;
+    const current = this.currentPanel;
+    if (!current || !chapter) return undefined;
+    // Templates call this many times per check: remember the last answer
+    // (a scan of a 200-panel chapter showed up in the scroll-view profile).
+    const cached = this.currentPanelIdCache;
+    if (cached && cached.chapter === chapter && cached.panel === current) return cached.id;
 
     // Find the panel ID by searching in the chapter's panels
-    for (const [panelId, panel] of Object.entries(this.currentChapter.panels)) {
-      if (panel === this.currentPanel) {
+    for (const [panelId, panel] of Object.entries(chapter.panels)) {
+      if (panel === current) {
+        this.currentPanelIdCache = { chapter, panel, id: panelId };
         return panelId;
       }
     }
 
     return undefined;
   }
+
+  /** The last `getCurrentPanelId()` answer, by chapter and panel object identity. */
+  private currentPanelIdCache: { chapter: Chapter; panel: Panel; id: string } | null = null;
 
   /**
    * Handle error
@@ -4093,7 +4106,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Manifest characters for speech-bubble styling in canvas view. */
   get manifestCharacters(): ManifestCharacter[] {
-    return this.manifestService.getManifest()?.meta?.characters ?? [];
+    // One shared empty list: a fresh `[]` per check would re-render every OnPush child that takes it.
+    return this.manifestService.getManifest()?.meta?.characters ?? NO_CHARACTERS;
   }
 
   /** Manifest preload settings for the canvas stage's neighbor warming. */

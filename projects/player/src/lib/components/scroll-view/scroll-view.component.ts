@@ -202,6 +202,14 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   private readonly controllerSignal = signal<ScrollViewController | null>(null);
   /** Variant width per item key (physical px): upgrade-only while mounted. */
   private readonly targetWidths = new Map<string, number>();
+  /** `borderOf` per panel object: a stable input keeps the OnPush panel body from re-rendering on every check. */
+  private readonly borders = new WeakMap<object, { work: unknown; border: ResolvedPanelBorder }>();
+  /**
+   * The scroller's height as of the last frame. Templates read this, never
+   * `clientHeight`: a layout read in a template forces a reflow on every
+   * check of every item (the emulated performance pass found it).
+   */
+  private readonly viewportH = signal(0);
   private readonly preloaded = new Set<string>();
   private readonly footnoteViews = new FootnoteViewCache();
   private readonly labels = new Map<string, string>();
@@ -292,8 +300,14 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   }
 
   borderOf(mounted: ScrollMountedItem): ResolvedPanelBorder | null {
-    if (!mounted.item.panel) return null;
-    return resolvePanelBorder(this.manifestService.getManifest()?.settings?.typography?.panel_border_style, mounted.item.panel.border);
+    const panel = mounted.item.panel;
+    if (!panel) return null;
+    const work = this.manifestService.getManifest()?.settings?.typography?.panel_border_style;
+    const cached = this.borders.get(panel);
+    if (cached && cached.work === work) return cached.border;
+    const border = resolvePanelBorder(work, panel.border);
+    this.borders.set(panel, { work, border });
+    return border;
   }
 
   /**
@@ -351,7 +365,7 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
 
   /** Mark size: 2.2 % of the shorter side of the strip as shown (16–26 px), as panel view. */
   footnoteMarkPx(): number {
-    return footnoteMarkSize(Math.min(this.stripWidth(), this.viewportHeight()));
+    return footnoteMarkSize(Math.min(this.stripWidth(), this.viewportH() || this.viewportHeight()));
   }
 
   activeFootnoteOf(item: ScrollPathItem): string | null {
@@ -525,6 +539,7 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
     const scroller = this.scrollerRef.nativeElement;
     const top = scroller.scrollTop;
     const vh = this.viewportHeight();
+    if (vh !== this.viewportH()) this.viewportH.set(vh);
     const controller = this.controller;
     const before = controller.current();
     const beforeActive = controller.active();

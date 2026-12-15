@@ -146,6 +146,13 @@ describe('readEmbedOptions', () => {
     expect(readEmbedOptions(fakeWin('?stage=1&steps=wild&to=%3Cscript%3E'))).toEqual({ stage: {} });
   });
 
+  it('reads the view to open in (vertical scroll view), the server winning over the URL', () => {
+    expect(readEmbedOptions(fakeWin('?panel=p1&view=scroll'))).toEqual({ view: 'scroll' });
+    expect(readEmbedOptions(fakeWin('?view=scroll', { manifestUrl: 'i.json', view: 'page' }))).toEqual({ view: 'page' });
+    expect(readEmbedOptions(fakeWin('?view=canvas'))).toEqual({});
+    expect(readEmbedOptions(fakeWin('', { manifestUrl: 'i.json', view: 'strip' }))).toEqual({});
+  });
+
   it("lets the server's stage values win, the URL fills the rest", () => {
     expect(readEmbedOptions(fakeWin('?steps=pages&motion=none', { manifestUrl: 'i.json', stage: true, steps: 'panels', to: 'p9' }))).toEqual({
       stage: { steps: 'panels', range: { to: { id: 'p9' } }, motion: 'none' },

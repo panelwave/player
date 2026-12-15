@@ -56,6 +56,29 @@ describe('AppComponent (demo)', () => {
     expect(app.device).toBe('phone');
   });
 
+  it("maps the dev tools' Vertical scroll choice to the shell inputs and the address", () => {
+    const original = window.location.href;
+    try {
+      const { app } = create();
+      expect(app.shellScrollView).toBe('auto');
+      expect(app.devScroll).toBe('auto');
+      app.setDevScroll('open');
+      expect(app.viewModeOverride).toBe('scroll');
+      expect(app.shellScrollView).toBe('on');
+      expect(new URL(window.location.href).searchParams.get('scrollView')).toBe('on');
+      app.setDevScroll('offered');
+      expect(app.viewModeOverride).toBe('auto');
+      expect(app.devScroll).toBe('offered');
+      app.setDevScroll('off');
+      expect(app.shellScrollView).toBe('off');
+      app.setDevScroll('auto');
+      expect(app.scrollView).toBeNull();
+      expect(new URL(window.location.href).searchParams.has('scrollView')).toBeFalse();
+    } finally {
+      window.history.replaceState(window.history.state, '', original);
+    }
+  });
+
   it('keeps the event log newest-first and capped', () => {
     const { app } = create();
     for (let i = 0; i < 250; i++) app.log('tick', { i });
@@ -269,6 +292,25 @@ describe('AppComponent embed bridge (protocol v1)', () => {
     expect(app.reducedMotion).toBeTrue();
     expect(app.initialPanelId).toBe('p2');
     expect(app.initialViewMode).toBe('page');
+  });
+
+  it('keeps vertical scroll view off in a frame unless the host names it (P15)', () => {
+    loadWork();
+    expect(app.shellScrollView).toBe('off');
+
+    post({ type: 'config', data: { initialViewMode: 'scroll' } });
+    expect(app.initialViewMode).toBe('scroll');
+    expect(app.shellScrollView).toBe('auto');
+
+    post({ type: 'setOptions', data: { viewMode: 'scroll', scrollView: 'on' } });
+    expect(app.viewModeOverride).toBe('scroll');
+    expect(app.shellScrollView).toBe('on');
+
+    post({ type: 'setOptions', data: { scrollView: 'off' } });
+    expect(app.shellScrollView).toBe('off');
+    post({ type: 'setOptions', data: { scrollView: 'sideways' } });
+    expect(app.scrollView).toBeNull();
+    expect(app.shellScrollView).toBe('auto'); // still asked for by viewMode / initialViewMode
   });
 
   it('keeps the running story on a re-posted config with the same manifest (old consumer) and diffs variables', () => {

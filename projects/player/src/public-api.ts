@@ -135,10 +135,13 @@ export {
   resolvePageBackground,
   LOCATION_PARAMS,
   parseLocationSearch,
+  parseLinkedView,
   locationUrl,
+  type LinkedView,
   type PlayerLocation,
   type PlayerView,
 } from './lib/utils';
+export { parseScrollViewHostMode, type ScrollViewHostMode } from './lib/utils/scroll-device';
 
 // Components
 export { PwIconComponent } from './lib/components/icon/pw-icon.component';

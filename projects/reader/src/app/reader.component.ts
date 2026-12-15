@@ -17,10 +17,12 @@ import {
   TrackingService,
   locationUrl,
   parseLocationSearch,
+  parseScrollViewHostMode,
   type EmbedOptions,
   type PanelWaveManifest,
   type PlayerLocation,
   type PurchaseUiPolicy,
+  type ScrollViewHostMode,
   type StageOptions,
 } from 'player';
 import { STAGE_URL_PARAMS, readBootConfig, readEmbedOptions, stageEndCardUrl, type ReaderBootConfig } from './boot-config';
@@ -29,6 +31,12 @@ import { readRememberedLocale, rememberLocale, startLocale } from './start-local
 import { releaseBootCover, removeBootCover } from './boot-cover';
 
 type State = 'empty' | 'loading' | 'error' | 'ready';
+
+/** While the reader scrolls the strip, the address follows at most once a second (the last position always lands). */
+export const READER_ADDRESS_THROTTLE_MS = 1000;
+
+/** The shell's `viewModeOverride` values a host can set live (`setOptions.viewMode`). */
+type ViewModeOverride = 'auto' | 'panel' | 'canvas' | 'scroll';
 
 /** Origin of the page that opened / frames the reader, from document.referrer. */
 function referrerOrigin(): string | undefined {
@@ -46,8 +54,16 @@ function referrerOrigin(): string | undefined {
  * age part (`forReview`): paid parts open, age gates still ask.
  *
  * The address bar follows the reading position (`?page=` in page view,
- * `?panel=` in panel view, nothing on the cover), so every page and panel
- * has its own URL to bookmark and share; opening such a URL starts there.
+ * `?panel=` in panel view, `?panel=…&view=scroll` in vertical scroll view,
+ * nothing on the cover), so every page and panel has its own URL to bookmark
+ * and share; opening such a URL starts there. While the strip scrolls, the
+ * address is written at most once a second.
+ *
+ * Vertical scroll view: `view=page|panel|scroll` (from the reader server or
+ * the link) names the view to open in; a `?page=` link opens page view.
+ * Embedded, the reader offers scroll view only when the host names it
+ * (`view=scroll`, `setOptions.viewMode` / `scrollView`) and never shows the
+ * first-visit sheet.
  *
  * Embedded (`embed`), it speaks the embed protocol with the framing page
  * (`PlayerEmbedBridge`) and leaves the address bar alone; a `chapter` locks
@@ -107,6 +123,20 @@ export class ReaderComponent implements OnInit, OnDestroy {
   /** Several chapter embeds share the device: each keeps a smaller image cache. */
   readonly imageCacheBudgetMb = this.config.embed && this.chapterScope ? 32 : undefined;
 
+  /** Vertical scroll view: `off` in a frame unless the host names `scroll` (P15); hosts change it live. */
+  readonly scrollView = signal<ScrollViewHostMode>(
+    this.config.embed && this.embedOptions.view !== 'scroll' ? 'off' : 'auto'
+  );
+  /** `setOptions.viewMode` (live). */
+  readonly viewModeOverride = signal<ViewModeOverride>('auto');
+  /** The first-visit sheet (page or scroll view?) belongs to the reader site, never to a frame. */
+  readonly viewPrompt = !this.config.embed;
+  /** The host set `scrollView` itself: a later `viewMode` does not touch it. */
+  private scrollViewSet = false;
+  private addressTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingLocation: PlayerLocation | null = null;
+  private lastAddressWrite = -Infinity;
+
   /** The shell, once mounted: the embed bridge follows it. */
   @ViewChild(PlayerShellComponent)
   set shellRef(shell: PlayerShellComponent | undefined) {
@@ -141,6 +171,13 @@ export class ReaderComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.bridge.disconnect();
+    if (this.addressTimer) clearTimeout(this.addressTimer);
+    this.addressTimer = null;
+  }
+
+  /** The view the shell opens in: what the link or the reader server names; a `?page=` link opens page view. */
+  get initialViewMode(): 'page' | 'panel' | 'scroll' | undefined {
+    return this.start.pageId ? undefined : this.embedOptions.view;
   }
 
   /** Live options from the framing page (`setOptions` / `config`). */
@@ -154,6 +191,17 @@ export class ReaderComponent implements OnInit, OnDestroy {
       this.purchaseUi.set(options.purchaseUi);
     }
     if (typeof options.hostFullscreen === 'boolean') this.hostFullscreen.set(options.hostFullscreen);
+    const scrollView = parseScrollViewHostMode(options.scrollView);
+    if (scrollView) {
+      this.scrollViewSet = true;
+      this.scrollView.set(scrollView);
+    }
+    const viewMode = options.viewMode;
+    if (viewMode === 'auto' || viewMode === 'panel' || viewMode === 'canvas' || viewMode === 'scroll') {
+      // A host that asks for scroll view offers it (unless it switched it off itself).
+      if (viewMode === 'scroll' && !this.scrollViewSet && this.scrollView() === 'off') this.scrollView.set('auto');
+      this.viewModeOverride.set(viewMode);
+    }
   }
 
   load(): void {
@@ -240,11 +288,42 @@ export class ReaderComponent implements OnInit, OnDestroy {
     this.state.set('error');
   }
 
-  /** Keep the address bar on the reading position (no history entry per panel). */
+  /**
+   * Keep the address bar on the reading position (no history entry per
+   * panel). In scroll view at most once a second; the last position is
+   * written when the second is over.
+   */
   onLocationChange(location: PlayerLocation): void {
+    if (location.view !== 'scroll') {
+      this.cancelPendingAddress();
+      this.writeAddress(location);
+      return;
+    }
+    const wait = this.lastAddressWrite + READER_ADDRESS_THROTTLE_MS - Date.now();
+    if (wait <= 0 && !this.addressTimer) {
+      this.writeAddress(location);
+      return;
+    }
+    this.pendingLocation = location;
+    this.addressTimer ??= setTimeout(() => {
+      this.addressTimer = null;
+      const pending = this.pendingLocation;
+      this.pendingLocation = null;
+      if (pending) this.writeAddress(pending);
+    }, Math.max(0, wait));
+  }
+
+  private writeAddress(location: PlayerLocation): void {
+    this.lastAddressWrite = Date.now();
     const next = locationUrl(window.location.href, location);
     if (next !== window.location.href) {
       window.history.replaceState(window.history.state, '', next);
     }
+  }
+
+  private cancelPendingAddress(): void {
+    if (this.addressTimer) clearTimeout(this.addressTimer);
+    this.addressTimer = null;
+    this.pendingLocation = null;
   }
 }

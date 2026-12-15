@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { PaywallService, PlayerShellComponent } from 'player';
-import { ReaderComponent } from './reader.component';
+import { READER_ADDRESS_THROTTLE_MS, ReaderComponent } from './reader.component';
 
 const validManifest = (defaultLocale = 'en-US', extraPanel = {}, rules?: unknown[]) => ({
   panelwave: { version: '1.0.0' },
@@ -241,6 +241,97 @@ describe('ReaderComponent', () => {
       fixture.componentInstance.onLocationChange({ view: 'cover', chapterId: 'c', panelId: 'a' });
       expect(window.location.search).toBe('?embed=1');
       expect(push).not.toHaveBeenCalled();
+    });
+
+    it('writes the scroll position at most once a second, and the last one lands', () => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date(2026, 11, 16, 9));
+      try {
+        window.history.replaceState(null, '', '/team/work');
+        const fixture = setup({ manifestUrl: 'https://x/m.json', embed: false });
+        const reader = fixture.componentInstance;
+        const replace = spyOn(window.history, 'replaceState').and.callThrough();
+
+        reader.onLocationChange({ view: 'scroll', chapterId: 'c', panelId: 'p1' });
+        expect(window.location.search).toBe('?panel=p1&view=scroll');
+        reader.onLocationChange({ view: 'scroll', chapterId: 'c', panelId: 'p2' });
+        reader.onLocationChange({ view: 'scroll', chapterId: 'c', panelId: 'p3' });
+        expect(window.location.search).toBe('?panel=p1&view=scroll');
+        expect(replace).toHaveBeenCalledTimes(1);
+
+        jasmine.clock().tick(READER_ADDRESS_THROTTLE_MS);
+        expect(window.location.search).toBe('?panel=p3&view=scroll');
+        expect(replace).toHaveBeenCalledTimes(2);
+
+        // Leaving the strip writes at once and drops a pending scroll position.
+        reader.onLocationChange({ view: 'scroll', chapterId: 'c', panelId: 'p4' });
+        reader.onLocationChange({ view: 'page', chapterId: 'c', panelId: 'p4', pageId: 'pg-2' });
+        expect(window.location.search).toBe('?page=pg-2');
+        jasmine.clock().tick(READER_ADDRESS_THROTTLE_MS);
+        expect(window.location.search).toBe('?page=pg-2');
+        fixture.destroy();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('opens in the view the link names; a page link opens page view', () => {
+      window.history.replaceState(null, '', '/team/work?panel=p1&view=scroll');
+      const fixture = setup({ manifestUrl: 'https://x/m.json', embed: false });
+      http.expectOne('https://x/m.json').flush(validManifest());
+      fixture.detectChanges();
+      const shell = shellOf(fixture);
+      expect(shell.initialViewMode).toBe('scroll');
+      expect(shell.initialPanelId).toBe('p1');
+      expect(shell.scrollView).toBe('auto');
+      expect(shell.viewPrompt).toBeTrue();
+      fixture.destroy();
+      TestBed.resetTestingModule();
+
+      window.history.replaceState(null, '', '/team/work?page=pg-2');
+      const paged = setup({ manifestUrl: 'https://x/m.json', embed: false, view: 'scroll' });
+      expect(paged.componentInstance.initialViewMode).toBeUndefined();
+    });
+  });
+
+  describe('vertical scroll view in a frame (P15)', () => {
+    it('is off without a view, and the first-visit sheet never shows', () => {
+      const fixture = setup({ manifestUrl: 'https://x/m.json', embed: true });
+      http.expectOne('https://x/m.json').flush(validManifest());
+      fixture.detectChanges();
+      const shell = shellOf(fixture);
+      expect(shell.scrollView).toBe('off');
+      expect(shell.viewPrompt).toBeFalse();
+    });
+
+    it('is offered when the reader server names view=scroll', () => {
+      const fixture = setup({ manifestUrl: 'https://x/m.json', embed: true, view: 'scroll' });
+      http.expectOne('https://x/m.json').flush(validManifest());
+      fixture.detectChanges();
+      const shell = shellOf(fixture);
+      expect(shell.scrollView).toBe('auto');
+      expect(shell.initialViewMode).toBe('scroll');
+      expect(shell.viewPrompt).toBeFalse();
+    });
+
+    it('follows setOptions viewMode and scrollView', () => {
+      const fixture = setup({ manifestUrl: 'https://x/m.json', embed: true, embedOrigin: window.location.origin });
+      http.expectOne('https://x/m.json').flush(validManifest());
+      fixture.detectChanges();
+      const post = (data: unknown) => {
+        window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, data: { type: 'setOptions', data } }));
+        fixture.detectChanges();
+      };
+      post({ viewMode: 'scroll' });
+      expect(shellOf(fixture).viewModeOverride).toBe('scroll');
+      expect(shellOf(fixture).scrollView).toBe('auto');
+      post({ scrollView: 'off', viewMode: 'auto' });
+      expect(shellOf(fixture).scrollView).toBe('off');
+      post({ viewMode: 'scroll' });
+      expect(shellOf(fixture).scrollView).toBe('off'); // the host's own `off` stays
+      post({ scrollView: 'on', viewMode: 'wide' });
+      expect(shellOf(fixture).scrollView).toBe('on');
+      expect(shellOf(fixture).viewModeOverride).toBe('scroll');
     });
   });
 

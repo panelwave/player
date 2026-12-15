@@ -99,6 +99,9 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
    * Whether a post-render scroll to the current panel is already queued
    */
   private scrollQueued = false;
+  /** Inputs changed while the strip was hidden: the items are built when it opens. */
+  private stale = false;
+  private built = false;
 
   /**
    * Chapters with panels
@@ -195,6 +198,13 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
 
     const rebuild =['chapters', 'currentChapterId', 'currentPanelId', 'currentPanelIds', 'lockedPanels', 'coverThumbnail', 'coverCurrent', 'locale'];
     if (rebuild.some((key) => changes[key])) {
+      // Hidden, the items are not rendered: build them when the strip opens
+      // (vertical scroll view changes the current panel on every few frames).
+      this.stale = true;
+    }
+    if (this.stale && (this.visible || !this.built)) {
+      this.stale = false;
+      this.built = true;
       this.buildThumbnailItems();
     }
 

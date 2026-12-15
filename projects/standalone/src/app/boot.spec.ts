@@ -11,6 +11,7 @@ import {
   panelIdFromSearch,
   planBoot,
   stageFromSearch,
+  viewSettings,
 } from './boot';
 
 const manifest = {
@@ -72,10 +73,18 @@ describe('standalone boot', () => {
       expect(normalizeConfig({ pageFormat: 'A4 <x>', viewMode: 'grid', reducedMotion: 'yes' })).toEqual({ locale: undefined, showCover: true, showToolbar: true });
     });
 
+    it('keeps the scroll-view options: view (wins over viewMode), scrollView, viewPrompt', () => {
+      expect(normalizeConfig({ view: 'scroll', viewMode: 'page', scrollView: 'on', viewPrompt: false })).toEqual({
+        locale: undefined, showCover: true, showToolbar: true, viewMode: 'scroll', scrollView: 'on', viewPrompt: false,
+      });
+      expect(normalizeConfig({ viewMode: 'scroll' }).viewMode).toBe('scroll');
+      expect(normalizeConfig({ view: 'strip', scrollView: 'yes', viewPrompt: 1 })).toEqual({ locale: undefined, showCover: true, showToolbar: true });
+    });
+
     it('print implies a static page view without cover or toolbar', () => {
       expect(normalizeConfig({ print: true, showCover: true, showToolbar: true, viewMode: 'panel', pageFormat: 'a4-portrait' })).toEqual({
         locale: undefined, showCover: false, showToolbar: false,
-        pageFormat: 'a4-portrait', viewMode: 'page', reducedMotion: true, print: true,
+        pageFormat: 'a4-portrait', viewMode: 'page', scrollView: 'off', viewPrompt: false, reducedMotion: true, print: true,
       });
       expect(normalizeConfig({ print: 'yes' }).print).toBeUndefined();
     });
@@ -190,6 +199,26 @@ describe('standalone boot', () => {
       expect(embedParamsFromSearch('?chapter=ch-2', config).autoplay).toBeTrue();
       expect(embedParamsFromSearch('?chapter=ch-2&autoplay=0', config).autoplay).toBeFalse();
       expect(embedParamsFromSearch('?chapter=ch-1', config).autoplay).toBeUndefined();
+    });
+
+    it('embedParamsFromSearch reads view=', () => {
+      expect(embedParamsFromSearch('?embed=1&view=scroll', DEFAULT_CONFIG)).toEqual({ embed: true, view: 'scroll' });
+      expect(embedParamsFromSearch('?view=canvas', DEFAULT_CONFIG)).toEqual({ embed: false });
+    });
+
+    it('viewSettings: the URL view wins, a page link opens page view, frames stay off without view=scroll (P15)', () => {
+      const scrollConfig = normalizeConfig({ view: 'scroll', scrollView: 'on' });
+      expect(viewSettings(scrollConfig, { embed: false }, undefined)).toEqual({ initialViewMode: 'scroll', scrollView: 'on', viewPrompt: true });
+      expect(viewSettings(scrollConfig, { embed: false, view: 'panel' }, undefined).initialViewMode).toBe('panel');
+      expect(viewSettings(scrollConfig, { embed: false }, 'pg-2').initialViewMode).toBeUndefined();
+      expect(viewSettings(DEFAULT_CONFIG, { embed: false }, undefined)).toEqual({ scrollView: 'auto', viewPrompt: true });
+      expect(viewSettings(DEFAULT_CONFIG, { embed: true }, undefined)).toEqual({ scrollView: 'off', viewPrompt: false });
+      expect(viewSettings(DEFAULT_CONFIG, { embed: true, view: 'scroll' }, undefined)).toEqual({
+        initialViewMode: 'scroll', scrollView: 'auto', viewPrompt: false,
+      });
+      expect(viewSettings(normalizeConfig({ print: true, view: 'scroll' }), { embed: false, view: 'scroll' }, undefined)).toEqual({
+        initialViewMode: 'page', scrollView: 'off', viewPrompt: false,
+      });
     });
 
     it('rejects a malformed chapter and origin', () => {

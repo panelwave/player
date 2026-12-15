@@ -46,6 +46,11 @@ export function homeFormatFor(device: ScrollDeviceClass): 'mobile-portrait' | 't
 /** Host override of the device rule (`pw-player-shell` input `scrollView`). */
 export type ScrollViewHostMode = 'auto' | 'on' | 'off';
 
+/** A host's `scrollView` value (`auto`, `on`, `off`; config, embed options), else undefined. */
+export function parseScrollViewHostMode(value: unknown): ScrollViewHostMode | undefined {
+  return value === 'auto' || value === 'on' || value === 'off' ? value : undefined;
+}
+
 /** What scroll view uses on this screen: the format whose preset applies, and that preset. */
 export interface ScrollViewOffer {
   homeFormat: 'mobile-portrait' | 'tablet-portrait';

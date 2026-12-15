@@ -1,4 +1,4 @@
-import { homeFormatFor, scrollDeviceClass, scrollViewOffer } from './scroll-device';
+import { homeFormatFor, parseScrollViewHostMode, scrollDeviceClass, scrollViewOffer } from './scroll-device';
 
 describe('scroll-device', () => {
   describe('scrollDeviceClass', () => {
@@ -37,6 +37,15 @@ describe('scroll-device', () => {
     expect(homeFormatFor('phone')).toBe('mobile-portrait');
     expect(homeFormatFor('tablet')).toBe('tablet-portrait');
     expect(homeFormatFor('none')).toBeNull();
+  });
+
+  it('parseScrollViewHostMode accepts auto, on and off only', () => {
+    expect(parseScrollViewHostMode('on')).toBe('on');
+    expect(parseScrollViewHostMode('off')).toBe('off');
+    expect(parseScrollViewHostMode('auto')).toBe('auto');
+    expect(parseScrollViewHostMode('ON')).toBeUndefined();
+    expect(parseScrollViewHostMode(true)).toBeUndefined();
+    expect(parseScrollViewHostMode(undefined)).toBeUndefined();
   });
 
   describe('scrollViewOffer', () => {
