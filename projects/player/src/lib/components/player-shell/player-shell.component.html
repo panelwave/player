@@ -186,6 +186,7 @@
       @if (!stageActive) {
       <!-- Full Toolbar -->
       <pw-toolbar
+        [class.pw-motion-reduced]="motionReduced"
         [visible]="toolbarVisible && !scrollChromeHidden"
         [locale]="locale"
         [availableLocales]="availableLocales"

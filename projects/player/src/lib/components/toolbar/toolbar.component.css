@@ -546,6 +546,13 @@ a.toolbar-btn {
   }
 }
 
+/* Reduced motion: the reader's setting (the shell sets the class), e.g. the toolbar hiding in scroll view without a slide */
+:host(.pw-motion-reduced) .toolbar-container,
+:host(.pw-motion-reduced) .dropdown-menu {
+  transition: none;
+  animation: none;
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .toolbar-container,

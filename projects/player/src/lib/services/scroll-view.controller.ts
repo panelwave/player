@@ -103,6 +103,13 @@ export class ScrollViewController {
   readonly current = signal(-1);
   /** Scrolling has settled (sound, P12). */
   readonly settled = signal(true);
+  /**
+   * Index of the item that plays (§9.2, §9.3): the current item once
+   * scrolling has settled — its panel clock runs, its sound, voices,
+   * description and `on-view` videos play. -1 while a fling passes panels;
+   * a faster stretch inside the same panel keeps it.
+   */
+  readonly active = signal(-1);
   /** The toolbar is hidden (the reader scrolls down). */
   readonly chromeHidden = signal(false);
   /** The strip starts where the reader asked, on the path from the chapter's entry (§7.5). */
@@ -114,8 +121,8 @@ export class ScrollViewController {
   readonly currentChange$ = new Subject<ScrollPathItem>();
   /** A panel was seen (analytics `panel_view`, §9.1). */
   readonly seen$ = new Subject<ScrollPathItem>();
-  /** Scrolling settled on the current item. */
-  readonly settle$ = new Subject<ScrollPathItem>();
+  /** The playing item changed ({@link active}; null: none while a fling passes). */
+  readonly activeChange$ = new Subject<ScrollPathItem | null>();
 
   readonly layout = new ScrollLayout();
 
@@ -202,6 +209,8 @@ export class ScrollViewController {
     this.relayout();
     const start = this.lastPanelIndex(items.length - 1);
     this.current.set(options.cover ? this.firstPanelIndex() : start);
+    this.settled.set(true);
+    this.active.set(this.current());
     this.pinned = null;
     if (!options.cover) this.pin(start, this.startOffset);
     this.generation.update((g) => g + 1);
@@ -382,6 +391,7 @@ export class ScrollViewController {
     this.geometry[index] = this.geometryFor(kept[index]);
     this.layout.replaceFrom(index, [this.geometry[index]]);
     if (this.current() > index) this.current.set(this.lastPanelIndex(index));
+    this.syncActive();
     this.bump();
   }
 
@@ -437,6 +447,8 @@ export class ScrollViewController {
     this.setItems([...walker.items]);
     this.committed += before.length;
     this.current.set(this.current() + before.length);
+    // The same item plays on, further down.
+    if (this.active() >= 0) this.active.set(this.active() + before.length);
     this.bump();
     return moved;
   }
@@ -491,6 +503,7 @@ export class ScrollViewController {
   update(scrollTop: number, viewportHeight: number, now: number): number | null {
     this.trackMovement(scrollTop, viewportHeight, now);
     this.updateCurrent(scrollTop, viewportHeight);
+    this.syncActive();
     return this.updateSeen(scrollTop, viewportHeight, now);
   }
 
@@ -498,8 +511,13 @@ export class ScrollViewController {
   markSettled(): void {
     if (this.settled()) return;
     this.settled.set(true);
-    const item = this.currentItem();
-    if (item) this.settle$.next(item);
+    this.syncActive();
+  }
+
+  /** The item that plays, or null ({@link active}). */
+  activeItem(): ScrollPathItem | null {
+    const index = this.active();
+    return index >= 0 ? (this.items()[index] ?? null) : null;
   }
 
   /** A tap on a panel: show or hide the toolbar. */
@@ -637,7 +655,15 @@ export class ScrollViewController {
       if (effects.length) this.commits$.next(effects);
     }
     this.currentChange$.next(items[index]);
-    if (this.settled()) this.settle$.next(items[index]);
+  }
+
+  /** Settled: the current item plays; moving fast: it keeps playing only while it is still current. */
+  private syncActive(): void {
+    const current = this.current();
+    const index = this.settled() || this.active() === current ? current : -1;
+    if (index === this.active()) return;
+    this.active.set(index);
+    this.activeChange$.next(this.activeItem());
   }
 
   /** The pinned jump target while the strip rests at its position, else null (and the pin ends once left). */
@@ -702,11 +728,7 @@ export class ScrollViewController {
     // Settle: slow movement counts as settled (reading while dragging slowly).
     const speed = dt > 0 ? Math.abs(delta) / dt : Infinity;
     const settled = speed < SCROLL_SETTLE_SPEED;
-    if (settled !== this.settled()) {
-      this.settled.set(settled);
-      const item = this.currentItem();
-      if (settled && item) this.settle$.next(item);
-    }
+    if (settled !== this.settled()) this.settled.set(settled);
     // Toolbar: hide after scrolling down, show after scrolling up, at the top and at the end.
     const max = this.layout.totalHeight - viewportHeight;
     if (scrollTop <= 0 || scrollTop >= max - 1) {

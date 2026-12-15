@@ -831,6 +831,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** The strip while scroll view is open. */
   scrollController: ScrollViewController | null = null;
   private scrollSubscription: Subscription | null = null;
+  /** Scroll view: the panel that plays (sound, voices, description), once scrolling settled (P12). */
+  private stripSoundPanelId: string | undefined;
+  /** Scroll view: the last panel that played — timeline music follows it, so a fling does not cut it (§9.2). */
+  private stripMusicPanelId: string | undefined;
   /** >0 while the shell itself writes to the store for the strip (no re-plan for its own writes). */
   private stripMuted = 0;
   /** Counts store changes, to tell whether a hotspot action changed the story state. */
@@ -2755,9 +2759,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       panel !== undefined &&
       (isLockedPanel(panel) || (panelId !== undefined && this.paywallService.isPanelLocked(panelId)));
     // Under the cover, the start screen and the end card the story is silent.
-    // Scroll view: silent for now (sound after settling follows with the strip's audio).
-    const silent =
-      locked || this.coverVisible || this.stageWaiting || (this.stageAudioEnded && this.stageActive) || this.viewMode === 'scroll';
+    const silent = locked || this.coverVisible || this.stageWaiting || (this.stageAudioEnded && this.stageActive);
+    if (this.viewMode === 'scroll') {
+      this.syncStripAudio(panelId, panel, silent);
+      return;
+    }
     // On stage (a live reading): longer fades, music follows ranges instead of
     // the clock; with sound effects on cue their sounds wait for the
     // presenter's click — on a panel shown full screen.
@@ -2775,6 +2781,23 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.syncStageCue(silent ? undefined : panelId, silent ? undefined : panel, holdSfx);
     // The spoken description (format 1.19) is the current panel's only.
     this.panelDescription.setCurrentPanel(silent ? undefined : panelId);
+  }
+
+  /**
+   * Scroll view (§9.2): panel sound, sound-effect sounds and the spoken
+   * description follow the playing panel — the current one once scrolling
+   * has settled, none while a fling passes. Timeline music runs in the live
+   * mode of stage mode on the last playing panel: it does not stop inside a
+   * panel and fades when the reader settles outside its range.
+   */
+  private syncStripAudio(panelId: string | undefined, panel: Panel | undefined, silent: boolean): void {
+    const playing = !silent && panelId !== undefined && panelId === this.stripSoundPanelId;
+    this.panelAudio.syncPanel(playing ? panelId : undefined, playing ? panel : undefined, this.variableContext);
+    // A locked panel stops the music, as in panel view; a fling does not.
+    const music = silent ? undefined : this.stripMusicPanelId;
+    this.sequenceAudio.syncPanel(music, this.activePageFormat, { live: true });
+    this.stageContext.setCue(null);
+    this.panelDescription.setCurrentPanel(playing ? panelId : undefined);
   }
 
   /**
@@ -3449,6 +3472,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     subscription.add(controller.commits$.subscribe((items) => this.onStripCommits(items)));
     subscription.add(controller.currentChange$.subscribe((item) => this.onStripCurrent(item)));
     subscription.add(controller.seen$.subscribe((item) => this.onStripSeen(item)));
+    subscription.add(controller.activeChange$.subscribe((item) => this.onStripActive(item)));
     // A store change that is not a commit (a hotspot, the settings, an
     // entitlement, the age gate): the strip below the reader is planned again (§7.3).
     subscription.add(
@@ -3470,6 +3494,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.scrollController = controller;
     const start = controller.currentItem();
     if (start) this.onStripCurrent(start);
+    this.onStripActive(controller.activeItem());
     this.cdr.markForCheck();
   }
 
@@ -3477,6 +3502,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.scrollSubscription?.unsubscribe();
     this.scrollSubscription = null;
     this.scrollController = null;
+    this.stripSoundPanelId = undefined;
+    this.stripMusicPanelId = undefined;
     this.stripSnapshots.clear();
     this.stripGates.clear();
     this.stripFootnoteMemo.clear();
@@ -3527,6 +3554,20 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.refreshVariableContext();
     this.syncBookmarkFlag();
     this.cdr.markForCheck();
+  }
+
+  /**
+   * The playing panel changed (§9.2): its sound starts once scrolling has
+   * settled, and stops (with the leave fade) when a fling takes the reader
+   * on. Timeline music keeps the last playing panel's place until the
+   * reader settles somewhere else.
+   */
+  private onStripActive(item: ScrollPathItem | null): void {
+    const panelId = item?.kind === 'panel' ? item.panelId : undefined;
+    if (panelId === this.stripSoundPanelId) return;
+    this.stripSoundPanelId = panelId;
+    if (panelId) this.stripMusicPanelId = panelId;
+    this.syncPanelAudio();
   }
 
   /** Scroll view counts a panel as viewed once it was seen (P16). */

@@ -20,6 +20,8 @@ import { VideoSequencerService } from '../../services/video-sequencer.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { PanelAudioService } from '../../services/panel-audio.service';
 import { VariableStoreService } from '../../services/variable-store.service';
+import { SequenceAudioService } from '../../services/sequence-audio.service';
+import { PanelDescriptionService } from '../../services/panel-description.service';
 import type { PanelWaveManifest, PlayerViewChange } from '../../types';
 import type { ScrollViewController } from '../../services/scroll-view.controller';
 
@@ -422,6 +424,54 @@ describe('PlayerShellComponent vertical scroll view', () => {
       expect(shell.scrollProgress).toBe(0.5);
       shell.navigateNext();
       expect(shell.scrollProgress).toBe(1);
+    });
+  });
+
+  describe('sound follows the playing panel (Block H, §9.2)', () => {
+    beforeEach(() => phone());
+
+    it('plays the panel the reader settled on; a fling plays nothing and does not cut the music', async () => {
+      const panelAudio = TestBed.inject(PanelAudioService);
+      const sequence = TestBed.inject(SequenceAudioService);
+      const description = TestBed.inject(PanelDescriptionService);
+      const audio = spyOn(panelAudio, 'syncPanel').and.callThrough();
+      const music = spyOn(sequence, 'syncPanel').and.callThrough();
+      const described = spyOn(description, 'setCurrentPanel').and.callThrough();
+      await init(buildManifest('scroll'));
+      mountStrip();
+      // The start panel plays at once.
+      expect(audio.calls.mostRecent().args[0]).toBe('p1');
+      expect(music.calls.mostRecent().args[0]).toBe('p1');
+      expect(music.calls.mostRecent().args[2]).toEqual({ live: true });
+      expect(described.calls.mostRecent().args[0]).toBe('p1');
+
+      // A fling to q2: silent on the way; the music keeps the last played place.
+      const strip = controller();
+      strip.update(0, VH, 100_000);
+      strip.update(strip.layout.topOf(strip.indexOfKey('q2#1')), VH, 100_010);
+      expect(shell.getCurrentPanelId()).toBe('q2');
+      expect(audio.calls.mostRecent().args.slice(0, 2)).toEqual([undefined, undefined]);
+      expect(described.calls.mostRecent().args[0]).toBeUndefined();
+      expect(music.calls.mostRecent().args[0]).toBe('p1');
+
+      // Settled: q2 plays, the music follows.
+      strip.markSettled();
+      expect(audio.calls.mostRecent().args[0]).toBe('q2');
+      expect(audio.calls.mostRecent().args[1]).toBeDefined();
+      expect(music.calls.mostRecent().args[0]).toBe('q2');
+      expect(described.calls.mostRecent().args[0]).toBe('q2');
+    });
+
+    it('leaving scroll view hands the sound back to panel view', async () => {
+      const panelAudio = TestBed.inject(PanelAudioService);
+      const audio = spyOn(panelAudio, 'syncPanel').and.callThrough();
+      await init(buildManifest('scroll'));
+      mountStrip();
+      shell.navigateNext();
+      shell.changeView('panel', 'menu');
+      expect(shell.viewMode).toBe('panel');
+      expect(audio.calls.mostRecent().args[0]).toBe('p2');
+      expect(audio.calls.mostRecent().args[1]).toBeDefined();
     });
   });
 

@@ -1,7 +1,9 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { By } from '@angular/platform-browser';
 import { ScrollCardDirective, ScrollViewComponent } from './scroll-view.component';
+import { PanelBodyComponent } from '../panel-body/panel-body.component';
 import { ManifestService } from '../../services/manifest.service';
 import { PreloadService } from '../../services/preload.service';
 import { FlowEngineService } from '../../services/flow-engine.service';
@@ -244,6 +246,25 @@ describe('ScrollViewComponent', () => {
     expect(card.textContent).toContain('Chapter c2');
     const divider = controller.indexOfKey('chapter:c2#1');
     expect(controller.layout.heightOf(divider)).toBe(card.offsetHeight);
+  });
+
+  it('runs the panel clock of the playing item only (none while a fling passes, §9.3)', async () => {
+    setup([linear('c1', 'p', 20)], ['c1', 'p1']);
+    await frame();
+    fixture.detectChanges();
+    const running = () =>
+      fixture.debugElement
+        .queryAll(By.directive(PanelBodyComponent))
+        .map((body) => (body.componentInstance as PanelBodyComponent).running);
+    expect(running()[0]).toBeTrue();
+    expect(running().filter(Boolean).length).toBe(1);
+    controller.active.set(-1);
+    fixture.detectChanges();
+    expect(running().some(Boolean)).toBeFalse();
+    controller.active.set(1);
+    fixture.detectChanges();
+    expect(running()[1]).toBeTrue();
+    expect(running().filter(Boolean).length).toBe(1);
   });
 
   it('a chapter divider shows the chapter number and title and is a named region (P14)', async () => {

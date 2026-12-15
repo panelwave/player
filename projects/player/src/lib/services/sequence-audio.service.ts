@@ -120,7 +120,11 @@ export class SequenceAudioService implements OnDestroy {
         // Still inside its range (started, pending, blocked — or a one-shot
         // that already ended): never restart it, only re-arm an end that
         // falls inside this panel.
+        const modeChanged = isLiveCue(playing.cue) !== isLiveCue(cue);
         playing.cue = cue;
+        // The reading mode changed (panel view ↔ scroll view): the playing
+        // track takes the new mode's loop rule without a restart.
+        if (modeChanged) this.engine.setTrackLoop(id, this.loopOf(cue));
         this.armStop(id, playing);
         continue;
       }
@@ -203,6 +207,7 @@ export class SequenceAudioService implements OnDestroy {
     }
     const rate = typeof track.playbackRate === 'number' && isFinite(track.playbackRate) ? Math.max(0.25, Math.min(4, track.playbackRate)) : 1;
     const live = isLiveCue(playing.cue) ? playing.cue : null;
+    const loop = live ? live.loop : (track.loop ?? resolved.loop ?? false);
     this.blocked.delete(id);
     this.engine
       .play(
@@ -210,7 +215,7 @@ export class SequenceAudioService implements OnDestroy {
           id,
           url: resolved.url,
           role: track.role,
-          loop: live ? live.loop : (track.loop ?? resolved.loop ?? false),
+          loop,
           volume: typeof track.volume === 'number' && isFinite(track.volume) ? Math.max(0, Math.min(2, track.volume)) : 1,
           fadeIn: live ? live.fadeInMs : track.fadeIn,
           fadeOut: track.fadeOut,
@@ -245,6 +250,12 @@ export class SequenceAudioService implements OnDestroy {
     if (isLiveCue(cue)) return cue.leaveFadeMs;
     const fadeOut = cue.range.track.fadeOut;
     return typeof fadeOut === 'number' && fadeOut > 0 ? fadeOut : SEQUENCE_AUDIO_LEAVE_FADE_MS;
+  }
+
+  /** Whether a cue's track loops: live, its live rule; else the track's flag, else its asset's. */
+  private loopOf(cue: PanelCue | LivePanelCue): boolean {
+    if (isLiveCue(cue)) return cue.loop;
+    return cue.range.track.loop ?? this.assetLoop(cue) ?? false;
   }
 
   /** The loop flag of a track's asset (the default when the track sets none). */

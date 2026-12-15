@@ -180,6 +180,8 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   });
 
   readonly current = computed(() => this.controllerSignal()?.current() ?? -1);
+  /** The item that plays (clock, voices, video): the current one once scrolling settled (§9.3). */
+  readonly active = computed(() => this.controllerSignal()?.active() ?? -1);
 
   private readonly controllerSignal = signal<ScrollViewController | null>(null);
   /** Variant width per item key (physical px): upgrade-only while mounted. */
@@ -448,11 +450,18 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
     const vh = this.viewportHeight();
     const controller = this.controller;
     const before = controller.current();
+    const beforeActive = controller.active();
     const recheck = controller.update(top, vh, now());
     const added = controller.fill(top, vh, this.minPanelsAhead());
     const range = controller.mountRange(top, vh);
     const old = this.range();
-    if (before !== controller.current() || added.length || range.start !== old.start || range.end !== old.end) {
+    if (
+      before !== controller.current() ||
+      beforeActive !== controller.active() ||
+      added.length ||
+      range.start !== old.start ||
+      range.end !== old.end
+    ) {
       this.zone.run(() => this.range.set(range));
     }
     this.preloadAhead(top, vh, range);

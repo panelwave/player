@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { stubExternalImages, stubManifest, toolbarContainer } from './helpers/player';
-import { panelNumber, scrollManifest } from './fixtures/scroll-manifest';
+import { panelId, panelNumber, scrollManifest } from './fixtures/scroll-manifest';
 import { scrollStoryManifest } from './fixtures/scroll-story-manifest';
 
 /**
@@ -176,5 +178,84 @@ test.describe('scroll view cards (Block G)', () => {
     // Escape does not take the card away.
     await page.keyboard.press('Escape');
     await expect(paywall).toBeVisible();
+  });
+});
+
+test.describe('scroll view sound (Block H)', () => {
+  const SOUND = readFileSync(resolve(__dirname, '../projects/demo/src/assets/sfx/door-slam.wav'));
+
+  /** 40 panels, each with a one-shot sound `<panel>.wav`; timeline music `theme.wav` covers p001 for 1.5 s. */
+  function soundManifest() {
+    const manifest = scrollManifest(40) as ReturnType<typeof scrollManifest> & Record<string, unknown>;
+    const chapter = manifest.chapters[0] as Record<string, unknown> & { panels: Record<string, Record<string, unknown>> };
+    const catalog = manifest.assets.catalog as unknown[];
+    for (const id of Object.keys(chapter.panels)) {
+      catalog.push({ id: `aud-${id}`, category: 'audio', role: 'sfx', variants: [{ src: `/e2e-sfx/${id}.wav`, mime: 'audio/wav' }] });
+      chapter.panels[id].audio = [{ assetId: `aud-${id}`, role: 'sfx' }];
+    }
+    catalog.push({ id: 'aud-theme', category: 'audio', role: 'music', variants: [{ src: '/e2e-sfx/theme.wav', mime: 'audio/wav' }] });
+    chapter.sequenceAudioTracks = [{ id: 'theme', friendlyId: 'theme', assetId: 'aud-theme', role: 'music', startTime: 0, duration: 1500 }];
+    return manifest;
+  }
+
+  /** Serve the sounds and note every audio element the page starts (name kept from the start: the engine clears a stopped element's source). */
+  async function watchSound(page: Page): Promise<() => Promise<{ name: string; playing: boolean; loop: boolean }[]>> {
+    await page.route('**/e2e-sfx/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: SOUND }));
+    await page.addInitScript(() => {
+      const started: { name: string; el: HTMLMediaElement }[] = [];
+      (window as unknown as { __pwStarted: typeof started }).__pwStarted = started;
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        if (!started.some((s) => s.el === this)) started.push({ name: (this.currentSrc || this.src).split('/').pop() ?? '', el: this });
+        return play.call(this);
+      };
+    });
+    return () =>
+      page.evaluate(() =>
+        (window as unknown as { __pwStarted: { name: string; el: HTMLMediaElement }[] }).__pwStarted.map((s) => ({
+          name: s.name,
+          playing: !s.el.paused,
+          loop: s.el.loop,
+        }))
+      );
+  }
+
+  async function openWithSound(page: Page) {
+    await stubExternalImages(page);
+    const sound = await watchSound(page);
+    await stubManifest(page, soundManifest());
+    await page.goto('/?view=scroll&scrollView=on');
+    await expect(current(page)).toHaveAttribute('data-key', 'p001#1', { timeout: 30_000 });
+    // The reader's first touch lets the page play sound (autoplay policy).
+    await page.locator('pw-scroll-view').tap({ position: { x: 200, y: 300 } });
+    return sound;
+  }
+
+  const panelSounds = async (sound: () => Promise<{ name: string }[]>) =>
+    (await sound()).map((s) => s.name).filter((name) => /^p\d{3}\.wav$/.test(name));
+
+  test('a fling past ten panels plays no sound; the panel it settles on does', async ({ page }) => {
+    const sound = await openWithSound(page);
+    await expect.poll(() => panelSounds(sound)).toEqual(['p001.wav']);
+
+    // A fling: big steps one frame apart.
+    for (let i = 0; i < 6; i++) {
+      await scroller(page).evaluate((el) => el.scrollBy(0, 500));
+      await page.waitForTimeout(16);
+    }
+    await page.waitForTimeout(1200);
+    const landed = await currentPanel(page);
+    expect(landed).toBeGreaterThan(11);
+    // Only the panel the reader settled on spoke up; none of the ten and more on the way.
+    await expect.poll(() => panelSounds(sound)).toEqual(['p001.wav', `${panelId(landed)}.wav`]);
+  });
+
+  test('timeline music keeps looping through a long stay on one panel', async ({ page }) => {
+    const sound = await openWithSound(page);
+    const theme = async () => (await sound()).filter((s) => s.name === 'theme.wav').map(({ playing, loop }) => ({ playing, loop }));
+    await expect.poll(theme).toEqual([{ playing: true, loop: true }]);
+    // The track is authored 1.5 s long and the file is shorter still; the reader stays on p001.
+    await page.waitForTimeout(4000);
+    expect(await theme()).toEqual([{ playing: true, loop: true }]);
   });
 });

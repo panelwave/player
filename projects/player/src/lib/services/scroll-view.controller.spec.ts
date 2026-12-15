@@ -161,19 +161,65 @@ describe('ScrollViewController', () => {
   it('settles on slow movement and after idle, not while flinging', () => {
     const controller = create([linear('c1', 'p', 30)]);
     controller.fill(0, VH);
-    const settled: string[] = [];
-    controller.settle$.subscribe((item) => settled.push(item.key));
     controller.update(0, VH, 0);
     controller.update(300, VH, 10); // 30 px/ms
     expect(controller.settled()).toBeFalse();
     controller.markSettled();
     expect(controller.settled()).toBeTrue();
-    expect(settled).toEqual(['p2#1']);
     controller.update(600, VH, 20);
     expect(controller.settled()).toBeFalse();
     controller.update(601, VH, 1000); // 0.001 px/ms
     expect(controller.settled()).toBeTrue();
-    expect(settled).toEqual(['p2#1', 'p3#1']);
+  });
+
+  describe('the playing item (§9.2, §9.3)', () => {
+    it('is the start item at once', () => {
+      const controller = create([linear('c1', 'p', 30)], ['c1', 'p4']);
+      expect(controller.activeItem()?.key).toBe('p4#1');
+      expect(controller.active()).toBe(controller.current());
+    });
+
+    it('follows the current item while settled, and none while a fling passes panels', () => {
+      const controller = create([linear('c1', 'p', 30)]);
+      controller.fill(0, VH * 10);
+      const active: (string | null)[] = [];
+      controller.activeChange$.subscribe((item) => active.push(item?.key ?? null));
+      controller.update(0, VH, 0);
+      // Slow reading: each new current item plays.
+      controller.update(420, VH, 5000);
+      expect(controller.activeItem()?.key).toBe('p2#1');
+      // A fling past ten panels: nothing plays on the way.
+      controller.update(420 * 5, VH, 5010);
+      controller.update(420 * 12, VH, 5020);
+      expect(controller.active()).toBe(-1);
+      expect(controller.current()).toBe(12);
+      // It settles: the panel it stopped at plays.
+      controller.markSettled();
+      expect(controller.activeItem()?.key).toBe('p13#1');
+      expect(active).toEqual(['p2#1', null, 'p13#1']);
+    });
+
+    it('keeps playing through a fast stretch inside the same panel', () => {
+      const controller = create([linear('c1', 'p', 30)]);
+      controller.fill(0, VH);
+      controller.update(0, VH, 0);
+      const before = controller.activeItem();
+      expect(before?.key).toBe('p1#1');
+      controller.update(30, VH, 1); // 30 px/ms, the reading line still on p1
+      expect(controller.settled()).toBeFalse();
+      expect(controller.currentItem()?.key).toBe('p1#1');
+      expect(controller.activeItem()).toBe(before);
+    });
+
+    it('moves along when the previous chapter is prepended, without a change', () => {
+      const controller = create([linear('c0', 'a', 2), linear('c1', 'p', 20)], ['c1', 'p1']);
+      controller.fill(0, VH);
+      const changes: unknown[] = [];
+      controller.activeChange$.subscribe((item) => changes.push(item));
+      controller.prependPrevious();
+      expect(controller.activeItem()?.key).toBe('p1#1');
+      expect(changes).toEqual([]);
+    });
   });
 
   it('hides the toolbar after scrolling down and shows it after scrolling up or at the top', () => {
