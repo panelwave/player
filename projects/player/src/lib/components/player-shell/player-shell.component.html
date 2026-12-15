@@ -398,6 +398,14 @@
         </pw-footnote-sheet>
       }
 
+      <!-- First-visit sheet: page or vertical scroll view (format 1.20) -->
+      @if (viewPromptVisible) {
+        <pw-view-prompt
+          [reducedMotion]="motionReduced"
+          (pick)="onViewPromptPick($event)"
+          (dismiss)="onViewPromptDismiss()" />
+      }
+
       @if (notesVisible) {
         <pw-notes-overlay
           [visible]="notesVisible"

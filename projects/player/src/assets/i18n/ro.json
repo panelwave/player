@@ -468,5 +468,11 @@
     "continue_panel_view": "Continuă în vizualizarea pe cadre",
     "content_warning": "Avertisment de conținut: {{list}}",
     "show": "Afișează"
+  },
+  "view_prompt": {
+    "title": "Cum vrei să citești?",
+    "page": "Pagină cu pagină",
+    "scroll": "Derulare verticală",
+    "hint": "Poți schimba oricând din meniu."
   }
 }

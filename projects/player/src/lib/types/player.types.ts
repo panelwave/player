@@ -206,6 +206,13 @@ export interface PlayerPreferences {
   
   /** SFX volume (0-1) */
   sfxVolume: number;
+
+  /**
+   * Vertical scroll view (format 1.20): the reader's choice between page view
+   * and scroll view on phones and tablets, from the first-visit sheet or the
+   * view menu. Kept for every work on the device; unset until the reader picks.
+   */
+  readingView?: 'page' | 'scroll';
 }
 
 /**

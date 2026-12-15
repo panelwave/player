@@ -468,5 +468,11 @@
     "continue_panel_view": "Panel görünümünde devam et",
     "content_warning": "İçerik uyarısı: {{list}}",
     "show": "Göster"
+  },
+  "view_prompt": {
+    "title": "Nasıl okumak istersiniz?",
+    "page": "Sayfa sayfa",
+    "scroll": "Dikey kaydırma",
+    "hint": "Menüden istediğiniz zaman değiştirebilirsiniz."
   }
 }

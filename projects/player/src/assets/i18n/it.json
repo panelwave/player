@@ -468,5 +468,11 @@
     "continue_panel_view": "Continua nella vista vignetta",
     "content_warning": "Avviso sui contenuti: {{list}}",
     "show": "Mostra"
+  },
+  "view_prompt": {
+    "title": "Come vuoi leggere?",
+    "page": "Pagina per pagina",
+    "scroll": "Scorrimento verticale",
+    "hint": "Puoi cambiare in qualsiasi momento dal menu."
   }
 }

@@ -259,3 +259,125 @@ test.describe('scroll view sound (Block H)', () => {
     expect(await theme()).toEqual([{ playing: true, loop: true }]);
   });
 });
+
+test.describe('first-visit sheet (Block I)', () => {
+  type StartView = 'ask' | 'page' | 'scroll';
+  /** 24 panels; the phone preset offers scroll view (no `scrollView=on` needed) with this start view. */
+  const askManifest = (startView: StartView = 'ask') => ({
+    ...scrollManifest(24),
+    settings: { outputPresets: { 'mobile-portrait': { scrollView: true, startView } } },
+  });
+  const sheet = (page: Page) => page.getByRole('dialog', { name: 'How do you want to read?' });
+  const pageView = (page: Page) => page.locator('pw-viewport');
+
+  async function open(page: Page, url = '/', startView: StartView = 'ask'): Promise<void> {
+    await stubExternalImages(page);
+    await stubManifest(page, askManifest(startView));
+    await page.goto(url);
+    await expect(page.locator('.player-content')).toBeVisible({ timeout: 30_000 });
+  }
+
+  /** Nothing asks: wait a moment for a late sheet, then check. */
+  async function expectNoSheet(page: Page): Promise<void> {
+    await page.waitForTimeout(500);
+    await expect(page.locator('pw-view-prompt')).toHaveCount(0);
+  }
+
+  test('asks on the first visit; Vertical scroll opens the strip and is remembered', async ({ page }) => {
+    await open(page);
+    await expect(sheet(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Page by page' })).toBeFocused();
+    await expect(sheet(page)).toContainText('You can switch any time in the menu.');
+    await page.getByRole('button', { name: 'Vertical scroll' }).click();
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(current(page)).toHaveAttribute('data-key', 'p001#1');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pw-preferences') ?? '{}').readingView)).toBe('scroll');
+
+    // The next visit opens the strip without asking.
+    await page.goto('/');
+    await expect(current(page)).toHaveAttribute('data-key', 'p001#1', { timeout: 30_000 });
+    await expectNoSheet(page);
+  });
+
+  test('Page by page keeps page view and is remembered', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Page by page' }).click();
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(items(page)).toHaveCount(0);
+    await expect(pageView(page)).toBeVisible();
+    await page.goto('/');
+    await expect(page.locator('.player-content')).toBeVisible({ timeout: 30_000 });
+    await expectNoSheet(page);
+    await expect(items(page)).toHaveCount(0);
+  });
+
+  test('dismissed sheets ask again on the next visit, at most twice', async ({ page }) => {
+    await open(page);
+    await expect(sheet(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(items(page)).toHaveCount(0);
+
+    // Second visit: a tap outside the sheet dismisses it.
+    await page.goto('/');
+    await expect(sheet(page)).toBeVisible({ timeout: 30_000 });
+    await page.locator('.pw-vp-backdrop').click({ position: { x: 200, y: 80 } });
+    await expect(sheet(page)).toHaveCount(0);
+
+    // Third visit: no more asking.
+    await page.goto('/');
+    await expect(page.locator('.player-content')).toBeVisible({ timeout: 30_000 });
+    await expectNoSheet(page);
+  });
+
+  test('a swipe down dismisses the sheet', async ({ page }) => {
+    await open(page);
+    const box = (await page.locator('.pw-vp-sheet').boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + 20;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let dy = 20; dy <= 160; dy += 20) await page.mouse.move(x, y + dy);
+    await page.mouse.up();
+    await expect(sheet(page)).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('pw-view-prompt'))).toBe('{"dismissals":1}');
+  });
+
+  test('a ?view= link wins over the sheet', async ({ page }) => {
+    await open(page, '/?view=page');
+    await expectNoSheet(page);
+    await page.goto('/?view=scroll');
+    await expect(current(page)).toHaveAttribute('data-key', 'p001#1', { timeout: 30_000 });
+    await expectNoSheet(page);
+  });
+
+  test("the creator's start view opens without asking", async ({ page }) => {
+    await open(page, '/', 'scroll');
+    await expect(current(page)).toHaveAttribute('data-key', 'p001#1');
+    await expectNoSheet(page);
+  });
+
+  test('an embed never shows the sheet', async ({ page }) => {
+    await stubExternalImages(page);
+    await page.goto('/assets/sample-manifest.json');
+    await page.evaluate(() => {
+      document.body.innerHTML = '';
+      const frame = document.createElement('iframe');
+      frame.src = '/';
+      frame.style.cssText = 'width:400px;height:800px;border:0';
+      document.body.appendChild(frame);
+    });
+    const embedded = page.frameLocator('iframe');
+    // The framed demo waits for the host's config.
+    await expect.poll(() => page.frames().length).toBe(2);
+    await page.frames()[1].waitForLoadState();
+    await page.waitForTimeout(1000);
+    await page.evaluate((manifest) => {
+      const frame = document.querySelector('iframe') as HTMLIFrameElement;
+      frame.contentWindow!.postMessage({ type: 'config', data: { manifest, locale: 'en-US' } }, window.location.origin);
+    }, askManifest());
+    await expect(embedded.locator('.player-content')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(500);
+    await expect(embedded.locator('pw-view-prompt')).toHaveCount(0);
+  });
+});

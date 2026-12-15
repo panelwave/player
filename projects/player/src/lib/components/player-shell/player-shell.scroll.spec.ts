@@ -24,6 +24,7 @@ import { SequenceAudioService } from '../../services/sequence-audio.service';
 import { PanelDescriptionService } from '../../services/panel-description.service';
 import type { PanelWaveManifest, PlayerViewChange } from '../../types';
 import type { ScrollViewController } from '../../services/scroll-view.controller';
+import { PlayerStateService } from '../../services/player-state.service';
 
 const VH = 800;
 const placements = (ids: string[]) => ids.map((panelId, i) => ({ panelId, x: i * 0.5, y: 0, w: 0.5, h: 1 }));
@@ -141,6 +142,8 @@ describe('PlayerShellComponent vertical scroll view', () => {
     width = spyOnProperty(window, 'innerWidth', 'get').and.returnValue(1920);
     height = spyOnProperty(window, 'innerHeight', 'get').and.returnValue(1080);
     localStorage.removeItem('pw-social');
+    localStorage.removeItem('pw-preferences');
+    localStorage.removeItem('pw-view-prompt');
     tracked = [];
     TestBed.configureTestingModule({
       providers: [
@@ -183,6 +186,8 @@ describe('PlayerShellComponent vertical scroll view', () => {
     shell.autoplayEnabled = false;
     shell.ngOnDestroy();
     localStorage.removeItem('pw-social');
+    localStorage.removeItem('pw-preferences');
+    localStorage.removeItem('pw-view-prompt');
   });
 
   describe('offer and opening view (§10.1, §10.3)', () => {
@@ -330,6 +335,156 @@ describe('PlayerShellComponent vertical scroll view', () => {
       shell.ngOnChanges({ stage: { currentValue: true, previousValue: null, firstChange: false, isFirstChange: () => false } });
       expect(shell.viewMode).not.toBe('scroll');
       expect(shell.scrollViewAvailable).toBeFalse();
+    });
+  });
+
+  describe('first-visit sheet and the remembered view (Block I, §10.2)', () => {
+    beforeEach(() => phone());
+
+    const prefs = (): Record<string, unknown> => JSON.parse(localStorage.getItem('pw-preferences') ?? '{}');
+    const dismissals = (): number => JSON.parse(localStorage.getItem('pw-view-prompt') ?? '{"dismissals":0}').dismissals;
+    const remember = (view: 'page' | 'scroll'): void => TestBed.inject(PlayerStateService).updatePreference('readingView', view);
+    /** A new player on the same device (the next visit); `setup` sets its inputs. */
+    const revisit = async (manifest = buildManifest(), setup: (next: PlayerShellComponent) => void = () => undefined): Promise<void> => {
+      shell.ngOnDestroy();
+      shell = TestBed.createComponent(PlayerShellComponent).componentInstance;
+      shell.showCover = false;
+      setup(shell);
+      viewChanges = [];
+      shell.viewChange.subscribe((change) => viewChanges.push(change));
+      await init(manifest);
+    };
+
+    it('asks on the first visit; Vertical scroll is remembered and opens the strip', async () => {
+      await init();
+      expect(shell.viewMode).toBe('page');
+      expect(shell.viewPromptVisible).toBeTrue();
+      shell.onViewPromptPick('scroll');
+      expect(shell.viewPromptVisible).toBeFalse();
+      expect(shell.viewMode).toBe('scroll');
+      expect(keys().slice(0, 2)).toEqual(['chapter:c1#1', 'p1#1']);
+      expect(prefs()['readingView']).toBe('scroll');
+      expect(viewChanges.map((c) => `${c.from}>${c.to}:${c.source}`)).toEqual(['page>scroll:prompt']);
+
+      await revisit();
+      expect(shell.viewMode).toBe('scroll');
+      expect(shell.viewPromptDue).toBeFalse();
+    });
+
+    it('Page by page is remembered and keeps page view, also over the creator’s scroll start', async () => {
+      await init();
+      shell.onViewPromptPick('page');
+      expect(shell.viewMode).toBe('page');
+      expect(shell.viewPromptVisible).toBeFalse();
+      expect(prefs()['readingView']).toBe('page');
+      expect(viewChanges).toEqual([]);
+
+      await revisit(buildManifest('scroll'));
+      expect(shell.viewMode).toBe('page');
+      expect(shell.viewPromptDue).toBeFalse();
+    });
+
+    it('a dismissal opens page view and asks again next time; after two it stops asking', async () => {
+      await init();
+      shell.onViewPromptDismiss();
+      shell.onViewPromptDismiss();
+      expect(dismissals()).toBe(1);
+      expect(shell.viewMode).toBe('page');
+      expect(shell.viewPromptVisible).toBeFalse();
+      expect(prefs()['readingView']).toBeUndefined();
+
+      await revisit();
+      expect(shell.viewPromptVisible).toBeTrue();
+      shell.onViewPromptDismiss();
+      expect(dismissals()).toBe(2);
+
+      await revisit();
+      expect(shell.viewPromptDue).toBeFalse();
+      expect(shell.viewMode).toBe('page');
+
+      // Picking a view in the menu stores it and clears the count.
+      shell.onSelectView('scroll');
+      expect(prefs()['readingView']).toBe('scroll');
+      expect(localStorage.getItem('pw-view-prompt')).toBeNull();
+    });
+
+    it('a view named by the link or the host, a page link and an embed never show the sheet', async () => {
+      shell.initialViewMode = 'page';
+      await init();
+      expect(shell.viewPromptDue).toBeFalse();
+
+      await revisit();
+      expect(shell.viewPromptDue).toBeTrue();
+
+      await revisit(buildManifest(), (next) => (next.initialPageId = 'D3'));
+      expect(shell.viewPromptDue).toBeFalse();
+      expect(shell.currentPage?.id).toBe('D3');
+
+      await revisit(buildManifest(), (next) => (next.viewPrompt = false));
+      expect(shell.viewPromptDue).toBeFalse();
+    });
+
+    it('a ?view= link wins over the remembered choice and is not stored', async () => {
+      remember('scroll');
+      shell.initialViewMode = 'page';
+      await init();
+      expect(shell.viewMode).toBe('page');
+
+      remember('page');
+      await revisit(buildManifest(), (next) => (next.initialViewMode = 'scroll'));
+      expect(shell.viewMode).toBe('scroll');
+      expect(prefs()['readingView']).toBe('page');
+    });
+
+    it('the creator’s start view opens without asking', async () => {
+      await init(buildManifest('page'));
+      expect(shell.viewMode).toBe('page');
+      expect(shell.viewPromptDue).toBeFalse();
+      await revisit(buildManifest('scroll'));
+      expect(shell.viewMode).toBe('scroll');
+      expect(shell.viewPromptDue).toBeFalse();
+    });
+
+    it('the menu remembers page ↔ scroll on a phone, but not panel view', async () => {
+      await init();
+      shell.onSelectView('scroll');
+      expect(shell.viewPromptDue).toBeFalse();
+      expect(prefs()['readingView']).toBe('scroll');
+      shell.onSelectView('panel');
+      expect(prefs()['readingView']).toBe('scroll');
+      shell.onSelectView('page');
+      expect(prefs()['readingView']).toBe('page');
+    });
+
+    it('the menu remembers nothing on a desktop where the host switches scroll view on', async () => {
+      width.and.returnValue(1920);
+      height.and.returnValue(1080);
+      shell.scrollView = 'on';
+      await init();
+      expect(shell.viewPromptDue).toBeFalse();
+      shell.onSelectView('scroll');
+      expect(shell.viewMode).toBe('scroll');
+      expect(prefs()['readingView']).toBeUndefined();
+    });
+
+    it('Escape dismisses the sheet; no other key reaches the story behind it', async () => {
+      await init();
+      const shown = shell.currentPage;
+      shell.handleKeyboard(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      expect(shell.currentPage).toBe(shown);
+      expect(shell.viewPromptVisible).toBeTrue();
+      shell.handleKeyboard(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(shell.viewPromptVisible).toBeFalse();
+      expect(dismissals()).toBe(1);
+    });
+
+    it('a remembered choice is ignored where scroll view is not offered (desktop)', async () => {
+      remember('scroll');
+      width.and.returnValue(1920);
+      height.and.returnValue(1080);
+      await init();
+      expect(shell.viewMode).toBe('page');
+      expect(shell.viewPromptDue).toBeFalse();
     });
   });
 

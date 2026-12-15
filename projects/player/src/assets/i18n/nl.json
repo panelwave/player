@@ -468,5 +468,11 @@
     "continue_panel_view": "Verder in de plaatjesweergave",
     "content_warning": "Inhoudswaarschuwing: {{list}}",
     "show": "Tonen"
+  },
+  "view_prompt": {
+    "title": "Hoe wil je lezen?",
+    "page": "Pagina voor pagina",
+    "scroll": "Verticaal scrollen",
+    "hint": "Je kunt altijd wisselen in het menu."
   }
 }

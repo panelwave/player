@@ -468,5 +468,11 @@
     "continue_panel_view": "In der Panelansicht weiterlesen",
     "content_warning": "Inhaltshinweis: {{list}}",
     "show": "Anzeigen"
+  },
+  "view_prompt": {
+    "title": "Wie möchtest du lesen?",
+    "page": "Seite für Seite",
+    "scroll": "Vertikal scrollen",
+    "hint": "Du kannst jederzeit im Menü wechseln."
   }
 }

@@ -468,5 +468,11 @@
     "continue_panel_view": "Continuar na visualização por quadro",
     "content_warning": "Aviso de conteúdo: {{list}}",
     "show": "Mostrar"
+  },
+  "view_prompt": {
+    "title": "Como você quer ler?",
+    "page": "Página por página",
+    "scroll": "Rolagem vertical",
+    "hint": "Você pode mudar a qualquer momento no menu."
   }
 }

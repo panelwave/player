@@ -468,5 +468,11 @@
     "continue_panel_view": "Seguir en la vista de viñeta",
     "content_warning": "Aviso de contenido: {{list}}",
     "show": "Mostrar"
+  },
+  "view_prompt": {
+    "title": "¿Cómo quieres leer?",
+    "page": "Página a página",
+    "scroll": "Desplazamiento vertical",
+    "hint": "Puedes cambiar en cualquier momento en el menú."
   }
 }

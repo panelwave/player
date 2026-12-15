@@ -468,5 +468,11 @@
     "continue_panel_view": "Continuer en affichage par case",
     "content_warning": "Avertissement de contenu : {{list}}",
     "show": "Afficher"
+  },
+  "view_prompt": {
+    "title": "Comment voulez-vous lire ?",
+    "page": "Page par page",
+    "scroll": "Défilement vertical",
+    "hint": "Vous pouvez changer à tout moment dans le menu."
   }
 }

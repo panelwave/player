@@ -468,5 +468,11 @@
     "continue_panel_view": "Continue in panel view",
     "content_warning": "Content warning: {{list}}",
     "show": "Show"
+  },
+  "view_prompt": {
+    "title": "How do you want to read?",
+    "page": "Page by page",
+    "scroll": "Vertical scroll",
+    "hint": "You can switch any time in the menu."
   }
 }

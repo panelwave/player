@@ -97,6 +97,7 @@ import {
   type ScrollFootnoteEvent,
   type ScrollHotspotEvent,
 } from '../scroll-view/scroll-view.component';
+import { ViewPromptComponent, type ViewPromptChoice } from '../overlays/view-prompt/view-prompt.component';
 import {
   ScrollChoiceCardComponent,
   ScrollEndCardComponent,
@@ -106,8 +107,15 @@ import {
 } from '../scroll-view/scroll-cards.component';
 import { ScrollViewController, type ScrollStripContext } from '../../services/scroll-view.controller';
 import type { ScrollChoiceOption, ScrollPathItem, ScrollPathSource } from '../../utils/scroll-path';
-import { scrollDeviceClass, scrollViewOffer, type ScrollViewHostMode, type ScrollViewOffer } from '../../utils/scroll-device';
+import {
+  scrollDeviceClass,
+  scrollViewOffer,
+  type ScrollDeviceClass,
+  type ScrollViewHostMode,
+  type ScrollViewOffer,
+} from '../../utils/scroll-device';
 import { scrollOpeningView } from '../../utils/scroll-opening';
+import { clearViewPromptDismissals, recordViewPromptDismissal, viewPromptAllowed } from '../../utils/view-prompt';
 import { CanvasStageComponent } from '../canvas-stage/canvas-stage.component';
 import { CanvasCameraService, CameraState } from '../../services/canvas-camera.service';
 import { ToolbarComponent } from '../toolbar/toolbar.component';
@@ -251,6 +259,7 @@ export interface EntitlementAdapter {
     NotesOverlayComponent,
     ScrollViewComponent,
     ScrollCardDirective,
+    ViewPromptComponent,
     ScrollChoiceCardComponent,
     ScrollEndCardComponent,
     ScrollLockedCardComponent,
@@ -852,6 +861,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   private resumeScrollOffset?: number;
   /** The first-visit sheet should ask for the view (§10.2). */
   viewPromptDue = false;
+  /** The device class scroll view was last offered for (`none` on desktops). */
+  private scrollDevice: ScrollDeviceClass = 'none';
   private availableViewsMemo: { key: string; value: ViewMode[] } | null = null;
   private readingOrderMemo: { chapter: Chapter; order: string[] } | null = null;
 
@@ -3328,8 +3339,62 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.setViewMode(mode);
     if (this.viewMode !== from) {
       this.viewChange.emit({ from, to: this.viewMode, source });
+      // §10.4: on a phone or tablet the menu's page / scroll pick is remembered;
+      // panel and canvas view are not a reading-view choice.
+      if (
+        source === 'menu' &&
+        (this.viewMode === 'page' || this.viewMode === 'scroll') &&
+        this.scrollViewAvailable &&
+        this.scrollDevice !== 'none'
+      ) {
+        this.rememberReadingView(this.viewMode);
+      }
+    }
+    if (source === 'menu') this.viewPromptDue = false;
+    this.cdr.markForCheck();
+  }
+
+  // ── First-visit sheet (§10.2) ─────────────────────────────────────────────
+
+  /** The sheet is on screen: due, and nothing that blocks the story (paywall, age gate) is open. */
+  get viewPromptVisible(): boolean {
+    return (
+      this.viewPromptDue &&
+      this.scrollViewAvailable &&
+      !this.stageActive &&
+      this.viewMode !== 'scroll' &&
+      !this.paywallVisible &&
+      !this.ageGateVisible
+    );
+  }
+
+  /** The reader picked a view in the sheet: remember it and open it. */
+  onViewPromptPick(view: ViewPromptChoice): void {
+    if (!this.viewPromptDue) return;
+    this.viewPromptDue = false;
+    this.rememberReadingView(view);
+    if (view === 'scroll') {
+      this.changeView('scroll', 'prompt');
+    } else if (this.viewMode !== 'page' && (this.pageViewAvailable || this.findPageContainingPanel())) {
+      this.changeView('page', 'prompt');
     }
     this.cdr.markForCheck();
+  }
+
+  /** Swipe down, tap outside, Escape: page view for this visit; the sheet asks again next time (at most twice). */
+  onViewPromptDismiss(): void {
+    if (!this.viewPromptDue) return;
+    this.viewPromptDue = false;
+    recordViewPromptDismissal();
+    this.cdr.markForCheck();
+  }
+
+  /** Store the reader's page / scroll choice for every work on this device. */
+  private rememberReadingView(view: 'page' | 'scroll'): void {
+    if (this.playerState.getPreferences().readingView !== view) {
+      this.playerState.updatePreference('readingView', view);
+    }
+    clearViewPromptDismissals();
   }
 
   /** The reader scrolled the strip down: the toolbar and its button step aside. */
@@ -3355,7 +3420,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * first-visit sheet and the view menu store it; until then there is none.
    */
   private rememberedReadingView(): 'page' | 'scroll' | null {
-    return null;
+    return this.playerState.getPreferences().readingView ?? null;
   }
 
   /**
@@ -3369,6 +3434,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     const win = typeof window !== 'undefined' ? window : undefined;
     const coarse = !!win?.matchMedia?.('(pointer: coarse)')?.matches;
     const device = scrollDeviceClass(win?.innerWidth ?? 0, win?.innerHeight ?? 0, coarse);
+    this.scrollDevice = device;
     const mode: ScrollViewHostMode =
       this.viewModeOverride === 'scroll' && this.scrollView !== 'off' ? 'on' : this.scrollView;
     const excluded = !manifest || this.stageActive || isPrintRender();
@@ -4562,6 +4628,15 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       return;
     }
 
+    // The first-visit sheet is modal: Escape dismisses it, nothing else reaches the story.
+    if (this.viewPromptVisible) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.onViewPromptDismiss();
+      }
+      return;
+    }
+
     // While a dialog is open the story behind it must not react: Escape
     // closes the dialog (not the toolbar), every other shortcut is ignored.
     if (this.closableDialogOpen()) {
@@ -4686,7 +4761,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     'PW-ACTION-MODAL', 'PW-BRANCH-CHOOSER', 'PW-CHARACTER-ROSTER', 'PW-COMMENTS-DRAWER',
     'PW-EXTRAS-VIEWER', 'PW-LANGUAGE-MODAL', 'PW-SETTINGS-MODAL', 'PW-SHARE-MODAL',
     'PW-TOC-OVERLAY', 'PW-AGE-GATE', 'PW-PAYWALL-OVERLAY', 'PW-CONTENT-WARNING-OVERLAY', 'PW-VIDEO-MODAL',
-    'PW-FOOTNOTE-SHEET', 'PW-NOTES-OVERLAY', 'PW-SOUND-CREDITS',
+    'PW-FOOTNOTE-SHEET', 'PW-NOTES-OVERLAY', 'PW-SOUND-CREDITS', 'PW-VIEW-PROMPT',
   ]);
 
   private widgetOwnsKey(event: KeyboardEvent): boolean {
@@ -5212,7 +5287,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       remembered: this.rememberedReadingView(),
       startView: this.scrollOffer?.preset?.startView,
     });
-    this.viewPromptDue = opening.ask && this.viewPrompt;
+    // The sheet asks on phones and tablets only, not where a host switches scroll view on for a desktop (§10.1).
+    this.viewPromptDue = opening.ask && this.viewPrompt && this.scrollDevice !== 'none' && viewPromptAllowed();
     const offset = this.resumeScrollOffset;
     this.resumeScrollOffset = undefined;
     if (opening.view === 'scroll') {

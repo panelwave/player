@@ -468,5 +468,11 @@
     "continue_panel_view": "Folytatás képkockanézetben",
     "content_warning": "Tartalmi figyelmeztetés: {{list}}",
     "show": "Megjelenítés"
+  },
+  "view_prompt": {
+    "title": "Hogyan szeretnél olvasni?",
+    "page": "Oldalanként",
+    "scroll": "Függőleges görgetés",
+    "hint": "A menüben bármikor válthatsz."
   }
 }

@@ -468,5 +468,11 @@
     "continue_panel_view": "Kontynuuj w widoku kadru",
     "content_warning": "Ostrzeżenie dotyczące treści: {{list}}",
     "show": "Pokaż"
+  },
+  "view_prompt": {
+    "title": "Jak chcesz czytać?",
+    "page": "Strona po stronie",
+    "scroll": "Przewijanie w pionie",
+    "hint": "W menu możesz to zmienić w każdej chwili."
   }
 }
