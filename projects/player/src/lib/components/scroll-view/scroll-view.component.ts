@@ -1,0 +1,462 @@
+/**
+ * Scroll View Component (`pw-scroll-view`, format 1.20)
+ *
+ * The vertical strip: its own scroll container with the items of a
+ * {@link ScrollViewController} positioned absolutely in a box of the strip's
+ * total height. Only the items near the viewport are mounted (1.5 viewport
+ * heights above, 2.5 below, at most 14 panels); images further down are
+ * preloaded. Scrolling is read in a passive listener and a frame callback
+ * outside Angular's zone; only real changes (mounted range, current item)
+ * enter it.
+ *
+ * Height corrections above the reading line move `scrollTop` by the same
+ * amount in the same frame — every browser, since Safari has no scroll
+ * anchoring. While the reader flings, corrections wait for the end of
+ * scrolling (setting `scrollTop` stops WebKit momentum) unless they exceed
+ * half a viewport height (concept §8.4).
+ *
+ * Cards (chapter divider, cover, decision, lock, gate, end, stop) are
+ * placeholders here; Block G draws them.
+ */
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  NgZone,
+  OnChanges,
+  OnDestroy,
+  Output,
+  SimpleChanges,
+  ViewChild,
+  Directive,
+  computed,
+  forwardRef,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import type { BalloonConfig, Character, Hotspot, LocaleCode, PreloadSettings, VariableContext } from '../../types';
+import { PanelBodyComponent } from '../panel-body/panel-body.component';
+import { ManifestService } from '../../services/manifest.service';
+import { PreloadService } from '../../services/preload.service';
+import { AssetUrlService } from '../../services/asset-url.service';
+import { ScrollViewController, type ScrollMountedItem } from '../../services/scroll-view.controller';
+import type { ScrollPathItem } from '../../utils/scroll-path';
+import type { ScrollRange } from '../../utils/scroll-layout';
+import { quantizeTargetWidth, selectImageVariantForWidth } from '../../utils/image-variant-utils';
+import { resolvePanelBorder, type ResolvedPanelBorder } from '../../utils/panel-border';
+import { pickLocalizedText } from '../../utils/panel-body-utils';
+
+/** Scrolling has ended after this long without a scroll event (no `scrollend`). */
+export const SCROLL_IDLE_MS = 150;
+
+/** A hotspot activated on a strip item. */
+export interface ScrollHotspotEvent {
+  item: ScrollPathItem;
+  hotspot: Hotspot;
+  x: number;
+  y: number;
+}
+
+@Component({
+  selector: 'pw-scroll-view',
+  imports: [PanelBodyComponent, forwardRef(() => ScrollMeasureDirective)],
+  templateUrl: './scroll-view.component.html',
+  styleUrls: ['./scroll-view.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'pw-scroll-view' },
+})
+export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy {
+  private readonly zone = inject(NgZone);
+  private readonly manifestService = inject(ManifestService);
+  private readonly preloadService = inject(PreloadService);
+  private readonly assetUrlService = inject(AssetUrlService);
+
+  @Input({ required: true }) controller!: ScrollViewController;
+  @Input() locale: LocaleCode = 'en-US';
+  @Input() rtl = false;
+  @Input() speechEnabled = true;
+  @Input() reducedMotion = false;
+  @Input() variableContext: VariableContext | null = null;
+  @Input() workBalloonConfig: BalloonConfig | null = null;
+  @Input() characters: Character[] = [];
+  @Input() preload: PreloadSettings | null = null;
+  /** Accessible name of the strip (the work's title). */
+  @Input() label = '';
+
+  @Output() hotspotActivate = new EventEmitter<ScrollHotspotEvent>();
+  @Output() lockedActivate = new EventEmitter<ScrollPathItem>();
+  /** A tap on a panel outside hotspots and balloons (the shell toggles the toolbar). */
+  @Output() panelTap = new EventEmitter<ScrollPathItem>();
+
+  @ViewChild('scroller', { static: true }) scrollerRef!: ElementRef<HTMLElement>;
+
+  /** Index range of the mounted items. */
+  private readonly range = signal<ScrollRange>({ start: 0, end: 0 });
+  /** The item holding the focus stays mounted. */
+  private readonly focused = signal<number>(-1);
+
+  readonly mounted = computed<ScrollMountedItem[]>(() => {
+    const controller = this.controllerSignal();
+    if (!controller) return [];
+    controller.version();
+    controller.items();
+    const focused = this.focused();
+    return controller.mounted(this.range(), focused >= 0 ? [focused] : []);
+  });
+
+  readonly totalHeight = computed(() => {
+    const controller = this.controllerSignal();
+    if (!controller) return 0;
+    controller.version();
+    return controller.layout.totalHeight;
+  });
+
+  readonly stripWidth = computed(() => {
+    const controller = this.controllerSignal();
+    if (!controller) return 0;
+    controller.version();
+    return controller.width;
+  });
+
+  readonly current = computed(() => this.controllerSignal()?.current() ?? -1);
+
+  private readonly controllerSignal = signal<ScrollViewController | null>(null);
+  /** Variant width per item key (physical px): upgrade-only while mounted. */
+  private readonly targetWidths = new Map<string, number>();
+  private readonly preloaded = new Set<string>();
+
+  private frame = 0;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private settleTimer: ReturnType<typeof setTimeout> | null = null;
+  private seenTimer: ReturnType<typeof setTimeout> | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private cardObserver: ResizeObserver | null = null;
+  private lastWidth = 0;
+  private scrolling = false;
+  /** Corrections above the reading line held back while the reader flings. */
+  private readonly deferred: (() => number)[] = [];
+  private viewReady = false;
+  private readonly listeners: (() => void)[] = [];
+
+  constructor() {
+    // A new strip: scroll to its start.
+    effect(() => {
+      const controller = this.controllerSignal();
+      if (!controller) return;
+      controller.generation();
+      if (this.viewReady) queueMicrotask(() => this.scrollToStart());
+    });
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['controller']) this.controllerSignal.set(this.controller);
+    if (changes['locale'] && !changes['locale'].firstChange && this.viewReady) {
+      // Localized artwork can differ in size, card text in length.
+      this.relayoutFromAnchor(() => this.controller.relayout());
+    }
+  }
+
+  ngAfterViewInit(): void {
+    const scroller = this.scrollerRef.nativeElement;
+    this.zone.runOutsideAngular(() => {
+      const onScroll = (): void => this.onScroll();
+      const onScrollEnd = (): void => this.onIdle();
+      const onLoad = (event: Event): void => this.onImageLoad(event);
+      const onFocusIn = (event: Event): void => this.onFocusIn(event);
+      scroller.addEventListener('scroll', onScroll, { passive: true });
+      scroller.addEventListener('scrollend', onScrollEnd, { passive: true });
+      scroller.addEventListener('load', onLoad, true);
+      scroller.addEventListener('focusin', onFocusIn);
+      this.listeners.push(
+        () => scroller.removeEventListener('scroll', onScroll),
+        () => scroller.removeEventListener('scrollend', onScrollEnd),
+        () => scroller.removeEventListener('load', onLoad, true),
+        () => scroller.removeEventListener('focusin', onFocusIn)
+      );
+      if (typeof ResizeObserver !== 'undefined') {
+        this.resizeObserver = new ResizeObserver(() => this.onResize());
+        this.resizeObserver.observe(scroller);
+      }
+    });
+    this.viewReady = true;
+    this.lastWidth = scroller.clientWidth;
+    this.controller.setContainerWidth(scroller.clientWidth);
+    this.scrollToStart();
+  }
+
+  ngOnDestroy(): void {
+    for (const remove of this.listeners) remove();
+    this.resizeObserver?.disconnect();
+    this.cardObserver?.disconnect();
+    if (this.frame) cancelAnimationFrame(this.frame);
+    for (const timer of [this.idleTimer, this.settleTimer, this.seenTimer]) if (timer) clearTimeout(timer);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Template helpers
+  // ---------------------------------------------------------------------------
+
+  trackItem(_: number, mounted: ScrollMountedItem): string {
+    return mounted.item.key;
+  }
+
+  targetWidthFor(mounted: ScrollMountedItem): number {
+    const box = mounted.geometry.panel?.boxWidth ?? 0;
+    if (box <= 0) return 0;
+    const width = quantizeTargetWidth(box * devicePixelRatioOf());
+    const previous = this.targetWidths.get(mounted.item.key) ?? 0;
+    if (width > previous) this.targetWidths.set(mounted.item.key, width);
+    return Math.max(width, previous);
+  }
+
+  borderOf(mounted: ScrollMountedItem): ResolvedPanelBorder | null {
+    if (!mounted.item.panel) return null;
+    return resolvePanelBorder(this.manifestService.getManifest()?.settings?.typography?.panel_border_style, mounted.item.panel.border);
+  }
+
+  chapterTitle(item: ScrollPathItem): string {
+    const chapter = this.manifestService.getChapter(item.chapterId);
+    return pickLocalizedText(chapter?.title, this.locale);
+  }
+
+  /** Card items observe their own height (they size to their content). */
+  observeCard(element: HTMLElement): void {
+    if (!this.cardObserver && typeof ResizeObserver !== 'undefined') {
+      this.cardObserver = this.zone.runOutsideAngular(() => new ResizeObserver((entries) => this.onCardResize(entries)));
+    }
+    this.cardObserver?.observe(element);
+  }
+
+  unobserveCard(element: HTMLElement): void {
+    this.cardObserver?.unobserve(element);
+  }
+
+  onHotspot(item: ScrollPathItem, event: { hotspot: Hotspot; x: number; y: number }): void {
+    this.hotspotActivate.emit({ item, ...event });
+  }
+
+  onPanelClick(item: ScrollPathItem, event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, [role="button"], .pw-hotspot, .pw-speech-bubble')) return;
+    this.panelTap.emit(item);
+  }
+
+  /** Scroll so the item's top is at the viewport's top (navigation, *Start of the chapter*). */
+  scrollToIndex(index: number, behavior: ScrollBehavior = 'auto'): void {
+    const scroller = this.scrollerRef.nativeElement;
+    const top = this.controller.layout.topOf(index);
+    if (!Number.isFinite(top)) return;
+    if (behavior === 'auto') scroller.scrollTop = top;
+    else scroller.scrollTo({ top, behavior });
+    this.tick();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scrolling
+  // ---------------------------------------------------------------------------
+
+  private scrollToStart(): void {
+    const scroller = this.scrollerRef.nativeElement;
+    this.controller.setContainerWidth(scroller.clientWidth);
+    this.controller.fill(0, this.viewportHeight(), this.minPanelsAhead());
+    this.scrollToIndex(this.controller.startIndex());
+  }
+
+  private onScroll(): void {
+    this.scrolling = true;
+    if (!this.frame) {
+      this.frame = requestAnimationFrame(() => {
+        this.frame = 0;
+        this.tick();
+      });
+    }
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => this.onIdle(), SCROLL_IDLE_MS);
+    if (this.settleTimer) clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => this.zone.run(() => this.controller.markSettled()), 400);
+  }
+
+  /** Scrolling ended: apply held-back corrections, prepend the previous chapter at the top. */
+  private onIdle(): void {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+    this.scrolling = false;
+    const scroller = this.scrollerRef.nativeElement;
+    let shift = 0;
+    for (const correction of this.deferred.splice(0)) shift += correction();
+    if (scroller.scrollTop <= 1) {
+      shift += this.zone.run(() => this.controller.prependPrevious());
+    }
+    if (shift) {
+      scroller.scrollTop += shift;
+      this.tick();
+    }
+  }
+
+  /** One frame: follow the reader, extend the path, mount and preload. */
+  private tick(): void {
+    const scroller = this.scrollerRef.nativeElement;
+    const top = scroller.scrollTop;
+    const vh = this.viewportHeight();
+    const controller = this.controller;
+    const before = controller.current();
+    const recheck = controller.update(top, vh, now());
+    const added = controller.fill(top, vh, this.minPanelsAhead());
+    const range = controller.mountRange(top, vh);
+    const old = this.range();
+    if (before !== controller.current() || added.length || range.start !== old.start || range.end !== old.end) {
+      this.zone.run(() => this.range.set(range));
+    }
+    this.preloadAhead(top, vh, range);
+    if (this.seenTimer) clearTimeout(this.seenTimer);
+    this.seenTimer = recheck === null ? null : setTimeout(() => this.tick(), recheck + 16);
+  }
+
+  private viewportHeight(): number {
+    return this.scrollerRef.nativeElement.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 0);
+  }
+
+  private minPanelsAhead(): number {
+    return Math.max(1, this.preload?.panelsAhead ?? 2) * 2;
+  }
+
+  private preloadAhead(scrollTop: number, viewportHeight: number, range: ScrollRange): void {
+    if (this.preload?.strategy === 'none') return;
+    if (this.preload?.maxConcurrent) this.preloadService.setMaxConcurrent(this.preload.maxConcurrent);
+    const items = this.controller.items();
+    const dpr = devicePixelRatioOf();
+    for (const index of this.controller.preloadIndices(scrollTop, viewportHeight, this.minPanelsAhead())) {
+      const item = items[index];
+      const box = this.controller.geometryOf(index)?.panel?.boxWidth ?? 0;
+      if (!item?.panel || box <= 0) continue;
+      const width = quantizeTargetWidth(box * dpr);
+      const mounted = index >= range.start && index < range.end;
+      for (const layer of item.panel.layers ?? []) {
+        if (layer.kind !== 'image' || typeof layer.assetId !== 'string') continue;
+        const asset = this.manifestService.getAsset(layer.assetId, this.locale);
+        const variant = selectImageVariantForWidth(asset?.variants as never, width);
+        if (!variant?.src || this.preloaded.has(variant.src)) continue;
+        this.preloaded.add(variant.src);
+        this.preloadService.add({
+          id: variant.src,
+          type: 'image',
+          url: this.assetUrlService.resolve(variant.src, 'image'),
+          priority: mounted ? 'high' : 'low',
+          panelId: item.panelId,
+          chapterId: item.chapterId,
+        });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Size changes
+  // ---------------------------------------------------------------------------
+
+  private onResize(): void {
+    const scroller = this.scrollerRef.nativeElement;
+    const width = scroller.clientWidth;
+    if (width !== this.lastWidth) {
+      this.lastWidth = width;
+      this.relayoutFromAnchor(() => this.controller.setContainerWidth(width));
+    } else {
+      // Height only (URL bar, keyboard): the windows move, the layout stays.
+      this.tick();
+    }
+  }
+
+  /** Change the layout and keep the reading line on the same place of the same item. */
+  private relayoutFromAnchor(change: () => unknown): void {
+    const scroller = this.scrollerRef.nativeElement;
+    const vh = this.viewportHeight();
+    const anchor = this.controller.anchor(scroller.scrollTop, vh);
+    this.zone.run(() => change());
+    const top = anchor ? this.controller.scrollTopFor(anchor, vh) : null;
+    if (top !== null) scroller.scrollTop = top;
+    this.tick();
+  }
+
+  private onCardResize(entries: ResizeObserverEntry[]): void {
+    for (const entry of entries) {
+      const element = entry.target as HTMLElement;
+      const index = Number(element.closest<HTMLElement>('[data-index]')?.dataset['index']);
+      const height = element.offsetHeight;
+      if (!Number.isInteger(index) || !(height > 0)) continue;
+      this.correct(index, this.controller.measureDelta(index, height), (i) => this.controller.measure(i, height));
+    }
+  }
+
+  /** A panel laid out without artwork dimensions: use the loaded image's aspect. */
+  private onImageLoad(event: Event): void {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement) || !img.naturalWidth || !img.naturalHeight) return;
+    const index = Number(img.closest<HTMLElement>('[data-index]')?.dataset['index']);
+    if (!Number.isInteger(index) || !this.controller.geometryOf(index)?.estimated) return;
+    const aspect = img.naturalWidth / img.naturalHeight;
+    this.correct(index, this.controller.aspectDelta(index, aspect), (i) => this.controller.correctAspect(i, aspect));
+  }
+
+  /**
+   * Apply a height change of item `index`. Above the reading line the scroll
+   * position follows in the same frame; during a fling that waits for the end
+   * of scrolling unless the change is larger than half a viewport height.
+   */
+  private correct(index: number, expected: number, apply: (index: number) => number): void {
+    if (!expected) return;
+    const scroller = this.scrollerRef.nativeElement;
+    const vh = this.viewportHeight();
+    const above = index < this.controller.anchorIndex(scroller.scrollTop, vh);
+    if (!above) {
+      if (this.zone.run(() => apply(index))) this.tick();
+      return;
+    }
+    if (this.scrolling && Math.abs(expected) <= vh / 2) {
+      // Held back by key: a prepend can move the item before scrolling ends.
+      const key = this.controller.items()[index]?.key;
+      this.deferred.push(() => {
+        const at = key ? this.controller.indexOfKey(key) : -1;
+        return at >= 0 ? this.zone.run(() => apply(at)) : 0;
+      });
+      return;
+    }
+    const delta = this.zone.run(() => apply(index));
+    if (delta) {
+      scroller.scrollTop += delta;
+      this.tick();
+    }
+  }
+
+  private onFocusIn(event: Event): void {
+    const index = Number((event.target as HTMLElement | null)?.closest<HTMLElement>('[data-index]')?.dataset['index']);
+    if (Number.isInteger(index) && index !== this.focused()) this.zone.run(() => this.focused.set(index));
+  }
+}
+
+function devicePixelRatioOf(): number {
+  return typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+}
+
+function now(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+/** Reports a card's element to the strip, which measures its height. */
+@Directive({ selector: '[pwScrollMeasure]' })
+export class ScrollMeasureDirective implements AfterViewInit, OnDestroy {
+  private readonly strip = inject(ScrollViewComponent);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  ngAfterViewInit(): void {
+    this.strip.observeCard(this.element.nativeElement);
+  }
+
+  ngOnDestroy(): void {
+    this.strip.unobserveCard(this.element.nativeElement);
+  }
+}

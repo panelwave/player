@@ -1,0 +1,53 @@
+<div
+  #scroller
+  class="pw-scroll-scroller"
+  role="feed"
+  [attr.aria-label]="label || null"
+  [attr.dir]="rtl ? 'rtl' : null"
+>
+  <div class="pw-scroll-strip" [style.width.px]="stripWidth()" [style.height.px]="totalHeight()">
+    @for (m of mounted(); track m.item.key) {
+      <div
+        class="pw-scroll-item"
+        [class.pw-scroll-current]="m.index === current()"
+        [attr.data-index]="m.index"
+        [attr.data-key]="m.item.key"
+        [attr.data-kind]="m.item.kind"
+        [style.transform]="'translateY(' + m.top + 'px)'"
+      >
+        @if (m.item.kind === 'panel' && m.item.panel && m.geometry.panel) {
+          <pw-panel-body
+            role="article"
+            [attr.aria-posinset]="m.index + 1"
+            [panel]="m.item.panel"
+            [panelId]="m.item.panelId ?? ''"
+            [boxWidth]="m.geometry.panel.boxWidth"
+            [boxHeight]="m.geometry.panel.boxHeight"
+            [windowWidth]="stripWidth()"
+            [windowX]="m.geometry.panel.windowX"
+            [visible]="m.geometry.panel.visible"
+            [locale]="locale"
+            [rtl]="rtl"
+            [speechEnabled]="speechEnabled"
+            [reducedMotion]="reducedMotion"
+            [running]="m.index === current()"
+            [variableContext]="variableContext"
+            [workBalloonConfig]="workBalloonConfig"
+            [characters]="characters"
+            [targetWidth]="targetWidthFor(m)"
+            [border]="borderOf(m)"
+            (hotspotActivate)="onHotspot(m.item, $event)"
+            (lockedActivate)="lockedActivate.emit(m.item)"
+            (click)="onPanelClick(m.item, $event)"
+          />
+        } @else {
+          <div pwScrollMeasure [class]="'pw-scroll-card pw-scroll-card-' + m.item.kind" role="article">
+            @if (m.item.kind === 'chapter') {
+              <h2 class="pw-scroll-chapter-title">{{ chapterTitle(m.item) }}</h2>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>

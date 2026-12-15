@@ -1,0 +1,326 @@
+import { TestBed } from '@angular/core/testing';
+import { FlowEngineService } from './flow-engine.service';
+import { VariableStoreService } from './variable-store.service';
+import type { Chapter, Edge, Panel } from '../types';
+import { evaluateJsonLogic } from '../utils/json-logic-utils';
+import type { ScrollPathItem, ScrollPathSource } from '../utils/scroll-path';
+import {
+  ScrollViewController,
+  SCROLL_CHROME_DISTANCE,
+  SCROLL_SEEN_MS,
+  type ScrollStripContext,
+} from './scroll-view.controller';
+
+/** Square artwork (1000 × 1000): in a 400 px strip a panel is 400 px high, the gap 20 px. */
+const SQUARE = { variants: [{ src: 'sq.jpg', w: 1000, h: 1000 }] };
+const W = 400;
+const VH = 800;
+
+const panel = (id: string, sized = true): Panel =>
+  ({ id, layers: sized ? [{ id: 'bg', kind: 'image', assetId: 'sq', z: 0 }] : [] }) as unknown as Panel;
+const chapter = (id: string, ids: string[], edges: Edge[], sized = true): Chapter =>
+  ({
+    id,
+    title: { 'en-US': id },
+    panels: Object.fromEntries(ids.map((p) => [p, panel(p, sized)])),
+    graph: { entry: ids[0], edges },
+  }) as unknown as Chapter;
+/** A linear chapter whose every edge sets `n` to the target's number. */
+const linear = (id: string, prefix: string, count: number, sized = true): Chapter => {
+  const ids = Array.from({ length: count }, (_, i) => `${prefix}${i + 1}`);
+  const edges = ids.slice(1).map((to, i) => ({ from: ids[i], to, action: [{ op: 'set', var: 'n', value: i + 2 }] }) as Edge);
+  return chapter(id, ids, edges, sized);
+};
+const keys = (items: readonly ScrollPathItem[]): string[] => items.map((item) => item.key);
+
+describe('ScrollViewController', () => {
+  let flow: FlowEngineService;
+  let live: VariableStoreService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    flow = TestBed.inject(FlowEngineService);
+    live = TestBed.inject(VariableStoreService);
+    live.resetAll();
+  });
+
+  function source(chapters: Chapter[]): ScrollPathSource {
+    const owner = new Map<string, string>();
+    for (const c of chapters) for (const id of Object.keys(c.panels ?? {})) owner.set(id, c.id);
+    return {
+      chapters,
+      inScope: () => true,
+      chapterOf: (id) => owner.get(id),
+      next: (c, id, ctx) => flow.getNextInChapter(c, id, ctx),
+      isDecision: (c, id, ctx) =>
+        (c.graph?.edges ?? []).filter((e) => e.from === id && !!e.label && (!e.condition || evaluateJsonLogic(e.condition, ctx)))
+          .length > 1,
+      isLocked: () => false,
+      needsAgeGate: () => false,
+    };
+  }
+
+  const context: ScrollStripContext = {
+    homeFormat: 'mobile-portrait',
+    preset: { scrollView: true, scrollGap: 0.05 } as never,
+    getAsset: (id) => (id === 'sq' ? SQUARE : null),
+  };
+
+  function create(chapters: Chapter[], start: [string, string] = [chapters[0].id, chapters[0].graph!.entry as string]): ScrollViewController {
+    const controller = new ScrollViewController(source(chapters), () => live.clone(), context);
+    controller.start(start[0], start[1]);
+    controller.setContainerWidth(W);
+    return controller;
+  }
+
+  it('lays out panels at the strip width with the work gap', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    expect(controller.width).toBe(W);
+    expect(controller.layout.heightOf(0)).toBe(400);
+    expect(controller.layout.topOf(1)).toBe(420);
+    expect(controller.geometryOf(0)?.estimated).toBeFalse();
+    expect(controller.geometryOf(0)?.panel?.boxWidth).toBe(W);
+  });
+
+  it('appends until four viewport heights lie below the viewport', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    // 420 n − 20 ≥ 800 + 4 × 800 → n = 10
+    expect(controller.items().length).toBe(10);
+    expect(controller.layout.totalHeight - VH).toBeGreaterThanOrEqual(4 * VH);
+    // Scrolling down plans further.
+    controller.fill(2000, VH);
+    expect(controller.items().length).toBe(15);
+  });
+
+  it('also appends until enough panels lie below the current one', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH, 12);
+    expect(controller.items().length).toBe(13);
+  });
+
+  it('follows the reading line and commits the effects up to the new current item once', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    const commits: string[][] = [];
+    const current: string[] = [];
+    controller.commits$.subscribe((items) => commits.push(keys(items)));
+    controller.currentChange$.subscribe((item) => current.push(item.key));
+
+    controller.update(0, VH, 0);
+    expect(controller.current()).toBe(0);
+    expect(commits).toEqual([]);
+
+    // Reading line at 420 + 320: p2.
+    controller.update(420, VH, 1000);
+    expect(controller.current()).toBe(1);
+    expect(commits).toEqual([['p2#1']]);
+
+    // Jump past p3: both effects in order.
+    controller.update(3 * 420, VH, 2000);
+    expect(controller.current()).toBe(3);
+    expect(commits).toEqual([['p2#1'], ['p3#1', 'p4#1']]);
+
+    // Back up and down again: nothing is committed twice.
+    controller.update(0, VH, 3000);
+    controller.update(3 * 420, VH, 4000);
+    expect(commits.length).toBe(2);
+    expect(current).toEqual(['p2#1', 'p4#1', 'p1#1', 'p4#1']);
+  });
+
+  it('counts a panel as seen after 700 ms on screen', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    const seen: string[] = [];
+    controller.seen$.subscribe((item) => seen.push(item.key));
+    expect(controller.update(0, VH, 0)).toBe(SCROLL_SEEN_MS);
+    controller.update(0, VH, SCROLL_SEEN_MS - 1);
+    expect(seen).toEqual([]);
+    controller.update(0, VH, SCROLL_SEEN_MS);
+    // p1 fully, p2 with 380 of 400 px.
+    expect(seen).toEqual(['p1#1', 'p2#1']);
+    controller.update(0, VH, 5000);
+    expect(seen.length).toBe(2);
+  });
+
+  it('restarts the seen clock when a panel leaves the screen', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    const seen: string[] = [];
+    controller.seen$.subscribe((item) => seen.push(item.key));
+    controller.update(840, VH, 0); // p3, p4 on screen
+    controller.update(4000, VH, 500); // gone
+    controller.update(840, VH, 600);
+    controller.update(840, VH, 1200);
+    expect(seen).toEqual([]);
+    controller.update(840, VH, 1300);
+    expect(seen).toContain('p3#1');
+  });
+
+  it('settles on slow movement and after idle, not while flinging', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    const settled: string[] = [];
+    controller.settle$.subscribe((item) => settled.push(item.key));
+    controller.update(0, VH, 0);
+    controller.update(300, VH, 10); // 30 px/ms
+    expect(controller.settled()).toBeFalse();
+    controller.markSettled();
+    expect(controller.settled()).toBeTrue();
+    expect(settled).toEqual(['p2#1']);
+    controller.update(600, VH, 20);
+    expect(controller.settled()).toBeFalse();
+    controller.update(601, VH, 1000); // 0.001 px/ms
+    expect(controller.settled()).toBeTrue();
+    expect(settled).toEqual(['p2#1', 'p3#1']);
+  });
+
+  it('hides the toolbar after scrolling down and shows it after scrolling up or at the top', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    controller.update(500, VH, 0);
+    controller.update(500 + SCROLL_CHROME_DISTANCE - 1, VH, 100);
+    expect(controller.chromeHidden()).toBeFalse();
+    controller.update(500 + SCROLL_CHROME_DISTANCE, VH, 200);
+    expect(controller.chromeHidden()).toBeTrue();
+    controller.update(500 + SCROLL_CHROME_DISTANCE - 10, VH, 300);
+    expect(controller.chromeHidden()).toBeTrue();
+    controller.update(500, VH, 400);
+    expect(controller.chromeHidden()).toBeFalse();
+    controller.update(900, VH, 500);
+    expect(controller.chromeHidden()).toBeTrue();
+    controller.update(0, VH, 600);
+    expect(controller.chromeHidden()).toBeFalse();
+    controller.toggleChrome();
+    expect(controller.chromeHidden()).toBeTrue();
+  });
+
+  it('mounts at most 14 panels and preloads further down', () => {
+    const controller = create([linear('c1', 'p', 60)]);
+    controller.fill(0, 4000);
+    const range = controller.mountRange(0, 4000);
+    expect(range.end - range.start).toBe(14);
+    const controller2 = create([linear('c1', 'p', 60)]);
+    controller2.fill(0, VH);
+    const mount = controller2.mountRange(0, VH);
+    // 0 .. 800 + 2.5 × 800 = 2800 → p1..p7
+    expect(mount).toEqual({ start: 0, end: 7 });
+    const preload = controller2.preloadIndices(0, VH);
+    expect(preload[0]).toBe(1);
+    expect(preload.every((i, n) => n === 0 || i > preload[n - 1])).toBeTrue();
+    expect(controller2.mounted(mount, [9]).map((m) => m.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 9]);
+  });
+
+  it('keeps the reading line on its item across a width change', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    const anchor = controller.anchor(1000, VH)!;
+    expect(anchor.key).toBe('p4#1');
+    expect(controller.setContainerWidth(300)).toBeTrue();
+    expect(controller.setContainerWidth(300)).toBeFalse();
+    expect(controller.layout.heightOf(0)).toBe(300);
+    const top = controller.scrollTopFor(anchor, VH)!;
+    expect(controller.anchor(top, VH)).toEqual(anchor);
+    // Wider than 800: the strip stays 800 wide.
+    controller.setContainerWidth(1200);
+    expect(controller.width).toBe(800);
+  });
+
+  it('lays out a panel without dimensions at 16:9 and corrects it from the loaded image', () => {
+    const controller = create([linear('c1', 'p', 30, false)]);
+    controller.fill(0, VH);
+    expect(controller.geometryOf(0)?.estimated).toBeTrue();
+    expect(controller.layout.heightOf(0)).toBeCloseTo(W / (16 / 9));
+    const expected = controller.aspectDelta(0, 1);
+    expect(expected).toBeCloseTo(W - W / (16 / 9));
+    const top1 = controller.layout.topOf(1);
+    expect(controller.correctAspect(0, 1)).toBeCloseTo(expected);
+    expect(controller.layout.topOf(1)).toBeCloseTo(top1 + expected);
+    expect(controller.geometryOf(0)?.estimated).toBeFalse();
+    // Once is enough.
+    expect(controller.aspectDelta(0, 2)).toBe(0);
+    expect(controller.correctAspect(0, 2)).toBe(0);
+  });
+
+  it('takes measured card heights and drops them on a width change', () => {
+    const controller = create([linear('c1', 'p', 2), linear('c2', 'q', 2)]);
+    controller.fill(0, VH);
+    const divider = controller.indexOfKey('chapter:c2#1');
+    expect(divider).toBeGreaterThan(0);
+    expect(controller.layout.heightOf(divider)).toBe(200);
+    expect(controller.measureDelta(divider, 260)).toBe(60);
+    expect(controller.measure(divider, 260)).toBe(60);
+    expect(controller.measureDelta(divider, 260)).toBe(0);
+    expect(controller.measure(divider, 260)).toBe(0);
+    // Panels are never measured.
+    expect(controller.measure(0, 999)).toBe(0);
+    controller.setContainerWidth(500);
+    expect(controller.layout.heightOf(divider)).toBe(250);
+  });
+
+  it('prepends the previous chapter and moves current and commits along', () => {
+    const controller = create([linear('c0', 'a', 2), linear('c1', 'p', 30)], ['c1', 'p1']);
+    controller.fill(0, VH);
+    controller.update(420, VH, 0);
+    expect(controller.current()).toBe(1);
+    const commits: string[][] = [];
+    controller.commits$.subscribe((items) => commits.push(keys(items)));
+    const moved = controller.prependPrevious();
+    expect(keys(controller.items()).slice(0, 4)).toEqual(['chapter:c0#1', 'a1#1', 'a2#1', 'p1#1']);
+    expect(moved).toBe(controller.layout.topOf(3));
+    expect(controller.current()).toBe(4);
+    // Scrolling back into the prepended chapter commits nothing.
+    controller.update(0, VH, 1000);
+    expect(commits).toEqual([]);
+    // No chapter before c0.
+    expect(controller.prependPrevious()).toBe(0);
+  });
+
+  it('stops at a decision, continues after a choice and cuts back for Change choice', () => {
+    const c1 = chapter('c1', ['p1', 'y1', 'n1'], [
+      { from: 'p1', to: 'y1', label: { 'en-US': 'Yes' } } as Edge,
+      { from: 'p1', to: 'n1', label: { 'en-US': 'No' } } as Edge,
+    ]);
+    const controller = create([c1]);
+    controller.fill(0, VH);
+    expect(keys(controller.items())).toEqual(['p1#1', 'decision:p1#1']);
+    expect(controller.done).toBeTrue();
+    const before = controller.items()[1];
+    controller.choose('y1');
+    expect(keys(controller.items())).toEqual(['p1#1', 'decision:p1#1', 'y1#1']);
+    // A new decision object, so the card sees the choice.
+    expect(controller.items()[1]).not.toBe(before);
+    expect(controller.items()[1].chosen).toBe('y1');
+    controller.fill(0, VH);
+    expect(keys(controller.items())).toEqual(['p1#1', 'decision:p1#1', 'y1#1', 'end']);
+    expect(controller.layout.length).toBe(4);
+
+    controller.cutAfter(1);
+    expect(keys(controller.items())).toEqual(['p1#1', 'decision:p1#1']);
+    expect(controller.items()[1].chosen).toBeUndefined();
+    expect(controller.layout.length).toBe(2);
+    expect(controller.done).toBeTrue();
+    controller.choose('n1');
+    expect(keys(controller.items())).toEqual(['p1#1', 'decision:p1#1', 'n1#1']);
+  });
+
+  it('re-plans below the current item and keeps unchanged items', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    controller.update(420, VH, 0);
+    const below = controller.items()[3];
+    controller.replanBelowCurrent(420, VH);
+    expect(controller.items()[3]).toBe(below);
+    expect(controller.items().length).toBeGreaterThan(4);
+  });
+
+  it('bumps the generation on start', () => {
+    const controller = create([linear('c1', 'p', 3)]);
+    const generation = controller.generation();
+    controller.start('c1', 'p2');
+    expect(controller.generation()).toBe(generation + 1);
+    expect(keys(controller.items())).toEqual(['p2#1']);
+    expect(controller.startIndex()).toBe(0);
+  });
+});
