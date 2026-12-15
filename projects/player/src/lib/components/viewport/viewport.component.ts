@@ -35,7 +35,7 @@ import { LockedPanelComponent } from '../locked-panel/locked-panel.component';
 import { isLockedPanel } from '../../utils/panel-lock';
 import { PaywallService } from '../../services/paywall.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { Panel, PanelAnimations, ViewMode, LocaleCode, Page, PanelPlacement, Layer, LocalizedString, AssetCatalogItem, BalloonConfig, Character, Graph, PreloadSettings, Transition, Hotspot, VariableContext, NormalizedRect } from '../../types';
+import type { Panel, PanelAnimations, ViewMode, LocaleCode, Page, PanelPlacement, Layer, BalloonConfig, Character, Graph, PreloadSettings, Transition, Hotspot, VariableContext, NormalizedRect } from '../../types';
 import { StageContextService } from '../../services/stage-context.service';
 import { stageTransitionFor } from '../../utils/stage-options';
 import { stageDriftApplies, stageDriftFocusRect, stageDriftFor, withStageDrift } from '../../utils/stage-drift';
@@ -61,7 +61,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { FootnoteMarksComponent, footnoteText } from '../overlays/footnote-marks/footnote-marks.component';
 import { footnoteMarkSize, type ResolvedFootnote } from '../../utils/footnote-marks';
 import { FootnoteViewCache, type PanelFootnoteView } from '../../utils/footnote-view';
-import { layerAltText, panelDescriptionText } from '../../utils/panel-description-utils';
+import { panelDescriptionText } from '../../utils/panel-description-utils';
+import { footnoteInsetPx, layerAltTextFor } from '../../utils/panel-body-utils';
 
 /**
  * Performance metrics interface
@@ -1932,10 +1933,7 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   /** Corner mark distance from the frame edge, CSS px: the panel's border line + 6 px. */
   footnoteInset(panel: Panel | null | undefined, frameWidthPx: number, framePx: number): number {
-    const border = this.panelBorderOf(panel);
-    const line = border.style === 'none' ? 0 : border.thickness;
-    const scale = framePx > 0 && frameWidthPx > 0 ? frameWidthPx / framePx : 1;
-    return 6 + line * scale;
+    return footnoteInsetPx(this.panelBorderOf(panel), frameWidthPx, framePx);
   }
 
   /** Panel view: the corner inset for the current panel box. */
@@ -2090,35 +2088,12 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
    * (`accessibility.alt`, format 1.19), else the asset's alt from the catalog.
    */
   getAltText(layer: Layer, panel?: Pick<Panel, 'layers' | 'accessibility'> | null): string {
-    let assetAlt = '';
-    const catalog = layer.assetId ? this.manifestService.getManifest()?.assets?.catalog : undefined;
-    const asset = catalog?.find((a: AssetCatalogItem) => a.id === layer.assetId);
-    if (asset?.alt) assetAlt = this.getLocalizedString(asset.alt);
-    return panel ? layerAltText(panel, layer, this.locale, assetAlt) : assetAlt;
+    return layerAltTextFor(this.manifestService.getManifest()?.assets?.catalog, layer, panel, this.locale);
   }
 
   /** Accessible name of a page-view panel tile: its description, else "Panel <id>". */
   panelLabel(panelId: string): string {
     return panelDescriptionText(this.getPanel(panelId), this.locale) || 'Panel ' + panelId;
-  }
-
-  /**
-   * Get localized string based on current locale
-   */
-  private getLocalizedString(text: LocalizedString): string {
-    if (!text || typeof text !== 'object') return '';
-    
-    // Try exact locale match
-    if (text[this.locale]) return text[this.locale];
-    
-    // Try base language (e.g., en-US -> en)
-    const baseLocale = this.locale.split('-')[0];
-    const baseMatch = Object.keys(text).find(key => key.startsWith(baseLocale));
-    if (baseMatch && text[baseMatch]) return text[baseMatch];
-    
-    // Fallback to first available
-    const firstKey = Object.keys(text)[0];
-    return firstKey ? text[firstKey] : '';
   }
 
   /**
