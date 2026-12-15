@@ -94,6 +94,16 @@ describe('ScrollViewController', () => {
     expect(controller.items().length).toBe(15);
   });
 
+  it('adjacentIndex() steps to the next or previous panel, from the current item or a given one (J / K)', () => {
+    const controller = create([linear('c1', 'p', 30)]);
+    controller.fill(0, VH);
+    const at = (key: string) => controller.indexOfKey(key);
+    expect(controller.adjacentIndex(1)).toBe(at('p2#1'));
+    expect(controller.adjacentIndex(1, at('p4#1'))).toBe(at('p5#1'));
+    expect(controller.adjacentIndex(-1, at('p4#1'))).toBe(at('p3#1'));
+    expect(controller.adjacentIndex(-1)).toBe(-1);
+  });
+
   it('also appends until enough panels lie below the current one', () => {
     const controller = create([linear('c1', 'p', 30)]);
     controller.fill(0, VH, 12);

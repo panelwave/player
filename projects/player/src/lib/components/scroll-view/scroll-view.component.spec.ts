@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { By } from '@angular/platform-browser';
-import { ScrollCardDirective, ScrollViewComponent } from './scroll-view.component';
+import { SCROLL_BUSY_MS, ScrollCardDirective, ScrollViewComponent } from './scroll-view.component';
 import { PanelBodyComponent } from '../panel-body/panel-body.component';
 import { ManifestService } from '../../services/manifest.service';
 import { PreloadService } from '../../services/preload.service';
@@ -267,15 +267,74 @@ describe('ScrollViewComponent', () => {
     expect(running().filter(Boolean).length).toBe(1);
   });
 
-  it('a chapter divider shows the chapter number and title and is a named region (P14)', async () => {
+  it('a chapter divider shows the chapter number and title and is a named article (P14)', async () => {
     setup([linear('c1', 'p', 1), linear('c2', 'q', 20)], ['c1', 'p1']);
     await frame();
     fixture.detectChanges();
     const card = host().querySelector<HTMLElement>('.pw-scroll-card-chapter')!;
     expect(card.querySelector('.pw-scroll-chapter-number')?.textContent?.trim()).toBe('Chapter 2');
     expect(card.querySelector('.pw-scroll-chapter-title')?.textContent?.trim()).toBe('Chapter c2');
-    expect(card.getAttribute('role')).toBe('region');
-    expect(card.getAttribute('aria-label')).toBe('Chapter 2');
+    const item = card.closest<HTMLElement>('.pw-scroll-item')!;
+    expect(item.getAttribute('role')).toBe('article');
+    expect(item.getAttribute('aria-label')).toBe('Chapter 2: Chapter c2');
+  });
+
+  describe('feed pattern (§12)', () => {
+    it('is a feed of focusable articles numbered in reading order; the set size is unknown until the end', async () => {
+      setup([linear('c1', 'p', 30)], ['c1', 'p1']);
+      expect(scroller().getAttribute('role')).toBe('feed');
+      const first = items();
+      expect(first.every((el) => el.getAttribute('role') === 'article' && el.getAttribute('tabindex') === '-1')).toBeTrue();
+      expect(first.map((el) => Number(el.getAttribute('aria-posinset')))).toEqual(first.map((el) => Number(el.dataset['index']) + 1));
+      expect(first[0].getAttribute('aria-setsize')).toBe('-1');
+      // Nested roles are gone: the panel body is not a second article.
+      expect(host().querySelector('pw-panel-body[role]')).toBeNull();
+
+      // At *The end* the size is known.
+      await scrollTo(controller.layout.totalHeight);
+      for (let i = 0; i < 6 && controller.items().at(-1)?.kind !== 'end'; i++) await scrollTo(controller.layout.totalHeight);
+      expect(controller.items().at(-1)?.kind).toBe('end');
+      expect(items()[0].getAttribute('aria-setsize')).toBe(String(controller.items().length));
+    });
+
+    it("names a panel by its description, else its main image's alt text", async () => {
+      const chapter = linear('c1', 'p', 3);
+      (chapter.panels['p1'] as Panel).accessibility = { alt: { 'en-US': 'Ada opens the door.' } } as Panel['accessibility'];
+      createController([chapter], ['c1', 'p1']);
+      manifest.getManifest()!.assets!.catalog![0].alt = { 'en-US': 'A square' } as never;
+      fixture = TestBed.createComponent(ScrollViewComponent);
+      host().style.width = `${W}px`;
+      host().style.height = `${VH}px`;
+      fixture.componentRef.setInput('controller', controller);
+      fixture.detectChanges();
+      const label = (key: string) => items().find((el) => el.dataset['key'] === key)?.getAttribute('aria-label');
+      expect(label('p1#1')).toBe('Ada opens the door.');
+      expect(label('p2#1')).toBe('A square');
+    });
+
+    it('is busy while items are appended during a scroll, and not once it stopped', async () => {
+      setup([linear('c1', 'p', 200)], ['c1', 'p1']);
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      await wait(SCROLL_BUSY_MS + 50);
+      fixture.detectChanges();
+      expect(scroller().getAttribute('aria-busy')).toBe('false');
+      await scrollTo(6000);
+      expect(scroller().getAttribute('aria-busy')).toBe('true');
+      await wait(SCROLL_BUSY_MS + 50);
+      fixture.detectChanges();
+      expect(scroller().getAttribute('aria-busy')).toBe('false');
+    });
+
+    it('scrollToIndex with focus moves the focus to the item and keeps it mounted', async () => {
+      setup([linear('c1', 'p', 60)], ['c1', 'p1']);
+      const target = controller.indexOfKey('p5#1');
+      component.scrollToIndex(target, 'auto', { focus: true });
+      fixture.detectChanges();
+      await frame();
+      expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('p5#1');
+      await scrollTo(20000);
+      expect(items().some((el) => el.dataset['key'] === 'p5#1')).toBeTrue();
+    });
   });
 
   it("draws the other cards through the host's pwScrollCard template, with the item and its index", async () => {

@@ -54,7 +54,8 @@ import type { ScrollPathItem } from '../../utils/scroll-path';
 import type { ScrollRange } from '../../utils/scroll-layout';
 import { quantizeTargetWidth, selectImageVariantForWidth } from '../../utils/image-variant-utils';
 import { resolvePanelBorder, type ResolvedPanelBorder } from '../../utils/panel-border';
-import { pickLocalizedText } from '../../utils/panel-body-utils';
+import { layerAltTextFor, pickLocalizedText } from '../../utils/panel-body-utils';
+import { mainImageLayerId, panelDescriptionText } from '../../utils/panel-description-utils';
 import { FootnoteViewCache, type PanelFootnoteView } from '../../utils/footnote-view';
 import { footnoteMarkSize, type ResolvedFootnote } from '../../utils/footnote-marks';
 import { footnoteText } from '../overlays/footnote-marks/footnote-marks.component';
@@ -68,6 +69,9 @@ const SCROLL_TEXT_EN: Record<string, string> = {
 
 /** Scrolling has ended after this long without a scroll event (no `scrollend`). */
 export const SCROLL_IDLE_MS = 150;
+
+/** The feed stays `aria-busy` until no items were appended for this long. */
+export const SCROLL_BUSY_MS = 300;
 
 /** Context of a card template: the item and its index in the strip. */
 export interface ScrollCardContext {
@@ -180,6 +184,18 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   });
 
   readonly current = computed(() => this.controllerSignal()?.current() ?? -1);
+
+  /** `aria-busy` of the feed: items are being appended while the reader scrolls (§12). */
+  readonly busy = signal(false);
+
+  /** `aria-setsize`: the item count once the strip reached the end (*The end*, the loop stop), else -1 (unknown). */
+  readonly setSize = computed(() => {
+    const controller = this.controllerSignal();
+    if (!controller) return -1;
+    const items = controller.items();
+    const last = items[items.length - 1];
+    return last && (last.kind === 'end' || last.kind === 'stop') ? items.length : -1;
+  });
   /** The item that plays (clock, voices, video): the current one once scrolling settled (§9.3). */
   readonly active = computed(() => this.controllerSignal()?.active() ?? -1);
 
@@ -188,11 +204,13 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   private readonly targetWidths = new Map<string, number>();
   private readonly preloaded = new Set<string>();
   private readonly footnoteViews = new FootnoteViewCache();
+  private readonly labels = new Map<string, string>();
 
   private frame = 0;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private settleTimer: ReturnType<typeof setTimeout> | null = null;
   private seenTimer: ReturnType<typeof setTimeout> | null = null;
+  private busyTimer: ReturnType<typeof setTimeout> | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private cardObserver: ResizeObserver | null = null;
   private lastWidth = 0;
@@ -253,7 +271,7 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
     this.resizeObserver?.disconnect();
     this.cardObserver?.disconnect();
     if (this.frame) cancelAnimationFrame(this.frame);
-    for (const timer of [this.idleTimer, this.settleTimer, this.seenTimer]) if (timer) clearTimeout(timer);
+    for (const timer of [this.idleTimer, this.settleTimer, this.seenTimer, this.busyTimer]) if (timer) clearTimeout(timer);
   }
 
   // ---------------------------------------------------------------------------
@@ -276,6 +294,31 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   borderOf(mounted: ScrollMountedItem): ResolvedPanelBorder | null {
     if (!mounted.item.panel) return null;
     return resolvePanelBorder(this.manifestService.getManifest()?.settings?.typography?.panel_border_style, mounted.item.panel.border);
+  }
+
+  /**
+   * The item's accessible name (§12): a panel's description (format 1.19),
+   * else its main image's alt text; a chapter divider's number and title; the
+   * cover's work title. Cards are named by their own headings.
+   */
+  itemLabel(item: ScrollPathItem): string {
+    const key = `${item.key}|${this.locale}`;
+    const cached = this.labels.get(key);
+    if (cached !== undefined) return cached;
+    let label = '';
+    if (item.kind === 'panel' && item.panel) {
+      label = panelDescriptionText(item.panel, this.locale);
+      const imageId = label ? undefined : mainImageLayerId(item.panel);
+      const image = imageId ? item.panel.layers?.find((layer) => layer.id === imageId) : undefined;
+      if (image) label = layerAltTextFor(this.manifestService.getManifest()?.assets?.catalog, image, item.panel, this.locale);
+    } else if (item.kind === 'chapter') {
+      label = [this.chapterNumber(item), this.chapterTitle(item)].filter(Boolean).join(': ');
+    } else if (item.kind === 'cover') {
+      label = this.label;
+    }
+    if (this.labels.size > 500) this.labels.clear();
+    this.labels.set(key, label);
+    return label;
   }
 
   chapterTitle(item: ScrollPathItem): string {
@@ -373,15 +416,49 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   }
 
   /** Scroll so the item's top is at the viewport's top (navigation, *Start of the chapter*). */
-  scrollToIndex(index: number, behavior: ScrollBehavior = 'auto'): void {
+  scrollToIndex(index: number, behavior: ScrollBehavior = 'auto', options: { focus?: boolean } = {}): void {
     const scroller = this.scrollerRef.nativeElement;
     const top = this.controller.layout.topOf(index);
     if (!Number.isFinite(top)) return;
     this.controller.pin(index);
     this.syncStripHeight();
+    if (options.focus) this.focused.set(index);
     if (behavior === 'auto') scroller.scrollTop = top;
     else scroller.scrollTo({ top, behavior });
     this.tick();
+    if (options.focus) this.focusItem(index);
+  }
+
+  /** Items were appended: the feed is busy until no more came for a moment (screen readers wait, §12). */
+  private markBusy(): void {
+    if (!this.busy()) this.zone.run(() => this.busy.set(true));
+    if (this.busyTimer) clearTimeout(this.busyTimer);
+    this.busyTimer = setTimeout(() => {
+      this.busyTimer = null;
+      this.zone.run(() => this.busy.set(false));
+    }, SCROLL_BUSY_MS);
+  }
+
+  /** The index of the item that holds the focus, or -1 (`J` / `K` step from it, not from a scroll still in flight). */
+  focusedIndex(): number {
+    const active = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const item = active?.closest?.<HTMLElement>('.pw-scroll-item');
+    if (!item || !this.scrollerRef.nativeElement.contains(item)) return -1;
+    const index = Number(item.dataset['index']);
+    return Number.isInteger(index) ? index : -1;
+  }
+
+  /** Move focus to an item (`J` / `K`) once it is rendered; it stays mounted while it holds focus. */
+  private focusItem(index: number): void {
+    const focus = (): void => {
+      const element = this.scrollerRef.nativeElement.querySelector<HTMLElement>(`.pw-scroll-item[data-index="${index}"]`);
+      element?.focus({ preventScroll: true });
+    };
+    if (typeof requestAnimationFrame === 'undefined') {
+      setTimeout(focus);
+    } else {
+      requestAnimationFrame(focus);
+    }
   }
 
   /**
@@ -453,6 +530,7 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
     const beforeActive = controller.active();
     const recheck = controller.update(top, vh, now());
     const added = controller.fill(top, vh, this.minPanelsAhead());
+    if (added.length) this.markBusy();
     const range = controller.mountRange(top, vh);
     const old = this.range();
     if (

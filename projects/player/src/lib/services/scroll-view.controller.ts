@@ -255,9 +255,8 @@ export class ScrollViewController {
   }
 
   /** The panel item after (`1`) or before (`-1`) the current one; else the strip's last / first item; -1 when none. */
-  adjacentIndex(direction: 1 | -1): number {
+  adjacentIndex(direction: 1 | -1, from = this.current()): number {
     const items = this.items();
-    const from = this.current();
     for (let i = from + direction; i >= 0 && i < items.length; i += direction) if (items[i].kind === 'panel') return i;
     if (direction > 0 && items.length && from < items.length - 1) return items.length - 1;
     if (direction < 0 && from > 0) return 0;

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { stubExternalImages, stubManifest, toolbarContainer } from './helpers/player';
@@ -379,5 +380,50 @@ test.describe('first-visit sheet (Block I)', () => {
     await expect(embedded.locator('.player-content')).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(500);
     await expect(embedded.locator('pw-view-prompt')).toHaveCount(0);
+  });
+});
+
+test.describe('scroll view accessibility (Block J)', () => {
+  /** Serious and critical axe violations inside `scope` fail; the full list is attached. */
+  async function scan(page: Page, testInfo: TestInfo, name: string, scope: string): Promise<void> {
+    const results = await new AxeBuilder({ page }).include(scope).analyze();
+    await testInfo.attach(`axe-${name}`, { body: JSON.stringify(results.violations, null, 2), contentType: 'application/json' });
+    const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(blocking, blocking.map((v) => `${v.id} (${v.impact}): ${v.help}`).join('\n')).toEqual([]);
+  }
+
+  test('the strip with a chapter divider, panels and a choice card has no serious violations', async ({ page }, testInfo) => {
+    await stubExternalImages(page);
+    await stubManifest(page, scrollStoryManifest());
+    await page.goto('/?view=scroll&scrollView=on');
+    await expect(items(page).first()).toBeVisible({ timeout: 30_000 });
+    const feed = scroller(page);
+    await expect(feed).toHaveAttribute('role', 'feed');
+    await expect(feed).toHaveAttribute('aria-busy', 'false');
+    await page.locator('pw-scroll-view .pw-scroll-item[data-kind="decision"]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await scan(page, testInfo, 'scroll-strip', 'pw-scroll-view');
+  });
+
+  test('the first-visit sheet has no serious violations', async ({ page }, testInfo) => {
+    await stubExternalImages(page);
+    await stubManifest(page, { ...scrollManifest(12), settings: { outputPresets: { 'mobile-portrait': { scrollView: true } } } });
+    await page.goto('/');
+    await expect(page.getByRole('dialog', { name: 'How do you want to read?' })).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(400);
+    await scan(page, testInfo, 'view-prompt', 'pw-view-prompt');
+  });
+
+  test('J and K move the focus from panel to panel', async ({ page }) => {
+    await openScroll(page);
+    // Let the strip finish opening (start position, first fill) before the first key.
+    await page.waitForTimeout(800);
+    await page.keyboard.press('j');
+    await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['key'])).toBe('p002#1');
+    await expect(page.locator('pw-scroll-view .pw-scroll-item[data-key="p002#1"]')).toHaveAttribute('role', 'article');
+    await page.keyboard.press('j');
+    await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['key'])).toBe('p003#1');
+    await page.keyboard.press('k');
+    await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset['key'])).toBe('p002#1');
   });
 });

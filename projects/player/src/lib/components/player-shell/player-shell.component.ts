@@ -184,6 +184,9 @@ import { stageHotspotChoices, stageSkippedInteractions } from '../../utils/stage
 /** Stage mode: the mouse pointer hides after this long without movement. */
 export const STAGE_CURSOR_IDLE_MS = 2000;
 
+/** Scroll view: a panel current for less than this sends no `dwell_time` (the dashboard's threshold). */
+export const SCROLL_DWELL_MIN_MS = 1000;
+
 /**
  * Factory function for TranslateLoader
  */
@@ -1704,6 +1707,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   private analyticsSessionEnded = false;
   private workCompleteTracked = false;
   private lastTrackedPanelId?: string;
+  /** `session_start` waits for the opening view (`initialView`, format 1.20). */
+  private pendingSessionStart: Record<string, unknown> | null = null;
+  private initialViewDone = false;
+  /** Scroll view: the panel that is current and since when (`dwell_time`). */
+  private stripDwell: { panelId: string; chapterId: string; since: number } | null = null;
 
   /** Id of the panel of the last `panelChange` emission (its `previousPanelId` source). */
   private lastPanelChangeId?: string;
@@ -1842,6 +1850,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.panelDescription.stopAll();
     this.endAnalyticsSession();
     this.analyticsSessionStarted = this.analyticsSessionEnded = this.workCompleteTracked = false;
+    this.pendingSessionStart = null;
+    this.initialViewDone = false;
+    this.stripDwell = null;
     this.lastTrackedPanelId = undefined;
     this.lastPanelChangeId = undefined;
     this.closePaywall();
@@ -2261,6 +2272,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       }
       const panelLink = linked && !linkedPage && !!panelChapterId;
       this.enterInitialView(panelLink ? 'panel' : 'page', linkedPage?.page);
+      this.initialViewDone = true;
+      this.sendSessionStart();
       this.updatePreloadTargets();
 
       // Subscribe to state changes
@@ -2338,11 +2351,53 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     }
     this.analyticsTotalPanels = order;
 
-    this.trackingService.track('session_start', {
+    this.pendingSessionStart = {
       ...(this.trackingContext ?? {}),
       deviceType: this.detectDeviceType(),
       locale: this.locale,
       totalPanels: this.analyticsTotalPanels,
+    };
+    if (this.initialViewDone) this.sendSessionStart();
+  }
+
+  /**
+   * Emit the held `session_start` with the view the work opened in
+   * (`initialView`: cover, page, panel, canvas or scroll) — after the opening
+   * view is known, before the first `panel_view`.
+   */
+  private sendSessionStart(): void {
+    const payload = this.pendingSessionStart;
+    if (!payload) return;
+    this.pendingSessionStart = null;
+    this.trackingService.track('session_start', {
+      ...payload,
+      initialView: this.coverVisible ? 'cover' : this.viewMode,
+    });
+  }
+
+  /**
+   * Scroll view: the time a panel was current goes out as `dwell_time` when
+   * another item becomes current, the strip closes or the session ends. A
+   * panel the reader only passed (under a second, the dashboard's threshold)
+   * sends nothing.
+   */
+  private trackStripDwell(next: ScrollPathItem | null): void {
+    const now = Date.now();
+    const previous = this.stripDwell;
+    this.stripDwell =
+      next?.kind === 'panel' && next.panelId ? { panelId: next.panelId, chapterId: next.chapterId, since: now } : null;
+    if (!previous) return;
+    if (this.stripDwell?.panelId === previous.panelId) {
+      this.stripDwell.since = previous.since;
+      return;
+    }
+    const dwellMs = now - previous.since;
+    if (dwellMs < SCROLL_DWELL_MIN_MS) return;
+    this.trackingService.track('dwell_time', {
+      panelId: previous.panelId,
+      chapterId: previous.chapterId,
+      view: 'scroll',
+      dwellMs,
     });
   }
 
@@ -2378,6 +2433,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       panelId,
       chapterId: chapter.id,
       panelOrder: this.analyticsPanelOrder.get(panelId) ?? 0,
+      view: this.viewMode,
     });
 
     if (!this.workCompleteTracked && this.isEndOfWork(panelId, chapter)) {
@@ -2419,6 +2475,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       return;
     }
     this.analyticsSessionEnded = true;
+    this.sendSessionStart();
+    this.trackStripDwell(null);
     this.trackingService.track('session_end', {});
     this.trackingService.flushSync();
   }
@@ -3339,6 +3397,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.setViewMode(mode);
     if (this.viewMode !== from) {
       this.viewChange.emit({ from, to: this.viewMode, source });
+      this.trackingService.track('view_change', { from, to: this.viewMode, source });
       // §10.4: on a phone or tablet the menu's page / scroll pick is remembered;
       // panel and canvas view are not a reading-view choice.
       if (
@@ -3565,6 +3624,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   }
 
   private disposeStrip(): void {
+    this.trackStripDwell(null);
     this.scrollSubscription?.unsubscribe();
     this.scrollSubscription = null;
     this.scrollController = null;
@@ -3598,6 +3658,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** The panel under the reading line is the shell's current panel (toolbar, location, bookmarks). */
   private onStripCurrent(item: ScrollPathItem): void {
+    this.trackStripDwell(item);
     if (item.kind !== 'panel' || !item.panelId) return;
     const chapter = this.manifestService.getChapter(item.chapterId);
     const panel = chapter?.panels?.[item.panelId];
@@ -3664,9 +3725,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Next / previous in scroll view (J / K, the host API): the adjacent panel to the top. */
   private stepStrip(direction: 1 | -1): void {
-    const index = this.scrollController?.adjacentIndex(direction) ?? -1;
+    // From the item J / K focused last: a smooth scroll still on its way moves the current panel ahead.
+    const focused = this.scrollViewComponent?.focusedIndex?.() ?? -1;
+    const index = this.scrollController?.adjacentIndex(direction, focused >= 0 ? focused : undefined) ?? -1;
     if (index >= 0) {
-      this.scrollViewComponent?.scrollToIndex(index, this.motionReduced ? 'auto' : 'smooth');
+      this.scrollViewComponent?.scrollToIndex(index, this.motionReduced ? 'auto' : 'smooth', { focus: true });
     }
   }
 

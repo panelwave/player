@@ -488,6 +488,76 @@ describe('PlayerShellComponent vertical scroll view', () => {
     });
   });
 
+  describe('analytics (Block J, §13)', () => {
+    beforeEach(() => phone());
+
+    /** The work with a tracking section, so the shell opens an analytics session. */
+    const tracked$ = (startView: 'ask' | 'page' | 'scroll' = 'ask'): PanelWaveManifest =>
+      ({ ...buildManifest(startView), tracking: {} }) as unknown as PanelWaveManifest;
+    const events = (name: string) => tracked.filter((t) => t.name === name).map((t) => t.data);
+
+    it('session_start names the opening view and comes before the first panel_view', async () => {
+      await init(tracked$('scroll'));
+      expect(events('session_start')).toEqual([jasmine.objectContaining({ initialView: 'scroll', deviceType: jasmine.any(String) })]);
+      const names = tracked.map((t) => t.name);
+      expect(names.indexOf('session_start')).toBe(0);
+    });
+
+    it('session_start says page view, or cover when the work opens on its cover', async () => {
+      await init(tracked$());
+      expect(events('session_start')[0]['initialView']).toBe('page');
+      shell.ngOnDestroy();
+      tracked = [];
+      shell = TestBed.createComponent(PlayerShellComponent).componentInstance;
+      shell.showCover = true;
+      const manifest = tracked$() as unknown as Record<string, Record<string, unknown>>;
+      manifest['meta']['cover'] = 'sha256-missing';
+      manifest['extras'] = { cover: { id: 'cov', contentType: 'image', url: 'https://cdn/cover.jpg' } };
+      await init(manifest as unknown as PanelWaveManifest);
+      expect(shell.coverVisible).toBeTrue();
+      expect(events('session_start')[0]['initialView']).toBe('cover');
+    });
+
+    it('panel_view carries the view; view_change reports every switch with its source', async () => {
+      await init(tracked$());
+      expect(events('panel_view').map((d) => d['view'])).toEqual(['page']);
+      shell.onSelectView('scroll');
+      mountStrip();
+      shell.navigateNext();
+      controller().seen$.next(controller().currentItem()!);
+      shell.onSelectView('panel');
+      expect(events('view_change')).toEqual([
+        { from: 'page', to: 'scroll', source: 'menu' },
+        { from: 'scroll', to: 'panel', source: 'menu' },
+      ]);
+      expect(events('panel_view').map((d) => `${d['panelId']}:${d['view']}`)).toEqual(['p1:page', 'p2:scroll']);
+    });
+
+    it('dwell_time: how long a panel was current in scroll view, from one second on', async () => {
+      let clock = 10_000;
+      spyOn(Date, 'now').and.callFake(() => clock);
+      await init(tracked$('scroll'));
+      mountStrip();
+      clock += 4_000;
+      shell.navigateNext(); // p1 → p2 after 4 s
+      clock += 300;
+      shell.navigateNext(); // p2 passed in 0.3 s: nothing
+      clock += 2_500;
+      shell.onSelectView('page'); // leaving scroll view closes the current panel
+      expect(events('dwell_time')).toEqual([
+        { panelId: 'p1', chapterId: 'c1', view: 'scroll', dwellMs: 4_000 },
+        jasmine.objectContaining({ panelId: 'q1', view: 'scroll', dwellMs: 2_500 }),
+      ]);
+    });
+
+    it('panel and page view send no dwell_time (the dashboard derives it from panel views)', async () => {
+      await init(tracked$());
+      shell.onSelectView('panel');
+      shell.navigateNext();
+      expect(events('dwell_time')).toEqual([]);
+    });
+  });
+
   describe('the strip drives the reading position', () => {
     beforeEach(() => phone());
 

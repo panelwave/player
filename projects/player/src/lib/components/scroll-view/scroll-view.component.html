@@ -3,12 +3,18 @@
   class="pw-scroll-scroller"
   role="feed"
   [attr.aria-label]="label || null"
+  [attr.aria-busy]="busy() ? 'true' : 'false'"
   [attr.dir]="rtl ? 'rtl' : null"
 >
   <div class="pw-scroll-strip" [style.width.px]="stripWidth()" [style.height.px]="totalHeight()">
     @for (m of mounted(); track m.item.key) {
       <div
         class="pw-scroll-item"
+        role="article"
+        tabindex="-1"
+        [attr.aria-posinset]="m.index + 1"
+        [attr.aria-setsize]="setSize()"
+        [attr.aria-label]="itemLabel(m.item) || null"
         [class.pw-scroll-current]="m.index === current()"
         [attr.data-index]="m.index"
         [attr.data-key]="m.item.key"
@@ -17,8 +23,6 @@
       >
         @if (m.item.kind === 'panel' && m.item.panel && m.geometry.panel) {
           <pw-panel-body
-            role="article"
-            [attr.aria-posinset]="m.index + 1"
             [panel]="m.item.panel"
             [panelId]="m.item.panelId ?? ''"
             [boxWidth]="m.geometry.panel.boxWidth"
@@ -48,9 +52,7 @@
             (click)="onPanelClick(m.item, $event)"
           />
         } @else {
-          <div pwScrollMeasure [class]="'pw-scroll-card pw-scroll-card-' + m.item.kind"
-               [attr.role]="m.item.kind === 'cover' ? 'article' : 'region'"
-               [attr.aria-label]="m.item.kind === 'chapter' ? chapterNumber(m.item) : null">
+          <div pwScrollMeasure [class]="'pw-scroll-card pw-scroll-card-' + m.item.kind">
             @if (m.item.kind === 'chapter') {
               <div class="pw-scroll-chapter">
                 <p class="pw-scroll-chapter-number">{{ chapterNumber(m.item) }}</p>
