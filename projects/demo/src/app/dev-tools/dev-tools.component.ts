@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, NgZone, inject, input, 
 import { JsonPipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { VariableStoreService } from 'player';
-import type { VariableStore } from 'player';
+import type { BalloonSizeHostMode, VariableStore } from 'player';
 
 /** One line in the dev-tools event log. */
 export interface DevToolsEvent {
@@ -49,6 +49,15 @@ export type DevScrollChoice = 'auto' | 'offered' | 'open' | 'off';
             <option value="offered">Offered (view menu)</option>
             <option value="open">Open now</option>
             <option value="off">Off</option>
+          </select>
+        </label>
+        <label class="debug-toggle">
+          Balloons
+          <select data-dev-balloon-size [value]="balloonSize()" (change)="balloonSizeChange.emit($any($event.target).value)">
+            <option value="auto">Auto (reader's choice)</option>
+            <option value="normal">Normal</option>
+            <option value="large">Large</option>
+            <option value="extra-large">Extra large</option>
           </select>
         </label>
       </header>
@@ -134,6 +143,9 @@ export class DevToolsComponent {
   /** The *Vertical scroll* choice (`AppComponent.setDevScroll`). */
   readonly scroll = input<DevScrollChoice>('auto');
   readonly scrollChange = output<DevScrollChoice>();
+  /** The *Balloons* size (format 1.20; the shell's `balloonSize`). */
+  readonly balloonSize = input<BalloonSizeHostMode>('auto');
+  readonly balloonSizeChange = output<BalloonSizeHostMode>();
   readonly clearEvents = output<void>();
 
   protected readonly tabs: { id: Tab; label: string }[] = [

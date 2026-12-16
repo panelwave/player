@@ -40,6 +40,7 @@ rules (graph, variables, paywall, tracking) into behaviour.
 | `showToolbar` | `boolean` | `false` | Toolbar visible on load (`T` toggles it). |
 | `viewModeOverride` | `'auto' \| 'panel' \| 'canvas' \| 'scroll'` | `'auto'` | Force a view mode; `auto` follows the manifest. `scroll` switches to vertical scroll view and offers it on any screen. |
 | `initialViewMode` | `'page' \| 'panel' \| 'scroll'` | — | View to open in (format 1.20 adds `scroll`, used where vertical scroll view is offered). Read on (re)load. |
+| `balloonSize` | `'auto' \| 'normal' \| 'large' \| 'extra-large'` | `'auto'` | Balloon size for low-vision readers (format 1.20), panel view on screens that are not phones: `auto` = the reader's choice, else `settings.ui.balloonSizeDefault`; a fixed size hides the reader's switch. See [BALLOON_SIZE.md](BALLOON_SIZE.md). |
 | `scrollView` | `'auto' \| 'on' \| 'off'` | `'auto'` | Where vertical scroll view (format 1.20) is offered: `auto` on phones / tablets whose home preset (`mobile-portrait` / `tablet-portrait`) sets `scrollView`; `on` on any screen; `off` never. See [SCROLL_VIEW.md](SCROLL_VIEW.md). |
 | `viewPrompt` | `boolean` | `true` | Allow the first-visit sheet (*How do you want to read?*) on phones and tablets. Embeds pass `false`. |
 | `entitlementAdapter` | `EntitlementAdapter` | — | Host object answering `hasAccess(panelId)` / `getContext()` / `purchase?()`. Wins over manifest rules. |

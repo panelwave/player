@@ -79,6 +79,12 @@ export interface EmbedOptions {
    * (`viewMode`, `initialViewMode`, `view=scroll`).
    */
   scrollView?: string;
+  /**
+   * 'auto' | 'normal' | 'large' | 'extra-large' — the shell's `balloonSize`
+   * (format 1.20, low-vision readers; panel view on tablets and larger). A
+   * fixed size hides the reader's switch.
+   */
+  balloonSize?: string;
   /** Page format id or 'auto' — the shell's `pageFormat`. */
   pageFormat?: string;
   secondsPerPanel?: number;

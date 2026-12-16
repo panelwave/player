@@ -333,6 +333,23 @@ describe('ReaderComponent', () => {
       expect(shellOf(fixture).scrollView).toBe('on');
       expect(shellOf(fixture).viewModeOverride).toBe('scroll');
     });
+
+    it('follows setOptions balloonSize (format 1.20), ignoring unknown sizes', () => {
+      const fixture = setup({ manifestUrl: 'https://x/m.json', embed: true, embedOrigin: window.location.origin });
+      http.expectOne('https://x/m.json').flush(validManifest());
+      fixture.detectChanges();
+      const post = (data: unknown) => {
+        window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, data: { type: 'setOptions', data } }));
+        fixture.detectChanges();
+      };
+      expect(shellOf(fixture).balloonSize).toBe('auto');
+      post({ balloonSize: 'extra-large' });
+      expect(shellOf(fixture).balloonSize).toBe('extra-large');
+      post({ balloonSize: 'huge' });
+      expect(shellOf(fixture).balloonSize).toBe('extra-large');
+      post({ balloonSize: 'auto' });
+      expect(shellOf(fixture).balloonSize).toBe('auto');
+    });
   });
 
   describe('chapter embed', () => {

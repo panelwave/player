@@ -17,7 +17,9 @@ import {
   TrackingService,
   locationUrl,
   parseLocationSearch,
+  parseBalloonSizeHostMode,
   parseScrollViewHostMode,
+  type BalloonSizeHostMode,
   type EmbedOptions,
   type PanelWaveManifest,
   type PlayerLocation,
@@ -129,6 +131,8 @@ export class ReaderComponent implements OnInit, OnDestroy {
   );
   /** `setOptions.viewMode` (live). */
   readonly viewModeOverride = signal<ViewModeOverride>('auto');
+  /** Balloon size (format 1.20): `auto` = the reader's choice; a host may fix it (`config` / `setOptions`). */
+  readonly balloonSize = signal<BalloonSizeHostMode>('auto');
   /** The first-visit sheet (page or scroll view?) belongs to the reader site, never to a frame. */
   readonly viewPrompt = !this.config.embed;
   /** The host set `scrollView` itself: a later `viewMode` does not touch it. */
@@ -196,6 +200,8 @@ export class ReaderComponent implements OnInit, OnDestroy {
       this.scrollViewSet = true;
       this.scrollView.set(scrollView);
     }
+    const balloonSize = parseBalloonSizeHostMode(options.balloonSize);
+    if (balloonSize) this.balloonSize.set(balloonSize);
     const viewMode = options.viewMode;
     if (viewMode === 'auto' || viewMode === 'panel' || viewMode === 'canvas' || viewMode === 'scroll') {
       // A host that asks for scroll view offers it (unless it switched it off itself).

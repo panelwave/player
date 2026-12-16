@@ -81,6 +81,13 @@ describe('standalone boot', () => {
       expect(normalizeConfig({ view: 'strip', scrollView: 'yes', viewPrompt: 1 })).toEqual({ locale: undefined, showCover: true, showToolbar: true });
     });
 
+    it('keeps a valid balloon size (format 1.20), never in a print render', () => {
+      expect(normalizeConfig({ balloonSize: 'extra-large' }).balloonSize).toBe('extra-large');
+      expect(normalizeConfig({ balloonSize: 'auto' }).balloonSize).toBe('auto');
+      expect(normalizeConfig({ balloonSize: 'huge' }).balloonSize).toBeUndefined();
+      expect(normalizeConfig({ balloonSize: 'large', print: true }).balloonSize).toBeUndefined();
+    });
+
     it('print implies a static page view without cover or toolbar', () => {
       expect(normalizeConfig({ print: true, showCover: true, showToolbar: true, viewMode: 'panel', pageFormat: 'a4-portrait' })).toEqual({
         locale: undefined, showCover: false, showToolbar: false,

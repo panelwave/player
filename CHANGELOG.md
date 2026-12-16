@@ -31,6 +31,19 @@ semver. The reader-facing product changelog lives on the docs site
   Vertical scroll), in all 13 UI languages. The choice is remembered
   (`PlayerPreferences.readingView`). A dismissed sheet asks again on the
   next visit, at most twice.
+- **Balloon size for low-vision readers (format 1.20).** On tablets and
+  larger, panel view's balloons can be *Large* (lettering at least 18 px) or
+  *Extra large* (26 px). A balloon grows about its tail tip, stays inside the
+  panel and re-wraps. The reader picks the size in Settings → Display or with
+  the toolbar's **Aa** button; picking it in page view opens panel view. The
+  choice is stored (`PlayerPreferences.balloonSize`) and keeps applying on
+  every panel, visit and work. Works set `settings.ui.balloonSizeDefault` and
+  can hide the switch (`showBalloonSizeToggle: false`). Phones, page, scroll
+  and canvas view, stage and print keep normal balloons. New shell input
+  `balloonSize` (`auto` / `normal` / `large` / `extra-large`), embed
+  `setOptions.balloonSize`, `PANELWAVE_CONFIG.balloonSize`, and
+  `session_start.balloonSize`. Texts in all 13 UI languages. See
+  [docs/BALLOON_SIZE.md](docs/BALLOON_SIZE.md).
 - **View menu** in the toolbar when three or more views are available
   (Page view, Panel view, Vertical scroll view, Canvas view).
 - **`pw-player-shell` inputs and output:**
@@ -71,6 +84,7 @@ semver. The reader-facing product changelog lives on the docs site
 
 ### Fixed
 
+- **`pw-speech-bubbles`** re-renders when its `minLetteringPx` input changes.
 - **The hidden thumbnail strip** no longer rebuilds its items on every panel
   change. It builds them when it opens.
 - **`getCurrentPanelId()`** remembers its answer instead of scanning the

@@ -37,6 +37,8 @@ export interface Preferences {
   mangaMode: boolean;
   reducedMotion: boolean;
   highContrast: boolean;
+  /** Balloon size for low-vision readers (format 1.20); the choice shows only with `showBalloonSize`. */
+  balloonSize?: 'normal' | 'large' | 'extra-large';
 }
 
 /**
@@ -76,6 +78,19 @@ export class SettingsModalComponent implements OnInit, OnChanges {
 
   /** The work has footnotes and lets readers switch their marks (format 1.17): show the switch. */
   @Input() showFootnotes = false;
+
+  /** Offer *Balloon size* (format 1.20): tablets and larger, the work and the host allow it. */
+  @Input() showBalloonSize = false;
+
+  /** Not in panel view: note that large balloons show in panel view. */
+  @Input() balloonSizeInPanelViewOnly = false;
+
+  /** The sizes in the *Balloon size* choice, with their text keys. */
+  readonly balloonSizes = [
+    { value: 'normal', key: 'settings.balloon_size_normal' },
+    { value: 'large', key: 'settings.balloon_size_large' },
+    { value: 'extra-large', key: 'settings.balloon_size_extra_large' },
+  ] as const;
 
   /** The work has sounds with an attribution (format 1.18): show the "Sound credits" entry. */
   @Input() showSoundCredits = false;
@@ -299,6 +314,7 @@ export class SettingsModalComponent implements OnInit, OnChanges {
       mangaMode: false,
       reducedMotion: false,
       highContrast: false,
+      ...(this.showBalloonSize ? { balloonSize: 'normal' as const } : {}),
     };
   }
 

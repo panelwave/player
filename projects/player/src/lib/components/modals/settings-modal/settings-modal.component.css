@@ -225,6 +225,13 @@
   box-shadow: 0 0 0 3px rgba(0, 120, 215, 0.2);
 }
 
+/* A note under a setting (balloon size outside panel view) */
+.setting-hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
 /* Number input */
 .number-input {
   display: flex;

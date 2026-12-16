@@ -172,6 +172,15 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
   /** Offer the Describe-panels toggle (ui.controls.showDescriptionsToggle). */
   @Input() descriptionsToggleOffered = false;
 
+  /** The chosen balloon size (format 1.20, low-vision readers). */
+  @Input() balloonSize: 'normal' | 'large' | 'extra-large' = 'normal';
+
+  /**
+   * Offer the Aa button (tablets and larger, the work's showBalloonSizeToggle,
+   * the host leaves the size to the reader). Shown in page and panel view.
+   */
+  @Input() balloonSizeToggleOffered = false;
+
   /**
    * Reader has liked this work (renders the Like button pressed)
    */
@@ -298,6 +307,14 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   /** Footnote marks on / off (format 1.17). */
   @Output() toggleFootnotes = new EventEmitter<void>();
+
+  /** Aa button: the next balloon size (Normal → Large → Extra large → Normal; format 1.20). */
+  @Output() cycleBalloonSize = new EventEmitter<void>();
+
+  /** Translation key of the chosen balloon size's name. */
+  get balloonSizeKey(): string {
+    return `settings.balloon_size_${this.balloonSize.replace('-', '_')}`;
+  }
 
   /** Open the "Notes & sources" overview (format 1.17). */
   @Output() openNotes = new EventEmitter<void>();

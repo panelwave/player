@@ -77,6 +77,13 @@ describe('ToolbarComponent', () => {
         made_with: 'Made with',
         panelwave_link: 'PanelWave website',
         help_open: 'Open the player help',
+        balloon_size: 'Balloons',
+        balloon_size_toggle: 'Balloon size: {{size}}',
+      },
+      settings: {
+        balloon_size_normal: 'Normal',
+        balloon_size_large: 'Large',
+        balloon_size_extra_large: 'Extra large',
       },
     });
     translate.use('en');
@@ -315,6 +322,25 @@ describe('ToolbarComponent', () => {
       component.toggleDescriptions.subscribe(toggled);
       describe.click();
       expect(toggled).toHaveBeenCalledTimes(1);
+    });
+
+    it('offer the Aa balloon size button in page and panel view only when asked (format 1.20)', () => {
+      const aa = (): HTMLButtonElement | null => fixture.nativeElement.querySelector('[data-testid="balloon-size-btn"]');
+      expect(aa()).toBeNull();
+      set({ balloonSizeToggleOffered: true, viewMode: 'panel', balloonSize: 'large' });
+      expect(aa()!.getAttribute('aria-label')).toBe('Balloon size: Large');
+      expect(aa()!.classList).toContain('active');
+      expect(iconName('Balloon size: Large')).toBe('lucideALargeSmall');
+      const cycled = jasmine.createSpy('cycle');
+      component.cycleBalloonSize.subscribe(cycled);
+      aa()!.click();
+      expect(cycled).toHaveBeenCalledTimes(1);
+      set({ balloonSize: 'normal' });
+      expect(aa()!.classList).not.toContain('active');
+      set({ viewMode: 'page' });
+      expect(aa()).not.toBeNull();
+      set({ viewMode: 'scroll' });
+      expect(aa()).toBeNull();
     });
   });
 

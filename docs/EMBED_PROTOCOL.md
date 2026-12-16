@@ -128,6 +128,7 @@ unused copy) and `preloadStatus` from `PreloadService.getQueueStatus()`.
   chapterScope?, showToolbar?,         // v2
   resume?, purchaseUi?, hostFullscreen?, // v4
   scrollView?                          // v4, additive (vertical scroll view)
+  balloonSize?                         // v4, additive (balloon size, format 1.20)
 } }
 ```
 
@@ -148,6 +149,7 @@ only updates the settings (and the seed for the first load).
 | `autoplay` | `autoplay` | live (toggles autoplay) |
 | `muted` | — (`setAudioEnabled(!muted)`) | live, and again on every `ready`: the host's flag wins over the work default and the stored preference |
 | `viewMode` (`auto`/`panel`/`canvas`/`scroll`) | `viewModeOverride` | live; `scroll` switches to vertical scroll view and offers it (unless `scrollView` is `off`) |
+| `balloonSize` (`auto`/`normal`/`large`/`extra-large`, additive in v4) | `balloonSize` | live: balloon size for low-vision readers (panel view, tablets and larger). A fixed size hides the reader's switch. See [BALLOON_SIZE.md](BALLOON_SIZE.md). |
 | `scrollView` (`auto`/`on`/`off`, additive in v4) | `scrollView` | live: where vertical scroll view is offered. A framed player starts with `off` unless the host names `scroll` (`viewMode`, `initialViewMode`, `view=scroll` in the frame URL). See [SCROLL_VIEW.md](SCROLL_VIEW.md#hosts). |
 | `pageFormat` (id or `auto`) | `pageFormat` | live (page view re-picks the page set) |
 | `secondsPerPanel` | `secondsPerPanel` | live (autoplay re-arms) |

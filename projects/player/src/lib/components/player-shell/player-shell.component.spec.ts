@@ -114,7 +114,7 @@ describe('PlayerShellComponent auto-advance', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: PlayerStateService, useValue: {} },
+        { provide: PlayerStateService, useValue: { getPreferences: () => ({}) } },
         { provide: BubbleVoiceService, useValue: { setEnabled: () => undefined, stopAll: () => undefined } },
         { provide: ManifestService, useValue: manifestServiceMock },
         { provide: VariableStoreService, useValue: {} },

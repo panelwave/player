@@ -592,6 +592,21 @@ export interface UIDefaults {
    */
   descriptionsDefault?: boolean;
 
+  /**
+   * Balloon size a reader starts with in panel view (optional, default
+   * 'normal'; schema 1.20+), for low-vision readers: `large` keeps lettering at
+   * least 18 CSS px on screen, `extra-large` at least 26 px. Only in panel view
+   * on screens that are not phones.
+   */
+  balloonSizeDefault?: 'normal' | 'large' | 'extra-large';
+
+  /**
+   * Offer the reader's Balloon size switch on tablets and larger (optional,
+   * default true; schema 1.20+). False: no switch, `balloonSizeDefault`
+   * applies and the reader's stored choice is not used in this work.
+   */
+  showBalloonSizeToggle?: boolean;
+
   /** Enable scrolling mode by default (optional, default: true) */
   scrollingDefault?: boolean;
 

@@ -116,6 +116,17 @@ import {
   type ScrollViewOffer,
 } from '../../utils/scroll-device';
 import { scrollOpeningView, type OpeningViewResult } from '../../utils/scroll-opening';
+import {
+  balloonSizeFloorPx,
+  balloonSizeToggleOffered as balloonSizeSwitchOffered,
+  chosenBalloonSize,
+  effectiveBalloonSize,
+  nextBalloonSize,
+  parseBalloonSize,
+  type BalloonSize,
+  type BalloonSizeHostMode,
+  type BalloonSizeInputs,
+} from '../../utils/balloon-size';
 import { clearViewPromptDismissals, recordViewPromptDismissal, viewPromptAllowed } from '../../utils/view-prompt';
 import { CanvasStageComponent } from '../canvas-stage/canvas-stage.component';
 import { CanvasCameraService, CameraState } from '../../services/canvas-camera.service';
@@ -490,6 +501,14 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * stage or in print. `viewModeOverride: 'scroll'` implies `on`.
    */
   @Input() scrollView: ScrollViewHostMode = 'auto';
+
+  /**
+   * Balloon size for low-vision readers (format 1.20): `auto` = the reader's
+   * choice, else the work's `settings.ui.balloonSizeDefault`; `normal` /
+   * `large` / `extra-large` fix the size and hide the reader's switch (the
+   * CMS preview). Applies only in panel view on screens that are not phones.
+   */
+  @Input() balloonSize: BalloonSizeHostMode = 'auto';
 
   /** The first-visit sheet may ask how the reader wants to read (embeds pass false). */
   @Input() viewPrompt = true;
@@ -985,6 +1004,60 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** The reader may switch the spoken panel descriptions (ui.controls.showDescriptionsToggle, format 1.19). */
   get descriptionsToggleOffered(): boolean {
     return this.manifestService.getManifest()?.ui?.controls?.showDescriptionsToggle === true;
+  }
+
+  // ── Balloon size for low-vision readers (format 1.20, §22) ───────────────
+
+  /** What decides the size: the host input, the work's settings.ui, the reader's stored choice. */
+  private balloonSizeInputs(): BalloonSizeInputs {
+    const ui = this.manifestService.getManifest()?.settings?.ui;
+    return {
+      host: this.balloonSize,
+      workDefault: ui?.balloonSizeDefault,
+      workOffersToggle: ui?.showBalloonSizeToggle !== false,
+      stored: this.playerState.getPreferences().balloonSize,
+    };
+  }
+
+  /** The size chosen for this work (Settings shows it; `session_start` reports it). */
+  get balloonSizeChosen(): BalloonSize {
+    return chosenBalloonSize(this.balloonSizeInputs());
+  }
+
+  /** The reader gets the switch: the work offers it, the host leaves it open, no phone, no stage, no print. */
+  get balloonSizeToggleOffered(): boolean {
+    return balloonSizeSwitchOffered({
+      workOffersToggle: this.manifestService.getManifest()?.settings?.ui?.showBalloonSizeToggle !== false,
+      host: this.balloonSize,
+      phone: this.scrollDevice === 'phone',
+      excluded: this.stageActive || isPrintRender(),
+    });
+  }
+
+  /** Panel view's balloon lettering floor for the viewport: 9 / 18 / 26 px (normal off panel view and on phones). */
+  get panelMinLetteringPx(): number {
+    const panelView = this.viewMode === 'panel' && !this.stageActive && !isPrintRender();
+    return balloonSizeFloorPx(
+      effectiveBalloonSize(this.balloonSizeInputs(), { panelView, phone: this.scrollDevice === 'phone' })
+    );
+  }
+
+  /**
+   * The reader picked a size (Settings, the toolbar's Aa button). Stored with
+   * the other preferences, so it keeps applying on every panel, visit and
+   * work. Large or Extra large picked in page view opens panel view, where
+   * they show.
+   */
+  setBalloonSize(size: BalloonSize): void {
+    if (!parseBalloonSize(size)) return;
+    this.playerState.updatePreference('balloonSize', size);
+    if (size !== 'normal' && this.viewMode === 'page') this.changeView('panel', 'menu');
+    this.cdr.markForCheck();
+  }
+
+  /** Toolbar Aa button: Normal → Large → Extra large → Normal. */
+  onCycleBalloonSize(): void {
+    this.setBalloonSize(nextBalloonSize(this.balloonSizeChosen));
   }
 
   /** Marks drawn: the reader's toggle, or in a print render the print option. */
@@ -2387,6 +2460,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.trackingService.track('session_start', {
       ...payload,
       initialView: this.coverVisible ? 'cover' : this.viewMode,
+      // Format 1.20: the reader's effective balloon size choice (normal on phones).
+      balloonSize: this.scrollDevice === 'phone' ? 'normal' : this.balloonSizeChosen,
     });
   }
 
@@ -4316,6 +4391,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (typeof prefs.footnotes === 'boolean') {
       this.setFootnotesEnabled(prefs.footnotes);
     }
+    if (prefs.balloonSize && this.balloonSizeToggleOffered && prefs.balloonSize !== this.balloonSizeChosen) {
+      this.setBalloonSize(prefs.balloonSize);
+    }
 
     const seconds = Number(prefs.secondsPerPanel);
     if (Number.isFinite(seconds) && seconds > 0 && seconds !== this.secondsPerPanel) {
@@ -4396,6 +4474,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     // the persisted state.
     const prefs = this.playerState.getPreferences();
     this.settingsPreferences = {
+      balloonSize: this.balloonSizeChosen,
       speech: this.speechEnabled,
       audio: this.audioEnabled,
       sfx: this.sfxEnabled,

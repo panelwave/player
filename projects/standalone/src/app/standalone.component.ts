@@ -9,7 +9,9 @@ import {
   PrintContextService,
   StageComponent,
   TrackingService,
+  parseBalloonSizeHostMode,
   parseScrollViewHostMode,
+  type BalloonSizeHostMode,
   type EmbedOptions,
   type LinkedView,
   type PanelWaveManifest,
@@ -92,6 +94,8 @@ export class StandaloneComponent implements OnInit, OnDestroy {
   readonly scrollView = signal<ScrollViewHostMode>('auto');
   readonly viewPrompt = signal(true);
   readonly viewModeOverride = signal<'auto' | 'panel' | 'canvas' | 'scroll'>('auto');
+  /** Balloon size (format 1.20): `PANELWAVE_CONFIG.balloonSize`, then `setOptions`; `auto` = the reader's choice. */
+  readonly balloonSize = signal<BalloonSizeHostMode>('auto');
   /** The host set `scrollView` itself: a later `viewMode` does not touch it. */
   private scrollViewSet = false;
   /** Stage mode: the options of the reading; undefined = the reader. */
@@ -157,6 +161,8 @@ export class StandaloneComponent implements OnInit, OnDestroy {
       this.scrollViewSet = true;
       this.scrollView.set(scrollView);
     }
+    const balloonSize = parseBalloonSizeHostMode(options.balloonSize);
+    if (balloonSize) this.balloonSize.set(balloonSize);
     const viewMode = options.viewMode;
     if (viewMode === 'auto' || viewMode === 'panel' || viewMode === 'canvas' || viewMode === 'scroll') {
       // A host that asks for scroll view offers it (unless it switched it off itself).
@@ -204,6 +210,7 @@ export class StandaloneComponent implements OnInit, OnDestroy {
     this.initialViewMode.set(views.initialViewMode);
     this.scrollView.set(views.scrollView);
     this.viewPrompt.set(views.viewPrompt);
+    if (config.balloonSize) this.balloonSize.set(config.balloonSize);
     // v4 privacy mode: decided before the shell opens its analytics session.
     if (embed.embed && embed.track === false) this.tracking.setSuppressed(true);
     const httpPage = window.location.protocol === 'http:' || window.location.protocol === 'https:';

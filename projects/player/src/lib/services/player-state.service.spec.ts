@@ -151,6 +151,17 @@ describe('PlayerStateService', () => {
       expect(new PlayerStateService().hasPersistedPreference('readingView')).toBe(false);
     });
 
+    it('loads the balloon size (format 1.20) only when it is a known size', () => {
+      localStorage.setItem('pw-preferences', JSON.stringify({ balloonSize: 'extra-large' }));
+      const fresh = new PlayerStateService();
+      expect(fresh.getPreferences().balloonSize).toBe('extra-large');
+      expect(fresh.hasPersistedPreference('balloonSize')).toBe(true);
+
+      localStorage.setItem('pw-preferences', JSON.stringify({ balloonSize: 'huge' }));
+      expect(new PlayerStateService().getPreferences().balloonSize).toBeUndefined();
+      expect(new PlayerStateService().hasPersistedPreference('balloonSize')).toBe(false);
+    });
+
     it('ignores a corrupt stored blob', () => {
       localStorage.setItem('pw-preferences', '{not json');
       spyOn(console, 'warn');

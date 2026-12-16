@@ -213,6 +213,13 @@ export interface PlayerPreferences {
    * view menu. Kept for every work on the device; unset until the reader picks.
    */
   readingView?: 'page' | 'scroll';
+
+  /**
+   * Balloon size for low-vision readers (format 1.20): Normal / Large / Extra
+   * large lettering in panel view on tablets and larger. Kept for every work
+   * on the device; unset until the reader picks (the work's default applies).
+   */
+  balloonSize?: 'normal' | 'large' | 'extra-large';
 }
 
 /**

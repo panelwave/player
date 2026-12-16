@@ -46,6 +46,7 @@ Config (`PANELWAVE_CONFIG` / `panelwave.config.json`), all optional:
 | `showToolbar` | `true` | Show the reader toolbar |
 | `pageFormat` | chosen by screen size | Page format to show, e.g. `a4-portrait` (used when the work has pages in it) |
 | `view` (or `viewMode`) | the player's rule | Start in `page`, `panel` or `scroll` view (`scroll` where vertical scroll view is offered). `?view=` in the page URL wins; a `?page=` link opens page view. |
+| `balloonSize` | `auto` | Balloon size for low-vision readers (format 1.20): `auto` (the reader's choice, else the work's default), `normal`, `large`, `extra-large` (fixed; the switch hides). Panel view on tablets and larger; ignored in print renders. See [BALLOON_SIZE.md](BALLOON_SIZE.md). |
 | `scrollView` | `auto` | Vertical scroll view: `auto` (phones and tablets where the work offers it), `on` (any screen), `off`. In a frame (`?embed=1`) it is `off` unless the URL says `view=scroll`. See [SCROLL_VIEW.md](SCROLL_VIEW.md). |
 | `viewPrompt` | `true` (`false` in a frame) | The first-visit sheet that asks a phone reader for page or scroll view |
 | `reducedMotion` | `false` (or the OS setting) | Hold animations at their end state, no autoplay |

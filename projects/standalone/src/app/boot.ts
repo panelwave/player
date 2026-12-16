@@ -1,6 +1,7 @@
-import type { LinkedView, PanelWaveManifest, PrintOptions, ScrollViewHostMode, StageOptions } from 'player';
+import type { BalloonSizeHostMode, LinkedView, PanelWaveManifest, PrintOptions, ScrollViewHostMode, StageOptions } from 'player';
 import {
   normalizeOrigin,
+  parseBalloonSizeHostMode,
   parseBridgeNonce,
   parseChapterRef,
   parseEmbedFlag,
@@ -43,6 +44,12 @@ export interface StandaloneConfig {
    * `off` in a frame without `?view=scroll`.
    */
   scrollView?: ScrollViewHostMode;
+  /**
+   * Balloon size for low-vision readers (format 1.20): `auto` (the reader's
+   * choice, else the work's default), or `normal` / `large` / `extra-large`
+   * fixed (the switch hides). Panel view on tablets and larger only.
+   */
+  balloonSize?: BalloonSizeHostMode;
   /** The first-visit sheet (page or scroll view?); absent = on, off in a frame. */
   viewPrompt?: boolean;
   /** Hold animations at their end state, no autoplay (also on when the OS asks for it). */
@@ -125,6 +132,8 @@ export function normalizeConfig(raw: unknown): StandaloneConfig {
   if (view) config.viewMode = view;
   const scrollView = parseScrollViewHostMode(r['scrollView']);
   if (scrollView) config.scrollView = scrollView;
+  const balloonSize = parseBalloonSizeHostMode(r['balloonSize']);
+  if (balloonSize && r['print'] !== true) config.balloonSize = balloonSize;
   if (typeof r['viewPrompt'] === 'boolean') config.viewPrompt = r['viewPrompt'];
   if (typeof r['reducedMotion'] === 'boolean') config.reducedMotion = r['reducedMotion'];
   const chapters = normalizeChapterDefaults(r['chapters']);

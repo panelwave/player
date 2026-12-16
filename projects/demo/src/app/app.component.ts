@@ -11,6 +11,7 @@ import {
   parseLinkedView,
   parseLocationSearch,
   parseScrollViewHostMode,
+  parseBalloonSizeHostMode,
   parseStageOptions,
 } from 'player';
 import { DevToolsComponent, type DevScrollChoice, type DevToolsEvent } from './dev-tools/dev-tools.component';
@@ -21,6 +22,7 @@ import type {
   PlayerLocation,
   PlayerPanelChangeEvent,
   ScrollViewHostMode,
+  BalloonSizeHostMode,
   StageOptions,
   UITheme,
 } from 'player';
@@ -119,6 +121,9 @@ export class AppComponent implements OnInit, OnDestroy {
    * `shellScrollView`).
    */
   scrollView: ScrollViewHostMode | null = null;
+
+  /** Balloon size (format 1.20) from `?balloonSize=`, `setOptions.balloonSize` or the dev tools; `auto` = the reader's choice. */
+  balloonSize: BalloonSizeHostMode = 'auto';
 
   /**
    * The shell's `scrollView`: what was set, else `auto` (phones and tablets
@@ -368,6 +373,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.initialViewMode = view;
     }
     this.scrollView = parseScrollViewHostMode(params.get('scrollView')) ?? null;
+    this.balloonSize = parseBalloonSizeHostMode(params.get('balloonSize')) ?? 'auto';
     const device = params.get('device');
     if (device && this.devices.some((d) => d.id === device)) {
       this.device = device;
@@ -589,6 +595,9 @@ export class AppComponent implements OnInit, OnDestroy {
     if ('scrollView' in options) {
       this.scrollView = parseScrollViewHostMode(options.scrollView) ?? null;
     }
+    if ('balloonSize' in options) {
+      this.balloonSize = parseBalloonSizeHostMode(options.balloonSize) ?? 'auto';
+    }
     if ('pageFormat' in options) {
       this.pageFormat = typeof options.pageFormat === 'string' && options.pageFormat ? options.pageFormat : 'auto';
     }
@@ -805,6 +814,17 @@ export class AppComponent implements OnInit, OnDestroy {
    * `offered` (on any screen, in the toolbar's view menu), `open` (switch to
    * it now) or `off`. The address keeps it for a reload.
    */
+  setDevBalloonSize(size: BalloonSizeHostMode): void {
+    this.balloonSize = parseBalloonSizeHostMode(size) ?? 'auto';
+    if (this.embedMode) return;
+    const url = new URL(window.location.href);
+    if (this.balloonSize !== 'auto') url.searchParams.set('balloonSize', this.balloonSize);
+    else url.searchParams.delete('balloonSize');
+    if (url.href !== window.location.href) {
+      window.history.replaceState(window.history.state, '', url.href);
+    }
+  }
+
   setDevScroll(choice: DevScrollChoice): void {
     this.scrollView = choice === 'auto' ? null : choice === 'off' ? 'off' : 'on';
     if (choice === 'open') {

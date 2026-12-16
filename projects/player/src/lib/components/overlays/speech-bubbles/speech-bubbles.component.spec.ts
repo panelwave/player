@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { SimpleChange, signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -103,6 +103,24 @@ describe('SpeechBubblesComponent', () => {
       };
       expect(render()).toBeCloseTo(9 / 12, 5);
       expect(render(7)).toBeCloseTo(7 / 12, 5);
+    });
+
+    it('balloon size (format 1.20): an 18 / 26 px floor grows the balloon, and a new floor re-renders', () => {
+      component.containerWidth = 1000;
+      component.containerHeight = 750;
+      component.readingScale = 1; // font size 12 → 12 px
+      component.bubbles = [asBubble({ id: 'b1', text: { 'en-US': 'Hi.' }, shape: { x: 0.4, y: 0.4, w: 0.2, h: 0.1 }, balloonConfig: { fontSize: 12 } })];
+      component.renderAllBalloons();
+      const scaleNow = () => parseFloat(/scale\(([\d.]+)\)/.exec(renderedWrappers()[0].style.transform)?.[1] ?? '1');
+      expect(scaleNow()).toBeCloseTo(1, 5);
+
+      component.minLetteringPx = 18;
+      component.ngOnChanges({ minLetteringPx: new SimpleChange(9, 18, false) });
+      expect(scaleNow()).toBeCloseTo(18 / 12, 5);
+
+      component.minLetteringPx = 26;
+      component.ngOnChanges({ minLetteringPx: new SimpleChange(18, 26, false) });
+      expect(scaleNow()).toBeCloseTo(26 / 12, 5);
     });
 
     it('re-wraps a balloon too wide for a narrow panel instead of shrinking its text below 9 px', () => {

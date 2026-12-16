@@ -105,6 +105,7 @@ All configuration is passed as individual inputs on the shell component (see [Co
 ### ✅ View Modes
 - **Page View** - The work's authored pages, one page sequence per output format: `pageFormat: 'auto'` picks the format that suits the screen (phone → `mobile-portrait`, 4K → `bigscreen-landscape`, …) and re-picks on resize. A placement's `vx`/`vy`/`vw`/`vh` frame crops the panel's artwork on every screen size, and the artwork may extend past the page behind a fixed frame (format 1.13). Readers switch between page and panel view in the toolbar; `initialViewMode` picks the start
 - **Panel View** - Classic one-panel-at-a-time reading with transitions
+- **Balloon Size** (format 1.20) - Low-vision readers on tablets and larger make panel view's balloons Large (18 px lettering) or Extra large (26 px) in Settings or with the toolbar's Aa button; the choice keeps applying. Works set `settings.ui.balloonSizeDefault` / `showBalloonSizeToggle`; input `balloonSize` ([docs/BALLOON_SIZE.md](docs/BALLOON_SIZE.md))
 - **Vertical Scroll View** (format 1.20) - Phones (and tablets) read the work as one column of full-width panels, swiped up and down, pictures loading ahead, where the work's `mobile-portrait` / `tablet-portrait` preset sets `scrollView`. A first-visit sheet asks page or scroll; the choice is remembered. Choices, locks, gates and chapter ends become cards in the strip; sound and motion follow the panel the reader settles on. Inputs `scrollView`, `viewPrompt`, `initialViewMode: 'scroll'`, output `viewChange`; the strip loads as a lazy chunk ([docs/SCROLL_VIEW.md](docs/SCROLL_VIEW.md))
 - **Panel Borders** (format 1.14) - The line around every panel in page, panel and canvas view and in print: the work's `settings.typography.panel_border_style` (default black, 2, solid), overridden per panel by `Panel.border`. Styles `solid`, `dashed`, `dotted`, `double`, `rough` (hand-inked), `wavy` (dream) and `none`, plus a corner `radius`; thickness 0 = no border. Lengths are px of the page's format frame (A4 794 × 1123, …) and scale with the page; the line lies inside the frame (`pw-panel-border`, geometry synced from the CMS editor)
 - **Canvas View** - Infinite-canvas spatial mode (format 1.4): panels placed on a 2D stage, camera pan/zoom via `CanvasCameraService`, panel budget culling; select per work/chapter or force via the `viewModeOverride` input
@@ -529,6 +530,7 @@ protocol and the hosts: [docs/STAGE_MODE.md](docs/STAGE_MODE.md).
 - [API reference](docs/API.md) - Public exports of `@panelwave/player`
 - [Standalone package](docs/STANDALONE.md) - Self-hosting a work: package layout, boot rules, build guards
 - [Chapter embeds](docs/MULTI_CHAPTER_EMBED.md) - One player per chapter on a host page, `panelwave-embed.js` attributes, events and JS API
+- [Balloon size](docs/BALLOON_SIZE.md) - Large and extra large balloons for low-vision readers: where, how a balloon grows, the switch, work settings, hosts
 - [Vertical scroll view](docs/SCROLL_VIEW.md) - The phone strip: when it is offered, which view opens, inputs, hosts, analytics, accessibility, performance
 - [Stage mode](docs/STAGE_MODE.md) - Live readings: `pw-stage`, options, keys, preload, the presenter window and its protocol, `loadStage()`
 - [Embed bridge protocol](docs/EMBED_PROTOCOL.md) - postMessage protocol (v2) between an embedded player and its host
@@ -594,6 +596,7 @@ The player renders **PanelWave manifest format 1.17** (the schema lives at `sche
 | 1.17 | Panel footnotes (`Panel.footnotes`) and the work's source list (`sources`): numbered marks on a balloon, at a point or in the panel corner, numbered through the chapter for the page format shown; the footnote sheet, the "Notes & sources" overview, the Footnotes toggle (`settings.ui.footnotesDefault`, `ui.controls.showFootnotesToggle`), `footnoteOpen` tracking; print renders draw the marks with `printOptions.footnotes: "show"`; balloon styles (`strokeStyle`, `fillFade`, `fillOpacity`); fonts the work declares (`font` catalog items, `assets.base.fontsBase`) | ✅ |
 | 1.18 | Sound effects (`sfx` layers: lettering fitted to its box from the work's SFX style sheet, `showAtMs` on the panel clock, a sound on the SFX bus) and static `rotation` for every layer kind; asset `attribution` on audio catalog items, shown in the "Sound credits" sheet (`showSoundCredits`) | ✅ |
 | 1.19 | Panel descriptions: `Panel.accessibility.alt` as the main image's alt text and the page-view tile's name; the spoken description (`accessibility.audioAssetId`, audio role `description`) before the panel's clock, the Describe-panels toggle (`settings.ui.descriptionsDefault`, `ui.controls.showDescriptionsToggle`) | ✅ |
+| 1.20 | Vertical scroll view (`FormatPreset.scrollView` / `scrollGap` / `startView`, `PanelFormatView.scrollGapBefore`, the `view_change` event); balloon size for low-vision readers (`settings.ui.balloonSizeDefault`, `showBalloonSizeToggle`) | ✅ |
 
 ---
 
@@ -972,6 +975,7 @@ constructor(private playerState: PlayerStateService) {
 | `reducedMotion` | `boolean` | `false` | Force reduced motion |
 | `showToolbar` | `boolean` | `false` | Show the bottom toolbar |
 | `viewModeOverride` | `'auto' \| 'panel' \| 'canvas' \| 'scroll'` | `'auto'` | Force panel, infinite-canvas or vertical scroll view (`scroll` also offers it) |
+| `balloonSize` | `'auto' \| 'normal' \| 'large' \| 'extra-large'` | `'auto'` | Balloon size for low-vision readers (format 1.20): panel view on tablets and larger; `auto` = the reader's choice, else the work's default; a fixed size hides the switch |
 | `scrollView` | `'auto' \| 'on' \| 'off'` | `'auto'` | Vertical scroll view: `auto` on phones and tablets where the work's preset offers it, `on` on any screen (previews, demos), `off` never. Embeds pass `off` unless the host asks for it |
 | `viewPrompt` | `boolean` | `true` | The first-visit sheet may ask a phone reader for page or scroll view; embeds pass `false` |
 | `chapterScope` | `string` | — | Play only this chapter (manifest `id` or CMS `chapterId`): no chapter jumps, ToC lists only it. For chapter embeds, see [docs/MULTI_CHAPTER_EMBED.md](docs/MULTI_CHAPTER_EMBED.md) |

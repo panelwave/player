@@ -142,6 +142,13 @@ export {
   type PlayerView,
 } from './lib/utils';
 export { parseScrollViewHostMode, type ScrollViewHostMode } from './lib/utils/scroll-device';
+export {
+  parseBalloonSizeHostMode,
+  BALLOON_SIZES,
+  BALLOON_SIZE_MIN_LETTERING_PX,
+  type BalloonSize,
+  type BalloonSizeHostMode,
+} from './lib/utils/balloon-size';
 
 // Components
 export { PwIconComponent } from './lib/components/icon/pw-icon.component';

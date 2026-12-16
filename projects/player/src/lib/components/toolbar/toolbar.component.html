@@ -160,6 +160,22 @@
         </button>
       }
 
+      <!-- Balloon size (format 1.20, low-vision readers): page and panel view, tablets and larger -->
+      @if (balloonSizeToggleOffered && (viewMode === 'panel' || viewMode === 'page')) {
+        <button
+          class="toolbar-btn toggle-btn balloon-size-btn"
+          [class.active]="balloonSize !== 'normal'"
+          type="button"
+          data-testid="balloon-size-btn"
+          [attr.data-size]="balloonSize"
+          [attr.aria-label]="'toolbar.balloon_size_toggle' | translate: { size: (balloonSizeKey | translate) }"
+          [attr.title]="'toolbar.balloon_size_toggle' | translate: { size: (balloonSizeKey | translate) }"
+          (click)="cycleBalloonSize.emit()">
+          <span class="btn-icon"><pw-icon name="lucideALargeSmall" /></span>
+          <span class="btn-label">{{ 'toolbar.balloon_size' | translate }}</span>
+        </button>
+      }
+
       <!-- Autoplay control (not in scroll view: the reader scrolls) -->
       @if (viewMode !== 'scroll') {
       <div class="toolbar-dropdown">

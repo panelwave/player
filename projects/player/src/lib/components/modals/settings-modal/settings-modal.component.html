@@ -91,6 +91,25 @@
                   <span>{{ 'settings.high_contrast' | translate }}</span>
                 </label>
               </div>
+
+              @if (showBalloonSize) {
+                <div class="setting-item">
+                  <label class="setting-label" for="balloon-size-select">{{ 'settings.balloon_size' | translate }}</label>
+                  <select
+                    id="balloon-size-select"
+                    class="setting-select"
+                    data-testid="balloon-size-select"
+                    [ngModel]="preferences.balloonSize ?? 'normal'"
+                    (ngModelChange)="updatePreference('balloonSize', $event)">
+                    @for (size of balloonSizes; track size.value) {
+                      <option [value]="size.value">{{ size.key | translate }}</option>
+                    }
+                  </select>
+                  @if (balloonSizeInPanelViewOnly) {
+                    <p class="setting-hint" data-testid="balloon-size-note">{{ 'settings.balloon_size_panel_only' | translate }}</p>
+                  }
+                </div>
+              }
             </div>
 
             <div class="settings-section">

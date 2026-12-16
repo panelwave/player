@@ -365,6 +365,13 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
   /** Right-to-left work (manga mode): corner and balloon marks sit on the left. */
   @Input() rtl = false;
 
+  /**
+   * Panel view's balloon lettering floor (CSS px; format 1.20 balloon size):
+   * 9 = the renderer's own floor (Normal); the shell passes 18 / 26 for Large /
+   * Extra large on tablets and larger. Page view keeps its own floor.
+   */
+  @Input() panelMinLetteringPx = 9;
+
   /** A footnote mark was activated (click / tap / Enter / Space). */
   @Output() footnoteActivate = new EventEmitter<{ panelId: string; footnoteId: string }>();
 
