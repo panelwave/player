@@ -31,11 +31,9 @@ says so:
 
 ```json
 "settings": {
-  "output": {
-    "presets": {
-      "mobile-portrait": { "scrollView": true, "scrollGap": 0.05, "startView": "ask" },
-      "tablet-portrait": { "scrollView": true }
-    }
+  "outputPresets": {
+    "mobile-portrait": { "scrollView": true, "scrollGap": 0.05, "startView": "ask" },
+    "tablet-portrait": { "scrollView": true }
   }
 }
 ```
