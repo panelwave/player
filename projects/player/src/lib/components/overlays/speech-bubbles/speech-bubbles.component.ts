@@ -65,6 +65,14 @@ interface BalloonGeometry {
 /** Duration of the fade-in of a timed balloon when its time comes. */
 export const BUBBLE_REVEAL_MS = 300;
 
+/**
+ * Balloons brought to the front stack from this level up. Balloons nobody
+ * raised have no z-index of their own (DOM order), below the footnote marks
+ * (z-index 6); a raised one covers the others and their marks, its own marks
+ * on top of it.
+ */
+export const BUBBLE_BASE_Z = 10;
+
 /** Smallest rendered lettering size in CSS px (balloons grow to keep text readable on small pages). */
 export const MIN_LETTERING_PX = 9;
 
@@ -216,6 +224,18 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
   private balloonGeometry = new Map<string, BalloonGeometry>();
 
   /**
+   * Balloons brought to the front, bubble ID → stacking rank (higher = in
+   * front). Overlap cannot always be avoided on small screens, where balloons
+   * grow to stay legible: a tap (or keyboard focus) on a balloon lifts it
+   * above the others so it can be read. Kept across re-renders (resize, font
+   * load), so the balloon stays in front.
+   */
+  private raisedOrder = new Map<string, number>();
+
+  /** Rank handed to the next balloon brought to the front. */
+  private nextRaise = 1;
+
+  /**
    * Font specs ("15px 'Ames Italic', sans-serif") whose loading this overlay
    * already requested. Web fonts load lazily on first use, so the first
    * render may have measured with a fallback face while document.fonts.ready
@@ -328,7 +348,10 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
     if (!container) return;
     container.querySelectorAll('.pw-fn-mark').forEach((el: Element) => el.remove());
     const marksByBubble = this.footnoteMarks;
-    if (!marksByBubble || marksByBubble.size === 0) return;
+    if (!marksByBubble || marksByBubble.size === 0) {
+      this.applyStacking();
+      return;
+    }
     const size = Math.max(1, this.footnoteMarkSize || 20);
     // A caption glued to the panel edge has its corner on the edge: keep the
     // whole mark inside the part of the panel readers see.
@@ -379,6 +402,41 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
         container.appendChild(button);
       });
       this.syncFootnoteMarks(geo.wrapper);
+    }
+    this.applyStacking();
+  }
+
+  /**
+   * Bring a rendered balloon to the front of the others (and its footnote
+   * marks with it). Overlapping balloons on a small screen: the tapped one is
+   * the one the reader wants to read.
+   */
+  bringToFront(bubbleId: string): void {
+    if (!this.renderedBalloons.has(bubbleId)) return;
+    const top = Math.max(0, ...this.raisedOrder.values());
+    if (top > 0 && this.raisedOrder.get(bubbleId) === top) return; // already in front
+    this.raisedOrder.set(bubbleId, this.nextRaise++);
+    this.applyStacking();
+  }
+
+  /**
+   * Stack the rendered balloons by raisedOrder: a balloon brought to the
+   * front sits above the others, its footnote marks on top of it (they come
+   * later in the DOM). Balloons nobody raised keep the DOM order.
+   */
+  private applyStacking(): void {
+    const container = this.elementRef.nativeElement.querySelector('.speech-bubbles-container') as HTMLElement | null;
+    // Ranks of balloons no longer shown (another panel) are dropped.
+    for (const id of [...this.raisedOrder.keys()]) {
+      if (!this.renderedBalloons.has(id)) this.raisedOrder.delete(id);
+    }
+    for (const [id, wrapper] of this.renderedBalloons) {
+      const rank = this.raisedOrder.get(id);
+      const z = rank ? String(BUBBLE_BASE_Z + rank) : '';
+      wrapper.style.zIndex = z;
+      container?.querySelectorAll<HTMLElement>('.pw-fn-mark').forEach((mark) => {
+        if (mark.getAttribute('data-bubble-id') === id) mark.style.zIndex = z;
+      });
     }
   }
 
@@ -752,9 +810,11 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
           wrapper.style.transformOrigin = 'center center';
         }
 
-        // Click handler
+        // Click handler. A tap also brings the balloon to the front: where
+        // balloons overlap (small screens), the tapped one can be read.
         wrapper.addEventListener('click', (event: MouseEvent) => {
           event.stopPropagation();
+          this.bringToFront(bubble.id);
           this.bubbleClick.emit(bubble);
 
           // A tap on a voiced balloon speaks its line again (format 1.12) —
@@ -771,7 +831,8 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
         wrapper.setAttribute('aria-label', text);
         wrapper.setAttribute('tabindex', '0');
 
-        // Keyboard support
+        // Keyboard support: a balloon reached with Tab comes to the front too.
+        wrapper.addEventListener('focus', () => this.bringToFront(bubble.id));
         wrapper.addEventListener('keydown', (event: KeyboardEvent) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();

@@ -7,6 +7,23 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Fixed
+
+- **Overlapping balloons can be read:** a tap or click on a balloon brings
+  it in front of the others, with its footnote marks; a balloon reached with
+  the keyboard comes to the front too. On a phone balloons grow to stay
+  legible and can overlap where the authored layout keeps them apart; the
+  covered one is now one tap away. It stays in front when the page is laid
+  out again (resize, fonts).
+- **Balloons take taps:** the balloon styles never reached the balloons
+  (they are drawn outside Angular's template, so the component's scoped rules
+  did not match them), and every tap went through to the artwork: the tap
+  that replays a balloon's spoken line (format 1.12) never reached it. Now
+  only the balloon as drawn — body, tail, thought dots, lettering — takes the
+  tap; the empty rest of its box (beside a long tail) lets it through to what
+  lies below. A tap on a balloon no longer counts as a dead click on the
+  artwork and no longer shows the toolbar.
+
 ## [2.11.0] — 2026-12-14
 
 ### Fixed
