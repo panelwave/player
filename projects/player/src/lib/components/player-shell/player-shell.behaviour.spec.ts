@@ -99,7 +99,7 @@ describe('PlayerShellComponent behaviour (real services)', () => {
         },
         {
           provide: AudioEngineService,
-          useValue: jasmine.createSpyObj('AudioEngineService', ['setMasterVolume', 'setRoleVolume', 'setMasterMuted', 'setRoleMuted']),
+          useValue: jasmine.createSpyObj('AudioEngineService', ['setMasterVolume', 'setRoleVolume', 'setMasterMuted', 'setMediaMuted', 'setRoleMuted']),
         },
         { provide: PanelAudioService, useValue: { syncPanel: () => undefined, stopAll: () => undefined } },
       ],

@@ -58,6 +58,7 @@ const engine = (): jasmine.SpyObj<AudioEngineService> => {
     'setMasterVolume',
     'setRoleVolume',
     'setMasterMuted',
+    'setMediaMuted',
     'setRoleMuted',
     'setRoleDuck',
     'stopAll',

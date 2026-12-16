@@ -44,7 +44,7 @@ describe('StageComponent (pw-stage)', () => {
 
   beforeEach(async () => {
     const engine = jasmine.createSpyObj<AudioEngineService>('AudioEngineService', [
-      'setMasterVolume', 'setRoleVolume', 'setMasterMuted', 'setRoleMuted', 'setRoleDuck', 'stopAll',
+      'setMasterVolume', 'setRoleVolume', 'setMasterMuted', 'setMediaMuted', 'setRoleMuted', 'setRoleDuck', 'stopAll',
       'resumeContext', 'play', 'stop', 'isActive', 'outputLevel',
     ]);
     engine.resumeContext.and.resolveTo();

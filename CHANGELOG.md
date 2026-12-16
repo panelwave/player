@@ -107,6 +107,20 @@ semver. The reader-facing product changelog lives on the docs site
   tap; the empty rest of its box (beside a long tail) lets it through to what
   lies below. A tap on a balloon no longer counts as a dead click on the
   artwork and no longer shows the toolbar.
+- **Voices and the Audio toggle:** turning Audio off no longer silences the
+  characters' voices, sound effects and spoken panel descriptions. Audio used
+  to mute the player's master output, so a reader with Audio off heard no
+  voices although the Voices toggle showed on. The Audio toggle now covers
+  music, ambience and the sound outside the mixer (video sound, audio-player
+  widgets, the video modal); sound effects, voices and descriptions follow
+  only their own toggles. The master mute is left to stage mode (*All
+  muted*). New engine API: `AudioEngineService.setMediaMuted()`,
+  `isMediaMuted()` and `mediaMuted$` (master mute or media mute); video
+  layers and widgets follow `mediaMuted$`.
+- **Merged Audio button:** with music off and sound effects on (or the
+  other way round) the button looked fully on — highlighted, speaker icon.
+  It now shows the muted look in that state (`aria-pressed="mixed"` as
+  before), and a click turns on what is off instead of muting the rest.
 
 ## [2.11.0] — 2026-12-14
 

@@ -493,6 +493,35 @@ describe('AudioEngineService', () => {
       expect(seen).toEqual([false, true, false]);
     });
 
+    it('media mute (sound outside the buses) leaves the master and the buses alone', async () => {
+      await service.initialize();
+      service.setMasterVolume(0.6);
+      (mockGainNode.gain.setValueAtTime as jasmine.Spy).calls.reset();
+
+      service.setMediaMuted(true);
+
+      expect(service.isMediaMuted()).toBe(true);
+      expect(service.isMasterMuted()).toBe(false);
+      expect(mockGainNode.gain.setValueAtTime).not.toHaveBeenCalled();
+
+      service.setMediaMuted(false);
+      expect(service.isMediaMuted()).toBe(false);
+    });
+
+    it('mediaMuted$ follows the media flag and the master mute (distinct)', () => {
+      const seen: boolean[] = [];
+      service.mediaMuted$.subscribe((muted) => seen.push(muted));
+
+      service.setMediaMuted(true);
+      service.setMasterMuted(true); // already muted: no new value
+      service.setMediaMuted(false); // the master still mutes
+      expect(service.isMediaMuted()).toBe(true);
+      service.setMasterMuted(false);
+
+      expect(seen).toEqual([false, true, false]);
+      expect(service.isMediaMuted()).toBe(false);
+    });
+
     it('role mute silences one bus and keeps its volume', async () => {
       await service.initialize();
       service.setRoleVolume('sfx', 0.4);

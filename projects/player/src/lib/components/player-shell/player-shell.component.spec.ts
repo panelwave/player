@@ -941,6 +941,7 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       'setMasterVolume',
       'setRoleVolume',
       'setMasterMuted',
+      'setMediaMuted',
       'setRoleMuted',
     ]);
     panelAudio = jasmine.createSpyObj<PanelAudioService>('PanelAudioService', [
@@ -1002,7 +1003,10 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       expect(shell.sfxEnabled).toBe(false);
       expect(shell.speechEnabled).toBe(true);
       expect(shell.voicesEnabled).toBe(false);
-      expect(engine.setMasterMuted).toHaveBeenCalledWith(true);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('music', true);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('ambient', true);
+      expect(engine.setMediaMuted).toHaveBeenCalledWith(true);
+      expect(engine.setMasterMuted).not.toHaveBeenCalledWith(true);
       expect(engine.setRoleMuted).toHaveBeenCalledWith('sfx', true);
       expect(engine.setRoleMuted).toHaveBeenCalledWith('voiceover', true);
       expect(bubbleVoice.setEnabled).toHaveBeenCalledWith(false);
@@ -1020,6 +1024,8 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       // Voices are the exception: off unless the work sets voicesDefault.
       expect(shell.voicesEnabled).toBe(false);
       expect(engine.setMasterMuted).toHaveBeenCalledWith(false);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('music', false);
+      expect(engine.setMediaMuted).toHaveBeenCalledWith(false);
       expect(engine.setRoleMuted).toHaveBeenCalledWith('voiceover', true);
       expect(bubbleVoice.setEnabled).toHaveBeenCalledWith(false);
     });
@@ -1068,24 +1074,45 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       priv().initializeAudioPreferences(manifest);
 
       expect(shell.audioEnabled).toBe(true);
-      expect(engine.setMasterMuted).toHaveBeenCalledWith(false);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('music', false);
+      expect(engine.setMediaMuted).toHaveBeenCalledWith(false);
     });
   });
 
   describe('toolbar toggles', () => {
-    it('Audio toggles the engine master mute, persists and tracks', () => {
+    it('Audio toggles music, ambience and the sound outside the buses, persists and tracks', () => {
       shell.onToggleAudio();
 
       expect(shell.audioEnabled).toBe(false);
-      expect(engine.setMasterMuted).toHaveBeenCalledWith(true);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('music', true);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('ambient', true);
+      expect(engine.setMediaMuted).toHaveBeenCalledWith(true);
       expect(stateMock.updatePreference).toHaveBeenCalledWith('audio', false);
       expect(tracking.track).toHaveBeenCalledWith('audio_toggle', { enabled: false });
 
       shell.onToggleAudio();
 
       expect(shell.audioEnabled).toBe(true);
-      expect(engine.setMasterMuted).toHaveBeenCalledWith(false);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('music', false);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('ambient', false);
+      expect(engine.setMediaMuted).toHaveBeenCalledWith(false);
       expect(stateMock.updatePreference).toHaveBeenCalledWith('audio', true);
+    });
+
+    it('Audio off leaves voices, sound effects and descriptions to their own toggles', () => {
+      // Regression: Audio muted the master output, so with Audio off the
+      // voices stayed silent although the Voices toggle showed on.
+      shell.voicesEnabled = true;
+      shell.descriptionsEnabled = true;
+      shell.onToggleAudio();
+
+      expect(engine.setMasterMuted).not.toHaveBeenCalledWith(true);
+      expect(engine.setMasterMuted).toHaveBeenCalledWith(false);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('voiceover', false);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('sfx', false);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('description', false);
+      expect(bubbleVoice.setEnabled).toHaveBeenCalledWith(true);
+      expect(engine.setRoleMuted).not.toHaveBeenCalledWith('voiceover', true);
     });
 
     it('SFX toggles only the sfx bus', () => {
@@ -1199,7 +1226,8 @@ describe('PlayerShellComponent audio / SFX / speech toggles', () => {
       expect(shell.sfxEnabled).toBe(true);
       expect(shell.voicesEnabled).toBe(false);
       expect(shell.secondsPerPanel).toBe(9);
-      expect(engine.setMasterMuted).toHaveBeenCalledWith(true);
+      expect(engine.setRoleMuted).toHaveBeenCalledWith('music', true);
+      expect(engine.setMediaMuted).toHaveBeenCalledWith(true);
       expect(engine.setRoleMuted).toHaveBeenCalledWith('voiceover', true);
       expect(bubbleVoice.setEnabled).toHaveBeenCalledWith(false);
       expect(stateMock.updatePreferences).toHaveBeenCalledWith(

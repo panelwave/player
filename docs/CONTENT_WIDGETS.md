@@ -42,11 +42,12 @@ audio: button + time).
   panel leaves the screen (panel view, a page turn, a far canvas move) while
   it plays, the widget hands its `<audio>` element to the service (`park()`),
   which moves it into a hidden holder within the same task — so it plays on
-  without a gap, still ducked and following the master mute — until it ends,
+  without a gap, still ducked and following the media mute — until it ends,
   another widget starts or the video modal opens. Mounting again, the widget
   takes it back (`unpark()`) and shows it playing.
 - The audio player and the modal duck music and ambient to 20 %
-  (`AudioEngineService.setRoleDuck`) and follow the reader's master mute.
+  (`AudioEngineService.setRoleDuck`) and follow `AudioEngineService.mediaMuted$`
+  (the reader's Audio toggle, or the master mute of a live reading).
   They play through their own `<audio>` / `<video>` element, not Web Audio,
   so the media need no CORS headers.
 - `visibleIf` is evaluated for widget kinds (`isLayerVisible`).

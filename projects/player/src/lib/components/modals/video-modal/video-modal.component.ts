@@ -87,7 +87,7 @@ export class VideoModalComponent implements OnInit, AfterViewInit, OnDestroy {
   };
 
   ngOnInit(): void {
-    this.muted = this.engine.isMasterMuted();
+    this.muted = this.engine.isMediaMuted();
     this.duration = (this.asset?.durationMs ?? 0) / 1000;
     // Only one thing plays: audio widgets and the panel's own video pause.
     this.playback?.pauseAll();
