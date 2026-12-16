@@ -140,6 +140,15 @@ test('buildFrameUrl 2.0: whole work, channel, privacy, purchase UI and the bridg
   assert.equal(url.searchParams.get('bridge'), 'abcdefghijklmnopqrstuv');
 });
 
+test('view: data-view and mount({ view }) reach the frame URL; other values are dropped', () => {
+  const { options } = core.readOptions(attrs({ src: 'https://read.panelwave.org/acme/aid', view: 'scroll' }));
+  assert.equal(options.view, 'scroll');
+  assert.equal(new URL(core.buildFrameUrl(options, BASE, null)).searchParams.get('view'), 'scroll');
+  assert.equal(core.readOptions(attrs({ src: 'a.html', view: 'canvas' })).options.view, undefined);
+  assert.equal(new URL(core.buildFrameUrl(core.readOptions(attrs({ src: 'https://x.example/a' })).options, BASE, null)).searchParams.has('view'), false);
+  assert.equal(core.fromMountOptions({ src: 'a.html', view: 'scroll' }).options.view, 'scroll');
+});
+
 test('newNonce and resizeAspect', () => {
   const nonce = core.newNonce((bytes) => bytes.fill(255));
   assert.match(nonce, /^[A-Za-z0-9_-]{22}$/);

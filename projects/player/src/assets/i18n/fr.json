@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Vue",
     "view_toggle": "Basculer entre l’affichage par page et par case",
+    "view_menu": "Choisir l’affichage",
+    "view_page": "Affichage par page",
+    "view_panel": "Affichage par case",
+    "view_scroll": "Défilement vertical",
+    "view_canvas": "Affichage canevas",
     "language": "Langue",
     "select_language": "Choisir la langue",
     "speech": "Bulles",
@@ -59,6 +64,8 @@
     "show": "Afficher la barre d’outils",
     "footnotes": "Notes",
     "footnotes_toggle": "Afficher/masquer les appels de note",
+    "balloon_size": "Bulles",
+    "balloon_size_toggle": "Taille des bulles : {{size}}",
     "notes": "Notes et sources",
     "notes_open": "Ouvrir les notes et sources"
   },
@@ -101,6 +108,11 @@
     "manga_mode": "Mode manga (lecture de droite à gauche)",
     "reduced_motion": "Mouvements réduits (désactive les animations)",
     "high_contrast": "Mode contraste élevé",
+    "balloon_size": "Taille des bulles",
+    "balloon_size_normal": "Normale",
+    "balloon_size_large": "Grande",
+    "balloon_size_extra_large": "Très grande",
+    "balloon_size_panel_only": "Les grandes bulles s’affichent dans l’affichage par case.",
     "content": "Contenu",
     "show_speech_bubbles": "Afficher les bulles",
     "audio": "Son",
@@ -453,5 +465,21 @@
     "presenter_keys_next": "Suivant : →, Pg suiv, Espace, la télécommande",
     "presenter_keys_back": "Précédent : ←, Pg préc",
     "presenter_keys_more": "Mode d’avance : V · Lecture auto : A · Plein écran sur la scène : F · Aller à : J · Taille du texte : Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Modifier le choix",
+    "the_end": "Fin",
+    "end_of_chapter": "Fin du chapitre",
+    "back_to_top": "Retour en haut",
+    "stop_message": "Cette partie de l'histoire se répète. Poursuivez la lecture en affichage par case.",
+    "continue_panel_view": "Continuer en affichage par case",
+    "content_warning": "Avertissement de contenu : {{list}}",
+    "show": "Afficher"
+  },
+  "view_prompt": {
+    "title": "Comment voulez-vous lire ?",
+    "page": "Page par page",
+    "scroll": "Défilement vertical",
+    "hint": "Vous pouvez changer à tout moment dans le menu."
   }
 }

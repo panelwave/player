@@ -27,7 +27,7 @@ describe('SequenceAudioService', () => {
   let service: SequenceAudioService;
   let gesture: MockGesture;
   let active: Set<string>;
-  let engine: { play: jasmine.Spy; stop: jasmine.Spy; isActive: (id: string) => boolean };
+  let engine: { play: jasmine.Spy; stop: jasmine.Spy; setTrackLoop: jasmine.Spy; isActive: (id: string) => boolean };
   let manifest: any;
 
   const page = (id: string, readingOrder: string[]) => ({ id, layout: { format: 'tablet-portrait', placements: [] }, readingOrder });
@@ -59,6 +59,7 @@ describe('SequenceAudioService', () => {
         active.delete(id);
         return Promise.resolve();
       }),
+      setTrackLoop: jasmine.createSpy('engine.setTrackLoop'),
       isActive: (id: string) => active.has(id),
     };
     setManifest([track({})]);
@@ -175,6 +176,27 @@ describe('SequenceAudioService', () => {
       expect(engine.stop).not.toHaveBeenCalled();
       service.syncPanel('a2', 'tablet-portrait', LIVE);
       expect(engine.stop).toHaveBeenCalledWith(ID, LIVE_LEAVE_FADE_MS);
+    }));
+
+    it('a playing track takes the loop rule of a new reading mode without a restart (panel view ↔ scroll view)', fakeAsync(() => {
+      // Ends 2.5 s into a1 in the reader.
+      setManifest([track({ duration: 2500 })]);
+      service.syncPanel('a1', 'tablet-portrait');
+      expect(engine.play.calls.mostRecent().args[0].loop).toBe(false);
+      service.syncPanel('a1', 'tablet-portrait', LIVE);
+      expect(engine.play).toHaveBeenCalledTimes(1);
+      expect(engine.setTrackLoop).toHaveBeenCalledWith(ID, true);
+      // Live: no stop inside the panel any more.
+      tick(60_000);
+      expect(engine.stop).not.toHaveBeenCalled();
+      // Back to the clock: the track runs out as authored.
+      service.syncPanel('a1', 'tablet-portrait');
+      expect(engine.setTrackLoop).toHaveBeenCalledWith(ID, false);
+      // Unchanged mode: nothing to switch.
+      engine.setTrackLoop.calls.reset();
+      service.syncPanel('a1', 'tablet-portrait');
+      expect(engine.setTrackLoop).not.toHaveBeenCalled();
+      service.stopAll();
     }));
 
     it('loops music without a loop flag of its own and fades it in; onEnd silence lets it end', () => {

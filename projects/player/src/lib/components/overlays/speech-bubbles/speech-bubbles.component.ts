@@ -283,6 +283,7 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
       changes['containerHeight'] ||
       changes['readingScale'] ||
       changes['screenScale'] ||
+      changes['minLetteringPx'] ||
       changes['anchorTailTip'] ||
       changes['scaleTailWithBoost'] ||
       changes['visibleX'] ||

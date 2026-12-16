@@ -57,6 +57,7 @@ describe('PlayerShellComponent auto-advance', () => {
       stopAutoplay(): void;
       subscribeToVideoSignals(): void;
       configureTracking(m: Partial<PanelWaveManifest> | null): void;
+      sendSessionStart(): void;
       trackPanelView(panel: Panel, chapter: Chapter): void;
       analyticsPanelOrder: Map<string, number>;
       autoplayTimer?: unknown;
@@ -113,7 +114,7 @@ describe('PlayerShellComponent auto-advance', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: PlayerStateService, useValue: {} },
+        { provide: PlayerStateService, useValue: { getPreferences: () => ({}) } },
         { provide: BubbleVoiceService, useValue: { setEnabled: () => undefined, stopAll: () => undefined } },
         { provide: ManifestService, useValue: manifestServiceMock },
         { provide: VariableStoreService, useValue: {} },
@@ -787,10 +788,13 @@ describe('PlayerShellComponent auto-advance', () => {
     it('emits session_start with device, locale and the cross-chapter panel count', () => {
       manifest = analyticsManifest();
       priv().configureTracking(manifest);
+      // Held until the opening view is known (format 1.20 `initialView`).
+      expect(trackingMock.track).not.toHaveBeenCalledWith('session_start', jasmine.anything());
+      priv().sendSessionStart();
 
       expect(trackingMock.track).toHaveBeenCalledWith(
         'session_start',
-        jasmine.objectContaining({ totalPanels: 4, locale: shell.locale })
+        jasmine.objectContaining({ totalPanels: 4, locale: shell.locale, initialView: shell.viewMode })
       );
       // BFS reading order across chapters: p1, p2, p3, p4
       expect(priv().analyticsPanelOrder.get('p1')).toBe(1);
@@ -801,6 +805,7 @@ describe('PlayerShellComponent auto-advance', () => {
       manifest = analyticsManifest();
       shell.trackingContext = { embedHost: 'https://course.example' };
       priv().configureTracking(manifest);
+      priv().sendSessionStart();
       expect(trackingMock.track).toHaveBeenCalledWith(
         'session_start',
         jasmine.objectContaining({ embedHost: 'https://course.example', totalPanels: 4 })
@@ -827,6 +832,7 @@ describe('PlayerShellComponent auto-advance', () => {
         panelId: 'p2',
         chapterId: 'ch1',
         panelOrder: 2,
+        view: shell.viewMode,
       });
       // p2 has no outgoing edges but ch1 is not the last chapter
       expect(trackingMock.track).not.toHaveBeenCalledWith(

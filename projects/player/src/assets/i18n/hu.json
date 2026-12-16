@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Nézet",
     "view_toggle": "Váltás oldal- és képkockanézet között",
+    "view_menu": "Nézet kiválasztása",
+    "view_page": "Oldalnézet",
+    "view_panel": "Képkockanézet",
+    "view_scroll": "Függőleges görgetés",
+    "view_canvas": "Vászonnézet",
     "language": "Nyelv",
     "select_language": "Nyelv kiválasztása",
     "speech": "Buborékok",
@@ -59,6 +64,8 @@
     "show": "Eszköztár megjelenítése",
     "footnotes": "Lábjegyzetek",
     "footnotes_toggle": "Lábjegyzetjelek megjelenítése/elrejtése",
+    "balloon_size": "Buborékok",
+    "balloon_size_toggle": "Szövegbuborékok mérete: {{size}}",
     "notes": "Jegyzetek",
     "notes_open": "Jegyzetek és források megnyitása"
   },
@@ -101,6 +108,11 @@
     "manga_mode": "Manga mód (olvasás jobbról balra)",
     "reduced_motion": "Kevesebb mozgás (animációk kikapcsolása)",
     "high_contrast": "Nagy kontrasztú mód",
+    "balloon_size": "Szövegbuborékok mérete",
+    "balloon_size_normal": "Normál",
+    "balloon_size_large": "Nagy",
+    "balloon_size_extra_large": "Nagyon nagy",
+    "balloon_size_panel_only": "A nagy szövegbuborékok a képkockanézetben jelennek meg.",
     "content": "Tartalom",
     "show_speech_bubbles": "Szövegbuborékok megjelenítése",
     "audio": "Audió",
@@ -453,5 +465,21 @@
     "presenter_keys_next": "Tovább: →, PageDown, szóköz, távirányító",
     "presenter_keys_back": "Vissza: ←, PageUp",
     "presenter_keys_more": "Léptetés: V · Automatikus lejátszás: A · Vetítőablak teljes képernyőn: F · Ugrási lista: J · Szövegméret: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Választás módosítása",
+    "the_end": "Vége",
+    "end_of_chapter": "A fejezet vége",
+    "back_to_top": "Vissza az elejére",
+    "stop_message": "A történetnek ez a része ismétlődik. Olvass tovább képkockanézetben.",
+    "continue_panel_view": "Folytatás képkockanézetben",
+    "content_warning": "Tartalmi figyelmeztetés: {{list}}",
+    "show": "Megjelenítés"
+  },
+  "view_prompt": {
+    "title": "Hogyan szeretnél olvasni?",
+    "page": "Oldalanként",
+    "scroll": "Függőleges görgetés",
+    "hint": "A menüben bármikor válthatsz."
   }
 }

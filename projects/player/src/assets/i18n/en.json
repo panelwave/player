@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "View",
     "view_toggle": "Toggle between page and panel view",
+    "view_menu": "Choose a view",
+    "view_page": "Page view",
+    "view_panel": "Panel view",
+    "view_scroll": "Vertical scroll view",
+    "view_canvas": "Canvas view",
     "language": "Language",
     "select_language": "Select language",
     "speech": "Speech",
@@ -59,6 +64,8 @@
     "show": "Show toolbar",
     "footnotes": "Footnotes",
     "footnotes_toggle": "Show/hide the footnote marks",
+    "balloon_size": "Balloons",
+    "balloon_size_toggle": "Balloon size: {{size}}",
     "notes": "Notes",
     "notes_open": "Open notes & sources"
   },
@@ -101,6 +108,11 @@
     "manga_mode": "Manga Mode (right-to-left reading)",
     "reduced_motion": "Reduced Motion (disable animations)",
     "high_contrast": "High Contrast Mode",
+    "balloon_size": "Balloon size",
+    "balloon_size_normal": "Normal",
+    "balloon_size_large": "Large",
+    "balloon_size_extra_large": "Extra large",
+    "balloon_size_panel_only": "Large balloons show in panel view.",
     "content": "Content",
     "show_speech_bubbles": "Show Speech Bubbles",
     "audio": "Audio",
@@ -453,5 +465,21 @@
     "presenter_keys_next": "Next: →, PageDown, Space, the clicker",
     "presenter_keys_back": "Back: ←, PageUp",
     "presenter_keys_more": "Step mode: V · Autoplay: A · Stage fullscreen: F · Jump list: J · Text size: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Change choice",
+    "the_end": "The end",
+    "end_of_chapter": "End of the chapter",
+    "back_to_top": "Back to top",
+    "stop_message": "This part of the story repeats. Read on in panel view.",
+    "continue_panel_view": "Continue in panel view",
+    "content_warning": "Content warning: {{list}}",
+    "show": "Show"
+  },
+  "view_prompt": {
+    "title": "How do you want to read?",
+    "page": "Page by page",
+    "scroll": "Vertical scroll",
+    "hint": "You can switch any time in the menu."
   }
 }

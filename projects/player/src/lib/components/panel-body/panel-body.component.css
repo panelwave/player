@@ -1,0 +1,73 @@
+/*
+ * The host is the window: it clips the panel box to the part the strip shows
+ * (the crop rule cuts at the sides only). Transparent, so the page colour
+ * frames the panel as in panel view.
+ */
+:host {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: transparent;
+  contain: layout paint;
+}
+
+.pw-body-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.pw-panel-camera {
+  position: absolute;
+  inset: 0;
+}
+
+/* Content warning: the panel blurred behind its warning (concept §11). */
+.pw-body-box--warned {
+  filter: blur(24px);
+}
+
+.pw-body-warning {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  text-align: center;
+}
+
+.pw-body-warning__text {
+  margin: 0;
+  max-width: 32ch;
+  font: 600 15px/1.35 system-ui, sans-serif;
+}
+
+.pw-body-warning__show {
+  min-height: 44px;
+  min-width: 96px;
+  padding: 0 20px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 22px;
+  background: transparent;
+  color: inherit;
+  font: 600 15px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.pw-body-warning__show:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pw-body-box {
+    transition: filter 0.25s ease;
+  }
+}

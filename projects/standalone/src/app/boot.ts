@@ -1,10 +1,13 @@
-import type { PanelWaveManifest, PrintOptions, StageOptions } from 'player';
+import type { BalloonSizeHostMode, LinkedView, PanelWaveManifest, PrintOptions, ScrollViewHostMode, StageOptions } from 'player';
 import {
   normalizeOrigin,
+  parseBalloonSizeHostMode,
   parseBridgeNonce,
   parseChapterRef,
   parseEmbedFlag,
+  parseLinkedView,
   parsePurchaseUi,
+  parseScrollViewHostMode,
   parseSecondsPerPanel,
   parseStageOptions,
   type PurchaseUiPolicy,
@@ -29,8 +32,26 @@ export interface StandaloneConfig {
   showToolbar: boolean;
   /** Page format id to show (e.g. `a4-portrait`); absent = chosen by screen size. */
   pageFormat?: string;
-  /** Start view; absent = page view when the work has pages. */
-  viewMode?: 'page' | 'panel';
+  /**
+   * Start view; absent = the player's rule (page view when the work has
+   * pages; vertical scroll view where the work and the reader say so).
+   * `view` in the config is the same field (and wins over `viewMode`).
+   */
+  viewMode?: LinkedView;
+  /**
+   * Vertical scroll view: `auto` (phones and tablets where the work offers
+   * it), `on` (any screen; the MCP App preview), `off`. Absent = `auto`, or
+   * `off` in a frame without `?view=scroll`.
+   */
+  scrollView?: ScrollViewHostMode;
+  /**
+   * Balloon size for low-vision readers (format 1.20): `auto` (the reader's
+   * choice, else the work's default), or `normal` / `large` / `extra-large`
+   * fixed (the switch hides). Panel view on tablets and larger only.
+   */
+  balloonSize?: BalloonSizeHostMode;
+  /** The first-visit sheet (page or scroll view?); absent = on, off in a frame. */
+  viewPrompt?: boolean;
   /** Hold animations at their end state, no autoplay (also on when the OS asks for it). */
   reducedMotion?: boolean;
   /**
@@ -107,7 +128,13 @@ export function normalizeConfig(raw: unknown): StandaloneConfig {
     showToolbar: typeof r['showToolbar'] === 'boolean' ? r['showToolbar'] : DEFAULT_CONFIG.showToolbar,
   };
   if (typeof r['pageFormat'] === 'string' && /^[a-z0-9-]+$/.test(r['pageFormat'])) config.pageFormat = r['pageFormat'];
-  if (r['viewMode'] === 'page' || r['viewMode'] === 'panel') config.viewMode = r['viewMode'];
+  const view = parseLinkedView(r['view']) ?? parseLinkedView(r['viewMode']);
+  if (view) config.viewMode = view;
+  const scrollView = parseScrollViewHostMode(r['scrollView']);
+  if (scrollView) config.scrollView = scrollView;
+  const balloonSize = parseBalloonSizeHostMode(r['balloonSize']);
+  if (balloonSize && r['print'] !== true) config.balloonSize = balloonSize;
+  if (typeof r['viewPrompt'] === 'boolean') config.viewPrompt = r['viewPrompt'];
   if (typeof r['reducedMotion'] === 'boolean') config.reducedMotion = r['reducedMotion'];
   const chapters = normalizeChapterDefaults(r['chapters']);
   if (chapters) config.chapters = chapters;
@@ -119,6 +146,8 @@ export function normalizeConfig(raw: unknown): StandaloneConfig {
     config.showCover = false;
     config.showToolbar = false;
     config.viewMode = 'page';
+    config.scrollView = 'off';
+    config.viewPrompt = false;
     config.reducedMotion = true;
     const printOptions = normalizePrintOptions(r['printOptions']);
     if (printOptions) config.printOptions = printOptions;
@@ -181,6 +210,8 @@ export interface EmbedParams {
   purchaseUi?: PurchaseUiPolicy;
   /** v4 `bridge=`: nonce of the port handshake. */
   bridgeNonce?: string;
+  /** `view=page|panel|scroll`: the view to open in; in a frame `scroll` is what offers scroll view. */
+  view?: LinkedView;
 }
 
 export function embedParamsFromSearch(search: string, config: StandaloneConfig): EmbedParams {
@@ -204,7 +235,30 @@ export function embedParamsFromSearch(search: string, config: StandaloneConfig):
   if (purchaseUi) out.purchaseUi = purchaseUi;
   const nonce = parseBridgeNonce(params.get('bridge'));
   if (nonce) out.bridgeNonce = nonce;
+  const view = parseLinkedView(params.get('view'));
+  if (view) out.view = view;
   return out;
+}
+
+/**
+ * The view settings of the shell: the view to open in (a `?page=` link opens
+ * page view; the URL's `view` wins over the config's), vertical scroll view
+ * and the first-visit sheet. In a frame (`?embed=1`) scroll view stays off
+ * unless the URL names it (P15 of the scroll-view concept), and the sheet
+ * never shows. A print render never scrolls.
+ */
+export function viewSettings(
+  config: StandaloneConfig,
+  embed: EmbedParams,
+  pageId: string | undefined
+): { initialViewMode?: LinkedView; scrollView: ScrollViewHostMode; viewPrompt: boolean } {
+  const initialViewMode = config.print ? 'page' : pageId ? undefined : (embed.view ?? config.viewMode);
+  const framedOff = embed.embed && embed.view !== 'scroll';
+  return {
+    ...(initialViewMode ? { initialViewMode } : {}),
+    scrollView: config.print || framedOff ? 'off' : (config.scrollView ?? 'auto'),
+    viewPrompt: embed.embed ? false : (config.viewPrompt ?? true),
+  };
 }
 
 /**

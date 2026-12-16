@@ -534,6 +534,27 @@ export class AudioEngineService {
   }
 
   /**
+   * Make a playing track loop, or run out (a timeline track whose reading
+   * mode changes: the clock of panel view ↔ the live mode of scroll view).
+   * A track that no longer loops is released when it ends, as one started so.
+   */
+  setTrackLoop(id: string, loop: boolean): void {
+    const active = this.tracks.get(id);
+    if (!active || active.audio.loop === loop) return;
+    active.audio.loop = loop;
+    if (typeof active.audio.addEventListener !== 'function') return;
+    if (loop && active.onEnded) {
+      active.audio.removeEventListener('ended', active.onEnded);
+      active.onEnded = undefined;
+    } else if (!loop && !active.onEnded) {
+      active.onEnded = () => {
+        if (this.tracks.get(id) === active) this.cleanup(id);
+      };
+      active.audio.addEventListener('ended', active.onEnded);
+    }
+  }
+
+  /**
    * Get playback state
    */
   getPlaybackState(id: string): PlaybackState | undefined {

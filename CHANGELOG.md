@@ -7,6 +7,93 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Added
+
+- **Vertical scroll view (format 1.20).** Phones read a work the webcomic
+  way: all panels in one column at the width of the screen, swiped up and
+  down, pictures loading a few screens ahead. It is offered where the work's
+  `mobile-portrait` preset sets `scrollView` (tablets: `tablet-portrait`).
+  `scrollGap` and `scrollGapBefore` set the space between panels, and
+  `startView` decides what a new reader sees. Panels show their phone crop,
+  cut at the sides. The strip follows the story graph:
+  - A choice ends it in a choice card, with *Change choice*.
+  - A locked panel ends it in an inline paywall card, an age gate in a gate
+    card.
+  - Chapters start with a divider; the work ends in an end card.
+  - Sound, voices, motion and `on-view` videos follow the panel the reader
+    settles on, so a fling plays nothing on the way.
+
+  At most 14 panels are mounted. The strip, its cards and the sheet load as
+  lazy chunks; desktops never download them. See
+  [docs/SCROLL_VIEW.md](docs/SCROLL_VIEW.md).
+- **First-visit sheet** (`pw-view-prompt`). On a phone or tablet where
+  scroll view is offered, it asks *How do you want to read?* (Page by page /
+  Vertical scroll), in all 13 UI languages. The choice is remembered
+  (`PlayerPreferences.readingView`). A dismissed sheet asks again on the
+  next visit, at most twice.
+- **Balloon size for low-vision readers (format 1.20).** On tablets and
+  larger, panel view's balloons can be *Large* (lettering at least 18 px) or
+  *Extra large* (26 px). A balloon grows about its tail tip, stays inside the
+  panel and re-wraps. The reader picks the size in Settings → Display or with
+  the toolbar's **Aa** button; picking it in page view opens panel view. The
+  choice is stored (`PlayerPreferences.balloonSize`) and keeps applying on
+  every panel, visit and work. Works set `settings.ui.balloonSizeDefault` and
+  can hide the switch (`showBalloonSizeToggle: false`). Phones, page, scroll
+  and canvas view, stage and print keep normal balloons. New shell input
+  `balloonSize` (`auto` / `normal` / `large` / `extra-large`), embed
+  `setOptions.balloonSize`, `PANELWAVE_CONFIG.balloonSize`, and
+  `session_start.balloonSize`. Texts in all 13 UI languages. See
+  [docs/BALLOON_SIZE.md](docs/BALLOON_SIZE.md).
+- **View menu** in the toolbar when three or more views are available
+  (Page view, Panel view, Vertical scroll view, Canvas view).
+- **`pw-player-shell` inputs and output:**
+  - `scrollView` (`auto` / `on` / `off`) and `viewPrompt`.
+  - `initialViewMode` and `viewModeOverride` accept `'scroll'`.
+  - The `viewChange` output: `{ from, to, source }`.
+  - `locationChange` reports `view: 'scroll'`, and `locationUrl` /
+    `parseLocationSearch` read and write `?panel=…&view=scroll`.
+  - New helpers `parseLinkedView` and `parseScrollViewHostMode`.
+- **Analytics:**
+  - `session_start.initialView` (the view the session opened in; the event
+    waits until that is known).
+  - `panel_view.view`; in scroll view, a panel counts after 700 ms at least
+    half on screen.
+  - The `view_change` event.
+  - `dwell_time` per panel in scroll view.
+- **Accessibility:** the strip is an ARIA feed of labelled articles (the
+  panel's description, else its main image's alt text). `J` / `K` move the
+  focus from panel to panel. The E2E suite runs an axe check on the strip and
+  the sheet.
+- **Embed protocol v4 (additive):** `initialViewMode` and `setOptions.viewMode`
+  accept `'scroll'`, `setOptions.scrollView` is new, and `pw:state.viewMode`
+  can be `'scroll'`. Embeds offer scroll view only when the host names it.
+- **Hosts:**
+  - **Reader app:** `view=` from the reader server (`__PW_READER__.view`) or
+    the URL. The address follows the strip at most once a second. Frames get
+    no sheet and no strip without `view=scroll`.
+  - **Standalone package:** `PANELWAVE_CONFIG.view` / `scrollView` /
+    `viewPrompt` and `?view=`.
+  - **Embed loader 2.1:** `data-view` / `mount({ view })`.
+  - **Demo:** *Vertical scroll* in the dev tools.
+
+### Changed
+
+- **`ViewMode` and `PlayerView` gained `'scroll'`.** At runtime this is
+  additive, but host code with an exhaustive `switch` over these types needs
+  the new case to compile.
+
+### Fixed
+
+- **`pw-speech-bubbles`** re-renders when its `minLetteringPx` input changes.
+- **The hidden thumbnail strip** no longer rebuilds its items on every panel
+  change. It builds them when it opens.
+- **`getCurrentPanelId()`** remembers its answer instead of scanning the
+  chapter on every call. Templates call it many times per check, which showed
+  up with large chapters.
+- **`manifestCharacters`** is one shared empty list for works without
+  characters. A new `[]` on every check re-rendered the OnPush children that
+  take it.
+
 ## [2.11.0] — 2026-12-14
 
 ### Fixed

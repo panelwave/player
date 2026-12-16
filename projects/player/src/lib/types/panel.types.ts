@@ -278,7 +278,13 @@ export interface FormatView {
   
   /** Whether panel view is allowed in this format (optional) */
   allowPanelView?: boolean;
-  
+
+  /**
+   * Vertical scroll view (schema 1.20+): the gap above this panel as a share
+   * of the strip width, 0–2; overrides the preset's `scrollGap`.
+   */
+  scrollGapBefore?: number;
+
   /** Format-specific layer overrides (optional) */
   layers?: Layer[];
 }

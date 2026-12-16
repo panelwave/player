@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Ansicht",
     "view_toggle": "Zwischen Seiten- und Panelansicht wechseln",
+    "view_menu": "Ansicht wählen",
+    "view_page": "Seitenansicht",
+    "view_panel": "Panelansicht",
+    "view_scroll": "Vertikale Scrollansicht",
+    "view_canvas": "Canvas-Ansicht",
     "language": "Sprache",
     "select_language": "Sprache auswählen",
     "speech": "Sprache",
@@ -59,6 +64,8 @@
     "show": "Werkzeugleiste anzeigen",
     "footnotes": "Fußnoten",
     "footnotes_toggle": "Fußnoten-Markierungen ein-/ausblenden",
+    "balloon_size": "Sprechblasen",
+    "balloon_size_toggle": "Sprechblasengröße: {{size}}",
     "notes": "Anmerkungen",
     "notes_open": "Anmerkungen & Quellen öffnen"
   },
@@ -101,6 +108,11 @@
     "manga_mode": "Manga-Modus (Leserichtung rechts nach links)",
     "reduced_motion": "Reduzierte Bewegungen (Animationen deaktivieren)",
     "high_contrast": "Hoher Kontrast-Modus",
+    "balloon_size": "Sprechblasengröße",
+    "balloon_size_normal": "Normal",
+    "balloon_size_large": "Groß",
+    "balloon_size_extra_large": "Extra groß",
+    "balloon_size_panel_only": "Große Sprechblasen siehst du in der Panelansicht.",
     "content": "Inhalt",
     "show_speech_bubbles": "Sprechblasen anzeigen",
     "audio": "Audio",
@@ -453,5 +465,21 @@
     "presenter_keys_next": "Weiter: →, Bild ab, Leertaste, der Presenter",
     "presenter_keys_back": "Zurück: ←, Bild auf",
     "presenter_keys_more": "Schrittart: V · Automatisch weiter: A · Vollbild auf der Bühne: F · Sprungliste: J · Textgröße: Strg + / Strg −"
+  },
+  "scroll": {
+    "change_choice": "Auswahl ändern",
+    "the_end": "Ende",
+    "end_of_chapter": "Ende des Kapitels",
+    "back_to_top": "Nach oben",
+    "stop_message": "Dieser Teil der Geschichte wiederholt sich. Lies in der Panelansicht weiter.",
+    "continue_panel_view": "In der Panelansicht weiterlesen",
+    "content_warning": "Inhaltshinweis: {{list}}",
+    "show": "Anzeigen"
+  },
+  "view_prompt": {
+    "title": "Wie möchtest du lesen?",
+    "page": "Seite für Seite",
+    "scroll": "Vertikal scrollen",
+    "hint": "Du kannst jederzeit im Menü wechseln."
   }
 }

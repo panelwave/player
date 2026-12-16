@@ -8,11 +8,24 @@ import {
   UserGestureService,
   locationUrl,
   parseChapterRef,
+  parseLinkedView,
   parseLocationSearch,
+  parseScrollViewHostMode,
+  parseBalloonSizeHostMode,
   parseStageOptions,
 } from 'player';
-import { DevToolsComponent, type DevToolsEvent } from './dev-tools/dev-tools.component';
-import type { Chapter, EntitlementSnapshot, PanelWaveManifest, PlayerLocation, PlayerPanelChangeEvent, StageOptions, UITheme } from 'player';
+import { DevToolsComponent, type DevScrollChoice, type DevToolsEvent } from './dev-tools/dev-tools.component';
+import type {
+  Chapter,
+  EntitlementSnapshot,
+  PanelWaveManifest,
+  PlayerLocation,
+  PlayerPanelChangeEvent,
+  ScrollViewHostMode,
+  BalloonSizeHostMode,
+  StageOptions,
+  UITheme,
+} from 'player';
 import { snapshotFromEntitlements } from './entitlements';
 import {
   EMBED_ERROR_LIMIT,
@@ -89,7 +102,7 @@ export class AppComponent implements OnInit, OnDestroy {
   embedMode = false;
   locale = 'en-US';
   autoplay = false;
-  viewModeOverride: 'auto' | 'panel' | 'canvas' = 'auto';
+  viewModeOverride: 'auto' | 'panel' | 'canvas' | 'scroll' = 'auto';
 
   /** Shell inputs the embed config / `setOptions` drive (defaults = the shell's). */
   pageFormat = 'auto';
@@ -99,8 +112,35 @@ export class AppComponent implements OnInit, OnDestroy {
   /** Host's `muted`: applied through the shell's master audio toggle once it is ready. */
   muted?: boolean;
 
-  /** View to open in (`?view=panel|page` or the embed config's `initialViewMode`); default: the shell's. */
-  initialViewMode?: 'page' | 'panel';
+  /** View to open in (`?view=panel|page|scroll` or the embed config's `initialViewMode`); default: the shell's. */
+  initialViewMode?: 'page' | 'panel' | 'scroll';
+
+  /**
+   * Vertical scroll view as set by `?scrollView=auto|on|off`, the host
+   * (`setOptions.scrollView`) or the dev tools; null = the default (see
+   * `shellScrollView`).
+   */
+  scrollView: ScrollViewHostMode | null = null;
+
+  /** Balloon size (format 1.20) from `?balloonSize=`, `setOptions.balloonSize` or the dev tools; `auto` = the reader's choice. */
+  balloonSize: BalloonSizeHostMode = 'auto';
+
+  /**
+   * The shell's `scrollView`: what was set, else `auto` (phones and tablets
+   * where the work offers it). Embedded, scroll view stays off unless the
+   * host names `scroll` as a view (P15 of the scroll-view concept).
+   */
+  get shellScrollView(): ScrollViewHostMode {
+    if (this.scrollView) return this.scrollView;
+    if (!this.embedMode) return 'auto';
+    return this.initialViewMode === 'scroll' || this.viewModeOverride === 'scroll' ? 'auto' : 'off';
+  }
+
+  /** The dev tools' *Vertical scroll* choice, from `scrollView` and `viewModeOverride`. */
+  get devScroll(): DevScrollChoice {
+    if (this.viewModeOverride === 'scroll') return 'open';
+    return this.scrollView === 'on' ? 'offered' : this.scrollView === 'off' ? 'off' : 'auto';
+  }
 
   /** Position a shared link opens (`?page=` / `?panel=`), as in the reader; where the reader reopens after a stage. */
   start = parseLocationSearch(window.location.search);
@@ -328,10 +368,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
     const params = new URLSearchParams(window.location.search);
     this.devToolsOpen = params.get('devtools') === '1';
-    const view = params.get('view');
-    if (view === 'panel' || view === 'page') {
+    const view = parseLinkedView(params.get('view'));
+    if (view) {
       this.initialViewMode = view;
     }
+    this.scrollView = parseScrollViewHostMode(params.get('scrollView')) ?? null;
+    this.balloonSize = parseBalloonSizeHostMode(params.get('balloonSize')) ?? 'auto';
     const device = params.get('device');
     if (device && this.devices.some((d) => d.id === device)) {
       this.device = device;
@@ -482,8 +524,9 @@ export class AppComponent implements OnInit, OnDestroy {
     if (typeof data.initialPanelId === 'string') {
       this.initialPanelId = data.initialPanelId;
     }
-    if (data.initialViewMode === 'page' || data.initialViewMode === 'panel') {
-      this.initialViewMode = data.initialViewMode;
+    const initialView = parseLinkedView(data.initialViewMode);
+    if (initialView) {
+      this.initialViewMode = initialView;
     }
     if ('chapterScope' in data) {
       // Read by the shell at (re)start, like initialPanelId.
@@ -547,7 +590,13 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if ('viewMode' in options) {
       this.viewModeOverride =
-        options.viewMode === 'panel' || options.viewMode === 'canvas' ? options.viewMode : 'auto';
+        options.viewMode === 'panel' || options.viewMode === 'canvas' || options.viewMode === 'scroll' ? options.viewMode : 'auto';
+    }
+    if ('scrollView' in options) {
+      this.scrollView = parseScrollViewHostMode(options.scrollView) ?? null;
+    }
+    if ('balloonSize' in options) {
+      this.balloonSize = parseBalloonSizeHostMode(options.balloonSize) ?? 'auto';
     }
     if ('pageFormat' in options) {
       this.pageFormat = typeof options.pageFormat === 'string' && options.pageFormat ? options.pageFormat : 'auto';
@@ -759,6 +808,38 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   // ── Demo chrome ────────────────────────────────────────────────────────
+
+  /**
+   * The dev tools' *Vertical scroll* choice: `auto` (the device rule),
+   * `offered` (on any screen, in the toolbar's view menu), `open` (switch to
+   * it now) or `off`. The address keeps it for a reload.
+   */
+  setDevBalloonSize(size: BalloonSizeHostMode): void {
+    this.balloonSize = parseBalloonSizeHostMode(size) ?? 'auto';
+    if (this.embedMode) return;
+    const url = new URL(window.location.href);
+    if (this.balloonSize !== 'auto') url.searchParams.set('balloonSize', this.balloonSize);
+    else url.searchParams.delete('balloonSize');
+    if (url.href !== window.location.href) {
+      window.history.replaceState(window.history.state, '', url.href);
+    }
+  }
+
+  setDevScroll(choice: DevScrollChoice): void {
+    this.scrollView = choice === 'auto' ? null : choice === 'off' ? 'off' : 'on';
+    if (choice === 'open') {
+      this.viewModeOverride = 'scroll';
+    } else if (this.viewModeOverride === 'scroll') {
+      this.viewModeOverride = 'auto';
+    }
+    if (this.embedMode) return;
+    const url = new URL(window.location.href);
+    if (this.scrollView) url.searchParams.set('scrollView', this.scrollView);
+    else url.searchParams.delete('scrollView');
+    if (url.href !== window.location.href) {
+      window.history.replaceState(window.history.state, '', url.href);
+    }
+  }
 
   setDevice(id: string): void {
     if (this.devices.some((d) => d.id === id)) {

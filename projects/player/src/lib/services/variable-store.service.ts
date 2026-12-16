@@ -27,9 +27,58 @@ export class VariableStoreService {
   // Observable store
   readonly store: Observable<VariableStore> = this.store$.asObservable();
 
+  /** A {@link clone}: lives in memory only, never reads or writes localStorage. */
+  private detached = false;
+  /** Set while {@link clone} constructs its copy, so the copy skips loading from storage. */
+  private static constructingDetached = false;
+
   constructor() {
     // Load persistent variables from storage
-    this.loadPersistentVariables();
+    if (!VariableStoreService.constructingDetached) {
+      this.loadPersistentVariables();
+    }
+  }
+
+  /**
+   * A detached copy for simulation (vertical scroll view walks the graph
+   * ahead on it): same definitions, a deep copy of every scope, its own
+   * mutations. It never touches localStorage and the live store never sees
+   * its changes.
+   */
+  clone(): VariableStoreService {
+    VariableStoreService.constructingDetached = true;
+    let copy: VariableStoreService;
+    try {
+      copy = new VariableStoreService();
+    } finally {
+      VariableStoreService.constructingDetached = false;
+    }
+    copy.detached = true;
+    copy.definitions = new Map(this.definitions);
+    copy.store$.next(cloneStore(this.store$.value));
+    return copy;
+  }
+
+  /** A deep copy of the store, for {@link restore}. */
+  snapshot(): VariableStore {
+    return cloneStore(this.store$.value);
+  }
+
+  /**
+   * Put the store back to a {@link snapshot} (vertical scroll view's
+   * *Change choice*). The persistent scope is written through to storage.
+   */
+  restore(snapshot: VariableStore): void {
+    const store = cloneStore(snapshot);
+    this.store$.next(store);
+    if (this.detached || typeof localStorage === 'undefined') {
+      return;
+    }
+    try {
+      localStorage.setItem('pw-variables-persistent', JSON.stringify(store.persistent));
+    } catch (error) {
+      console.warn('[VariableStore] Failed to persist variables:', error);
+    }
   }
 
   /**
@@ -264,7 +313,7 @@ export class VariableStoreService {
    * @param ids - Scope identifiers for chapter/page-scoped variables
    */
   applyMutations(
-    mutations: { op: string; var: string; value?: unknown }[],
+    mutations: readonly { op: string; var: string; value?: unknown }[],
     ids?: { chapterId?: string; pageId?: string }
   ): void {
     for (const m of mutations ?? []) {
@@ -523,7 +572,7 @@ export class VariableStoreService {
    * Persist a single variable to localStorage
    */
   private persistVariable(_id: string, _value: unknown): void {
-    if (typeof localStorage === 'undefined') {
+    if (this.detached || typeof localStorage === 'undefined') {
       return;
     }
 
@@ -539,7 +588,7 @@ export class VariableStoreService {
    * Clear persistent storage
    */
   private clearPersistentStorage(): void {
-    if (typeof localStorage === 'undefined') {
+    if (this.detached || typeof localStorage === 'undefined') {
       return;
     }
 
@@ -558,4 +607,12 @@ export class VariableStoreService {
     this.clearPersistentStorage();
     this.initializeDefaults();
   }
+}
+
+/** Deep copy of a store (variables are JSON values). */
+function cloneStore(store: VariableStore): VariableStore {
+  if (typeof structuredClone === 'function') {
+    return structuredClone(store);
+  }
+  return JSON.parse(JSON.stringify(store)) as VariableStore;
 }

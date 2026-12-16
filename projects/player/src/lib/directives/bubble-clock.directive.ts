@@ -35,6 +35,10 @@
  *   still stands at 0 it waits for the description (Describe-panels on, the
  *   current panel): balloons, lines and sound effects start after it. Hiding
  *   the panel stops the description; showing it again plays it again.
+ * - `pwBubbleClockRunning` (default true): while false the clock waits at 0
+ *   (timed balloons hidden) and follows nothing (vertical scroll view: a
+ *   panel that is not the current one yet). Turning it on starts the clock
+ *   from 0; turning it off pauses it where it is (shown balloons stay).
  * - A new `pwBubbleClockKey` (another panel shown in the same host) restarts
  *   it from 0. Other input changes restart it only when they change how it
  *   runs (timed balloons appear / disappear, the video layers change).
@@ -87,6 +91,12 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
   /** Hold the end state (e.g. the outgoing panel of a transition): every balloon at once. */
   @Input() pwBubbleClockStatic = false;
 
+  /** False: wait at 0 and follow nothing. On: start from 0. Off again: pause where it is. */
+  @Input() pwBubbleClockRunning = true;
+
+  /** `pwBubbleClockRunning` as last applied. */
+  private running = true;
+
   /** The clock the balloons of this panel wait on. */
   readonly clock = new BubbleClock();
 
@@ -100,9 +110,21 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
 
   ngOnChanges(): void {
     const signature = this.computeSignature();
-    if (signature === this.signature) return;
-    this.signature = signature;
-    this.restart();
+    const runningChanged = this.pwBubbleClockRunning !== this.running;
+    this.running = this.pwBubbleClockRunning;
+    if (signature !== this.signature) {
+      this.signature = signature;
+      this.restart();
+      return;
+    }
+    if (!runningChanged) return;
+    if (this.running) {
+      this.restart();
+    } else {
+      // Paused where it is: balloons that appeared stay, the rest wait.
+      this.teardown();
+      this.clock.pause();
+    }
   }
 
   ngOnDestroy(): void {
@@ -147,6 +169,8 @@ export class BubbleClockDirective implements OnChanges, OnDestroy {
     // No timed balloon (or reduced motion): every balloon at once, but the
     // clock still follows the panel so its spoken lines play when it is shown.
     if (!timed) this.clock.markAllDue();
+    // Not running yet: wait at 0 until the panel becomes current.
+    if (!this.running) return;
     if (voiced && this.panel) {
       this.cleanups.push(this.voices.attach(this.pwBubbleClockKey, this.panel, this.clock, this.pwBubbleClockOrder));
     }

@@ -38,7 +38,11 @@ rules (graph, variables, paywall, tracking) into behaviour.
 | `secondsPerPanel` | `number` | `5` | Autoplay pace. |
 | `reducedMotion` | `boolean` | `false` | Force reduced motion (also honours the OS setting). |
 | `showToolbar` | `boolean` | `false` | Toolbar visible on load (`T` toggles it). |
-| `viewModeOverride` | `'auto' \| 'panel' \| 'canvas'` | `'auto'` | Force a view mode; `auto` follows the manifest. |
+| `viewModeOverride` | `'auto' \| 'panel' \| 'canvas' \| 'scroll'` | `'auto'` | Force a view mode; `auto` follows the manifest. `scroll` switches to vertical scroll view and offers it on any screen. |
+| `initialViewMode` | `'page' \| 'panel' \| 'scroll'` | — | View to open in (format 1.20 adds `scroll`, used where vertical scroll view is offered). Read on (re)load. |
+| `balloonSize` | `'auto' \| 'normal' \| 'large' \| 'extra-large'` | `'auto'` | Balloon size for low-vision readers (format 1.20), panel view on screens that are not phones: `auto` = the reader's choice, else `settings.ui.balloonSizeDefault`; a fixed size hides the reader's switch. See [BALLOON_SIZE.md](BALLOON_SIZE.md). |
+| `scrollView` | `'auto' \| 'on' \| 'off'` | `'auto'` | Where vertical scroll view (format 1.20) is offered: `auto` on phones / tablets whose home preset (`mobile-portrait` / `tablet-portrait`) sets `scrollView`; `on` on any screen; `off` never. See [SCROLL_VIEW.md](SCROLL_VIEW.md). |
+| `viewPrompt` | `boolean` | `true` | Allow the first-visit sheet (*How do you want to read?*) on phones and tablets. Embeds pass `false`. |
 | `entitlementAdapter` | `EntitlementAdapter` | — | Host object answering `hasAccess(panelId)` / `getContext()` / `purchase?()`. Wins over manifest rules. |
 | `entitlementSnapshot` | `EntitlementSnapshot` | — | What the reader owns (subscription tier, purchased products, verified age). Enables the manifest's `paywall.rules`. |
 | `entitlementEndpoint` | `string` | — | URL returning the snapshot (`{workId}` substituted) when the host prefers the player to fetch it. |
@@ -68,6 +72,7 @@ Inputs may change after init: `manifest` / `manifestUrl` reload the work
 | `chapterComplete` | `PlayerChapterCompleteEvent`: `{ chapterId, panelId, isLastChapter }` | The reader reached the end of a chapter: an end panel (panel / canvas view) or the chapter's last page on their path (page view). Once per chapter visit; entering another chapter re-arms it. |
 | `localeChange` | `LocaleCode` | The reader switched the locale. |
 | `variableChange` | `{ key: string; value: unknown }` | A variable value changed. |
+| `viewChange` | `PlayerViewChange`: `{ from: ViewMode; to: ViewMode; source: 'prompt' \| 'menu' \| 'link' \| 'host' }` | The view changed: the first-visit sheet, the toolbar's view menu, a link's `view`, or a host input. |
 | `cameraChange` | `CameraState` | Canvas view: the camera moved. |
 | `paywallAction` | `{ action: PaywallAction; gate: PaywallGate; productId?: string }` | The reader acted on the paywall overlay: `purchase` / `subscribe` (with the chosen product id or tier), `login`, `dismiss`. Checkout belongs to the host; `gate.options` lists what the rule sells. |
 | `ageVerified` | `AgeVerificationResult` | The reader answered an age gate. |

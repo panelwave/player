@@ -156,6 +156,24 @@ describe('AudioEngineService', () => {
       expect(mockAudio.loop).toBe(true);
     });
 
+    it('setTrackLoop makes a playing one-shot loop (no release at its end) and back', async () => {
+      await service.play(mockTrack);
+      const ended = mockAudio.addEventListener.calls.allArgs().find((args: unknown[]) => args[0] === 'ended')?.[1];
+      expect(ended).toBeDefined();
+      service.setTrackLoop('test-audio', true);
+      expect(mockAudio.loop).toBeTrue();
+      expect(mockAudio.removeEventListener).toHaveBeenCalledWith('ended', ended);
+      service.setTrackLoop('test-audio', false);
+      expect(mockAudio.loop).toBeFalse();
+      const again = mockAudio.addEventListener.calls.mostRecent().args;
+      expect(again[0]).toBe('ended');
+      // It runs out: the track is released.
+      again[1]();
+      expect(service.isActive('test-audio')).toBeFalse();
+      // Unknown tracks are ignored.
+      expect(() => service.setTrackLoop('nope', true)).not.toThrow();
+    });
+
     it('should stop existing track with same ID', async () => {
       await service.play(mockTrack);
       const firstAudio = mockAudio;

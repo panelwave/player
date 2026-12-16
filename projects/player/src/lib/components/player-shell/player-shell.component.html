@@ -35,7 +35,7 @@
       }
 
       <!-- Viewport (panel / page view); on stage not before Start -->
-      @if (!coverVisible && !stageWaiting && viewMode !== 'canvas') {
+      @if (!coverVisible && !stageWaiting && viewMode !== 'canvas' && viewMode !== 'scroll') {
         <pw-viewport
           [transition]="displayTransition"
           [panel]="effectivePanel || currentPanel"
@@ -61,6 +61,7 @@
           [footnotesEnabled]="footnoteMarksShown"
           [activeFootnoteId]="footnoteSheetOpen ? footnoteSheet?.footnoteId ?? null : null"
           [rtl]="footnotesRtl"
+          [panelMinLetteringPx]="panelMinLetteringPx"
           (footnoteActivate)="onFootnoteActivate($event)"
           (viewportClick)="onViewportClick()"
           (swipe)="onSwipe($event)"
@@ -105,14 +106,97 @@
         </pw-canvas-stage>
       }
 
+      <!-- Vertical scroll view (format 1.20) -->
+      @if (!stageWaiting && viewMode === 'scroll' && scrollController) {
+        <!-- The strip and its cards come from a lazy chunk (concept T7), fetched once scroll view is offered. -->
+        @defer (on immediate) {
+        <pw-scroll-view
+          #strip
+          [controller]="scrollController"
+          [locale]="locale"
+          [rtl]="footnotesRtl"
+          [speechEnabled]="shownSpeech"
+          [reducedMotion]="motionReduced"
+          [variableContext]="variableContext"
+          [workBalloonConfig]="manifestBalloonConfig"
+          [characters]="manifestCharacters"
+          [preload]="manifestPreloadSettings"
+          [label]="workTitle"
+          [coverUrl]="coverUrl"
+          [coverSrcset]="coverSrcset"
+          [coverSizes]="coverSizes"
+          [footnotes]="stripFootnotes"
+          [footnotesEnabled]="footnoteMarksShown"
+          [activeFootnote]="footnoteSheetOpen ? footnoteSheet : null"
+          (footnoteActivate)="onStripFootnote($event)"
+          (panelTap)="onStripTap()"
+          (hotspotActivate)="onStripHotspot($event)"
+          (lockedActivate)="onStripLocked($event)">
+          <!-- The strip's cards (concept §6.1): they act on the shell's state. -->
+          <ng-template pwScrollCard let-item let-index="index">
+            @switch (item.kind) {
+              @case ('decision') {
+                <pw-scroll-choice-card
+                  [options]="stripChoiceRows(item)"
+                  [chosenIndex]="stripChosenIndex(item)"
+                  (choose)="onStripChoose(index, item, $event)"
+                  (changeChoice)="onStripChangeChoice(index, item)" />
+              }
+              @case ('lock') {
+                @if (stripGate(item); as gate) {
+                  <pw-paywall-overlay
+                    [inline]="true"
+                    [visible]="true"
+                    [gate]="gate"
+                    [purchaseOptions]="gate.options || []"
+                    [locale]="locale"
+                    [purchaseUi]="purchaseUi"
+                    [purchaseLinkUrl]="purchaseLinkUrl"
+                    (purchase)="paywallProductId = $event"
+                    (action)="onStripPaywallAction(gate, $event)" />
+                } @else {
+                  <pw-scroll-locked-card />
+                }
+              }
+              @case ('gate') {
+                <pw-age-gate
+                  [inline]="true"
+                  [visible]="true"
+                  [minimumAge]="stripMinimumAge(item)"
+                  [locale]="locale"
+                  [allowDismiss]="false"
+                  (verify)="onStripAgeVerify($event)" />
+              }
+              @case ('end') {
+                <pw-scroll-end-card
+                  [scopeEnd]="!!scopedChapterId"
+                  [liked]="liked"
+                  (share)="onShare()"
+                  (like)="onLike()"
+                  (top)="onStripTop()" />
+              }
+              @case ('stop') {
+                <pw-scroll-stop-card (continueInPanelView)="onStripStop(item)" />
+              }
+            }
+          </ng-template>
+        </pw-scroll-view>
+        }
+        <div class="pw-scroll-progress" aria-hidden="true">
+          <div class="pw-scroll-progress-fill" [style.transform]="'scaleX(' + scrollProgress + ')'"></div>
+        </div>
+      }
+
       <!-- Reader chrome: never on stage (live readings) -->
       @if (!stageActive) {
       <!-- Full Toolbar -->
       <pw-toolbar
-        [visible]="toolbarVisible"
+        [class.pw-motion-reduced]="motionReduced"
+        [visible]="toolbarVisible && !scrollChromeHidden"
         [locale]="locale"
         [availableLocales]="availableLocales"
         [viewMode]="viewMode"
+        [availableViews]="availableViews"
         [pageViewAvailable]="pageViewAvailable"
         [speechEnabled]="speechEnabled"
         [audioEnabled]="audioEnabled"
@@ -130,6 +214,9 @@
         [hasFootnotes]="hasFootnotes"
         [footnotesEnabled]="footnotesEnabled"
         [footnotesToggleOffered]="footnotesToggleOffered"
+        [balloonSize]="balloonSizeChosen"
+        [balloonSizeToggleOffered]="balloonSizeToggleOffered"
+        (cycleBalloonSize)="onCycleBalloonSize()"
         (toggleFootnotes)="onToggleFootnotes()"
         (openNotes)="onOpenNotes()"
         [showSocial]="true"
@@ -139,6 +226,7 @@
         [fullscreenAvailable]="fullscreenOffered"
         (toggleFullscreen)="toggleFullscreen()"
         (toggleView)="onToggleView()"
+        (selectView)="onSelectView($event)"
         (localeChange)="onLocaleChange($event)"
         (toggleSpeech)="onToggleSpeech()"
         (toggleAudio)="onToggleAudio()"
@@ -188,7 +276,7 @@
       }
 
       <!-- PanelWave icon: opens the toolbar -->
-      @if (!toolbarVisible && !stageActive) {
+      @if (!toolbarVisible && !stageActive && !scrollChromeHidden) {
         <button
           class="floating-icon"
           type="button"
@@ -263,6 +351,8 @@
           [preferences]="settingsPreferences"
           [showFootnotes]="footnotesToggleOffered"
           [showDescriptions]="descriptionsToggleOffered"
+          [showBalloonSize]="balloonSizeToggleOffered"
+          [balloonSizeInPanelViewOnly]="viewMode !== 'panel'"
           [showSoundCredits]="soundCreditsOffered"
           (openSoundCredits)="openSoundCredits()"
           (preferencesChange)="onPreferencesChange($event)"
@@ -316,6 +406,16 @@
           [activeId]="footnoteSheet?.footnoteId ?? null"
           (close)="closeFootnoteSheet()">
         </pw-footnote-sheet>
+      }
+
+      <!-- First-visit sheet: page or vertical scroll view (format 1.20) -->
+      @if (viewPromptVisible) {
+        @defer (on immediate) {
+        <pw-view-prompt
+          [reducedMotion]="motionReduced"
+          (pick)="onViewPromptPick($event)"
+          (dismiss)="onViewPromptDismiss()" />
+        }
       }
 
       @if (notesVisible) {

@@ -1,4 +1,4 @@
-import { backgroundLayerOf, layerBoxPercent, layerReferenceOf, panelArtworkAspect } from './layer-reference';
+import { backgroundLayerOf, knownArtworkAspect, layerBoxPercent, layerReferenceOf, panelArtworkAspect } from './layer-reference';
 import type { Layer } from '../types';
 
 describe('layer-reference', () => {
@@ -21,6 +21,12 @@ describe('layer-reference', () => {
     expect(panelArtworkAspect([{ kind: 'image', id: 'a', assetId: 'wide', z: 0 }] as Layer[], getAsset)).toBeCloseTo(2752 / 1536, 6);
     expect(panelArtworkAspect([{ kind: 'image', id: 'a', assetId: 'square', z: 0 }] as Layer[], getAsset)).toBe(1);
     expect(panelArtworkAspect([], getAsset)).toBeCloseTo(16 / 9, 6);
+  });
+
+  it('reports an unknown aspect as null (the scroll strip corrects it on load)', () => {
+    expect(knownArtworkAspect([{ kind: 'image', id: 'a', assetId: 'square', z: 0 }] as Layer[], getAsset)).toBe(1);
+    expect(knownArtworkAspect([], getAsset)).toBeNull();
+    expect(knownArtworkAspect([{ kind: 'image', id: 'a', assetId: 'missing', z: 0 }] as Layer[], getAsset)).toBeNull();
   });
 
   it('maps a reference-space rect to percent of the panel (Moby Dick inset)', () => {

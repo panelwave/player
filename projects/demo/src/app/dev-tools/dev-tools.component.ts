@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, NgZone, inject, input, 
 import { JsonPipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { VariableStoreService } from 'player';
-import type { VariableStore } from 'player';
+import type { BalloonSizeHostMode, VariableStore } from 'player';
 
 /** One line in the dev-tools event log. */
 export interface DevToolsEvent {
@@ -13,12 +13,16 @@ export interface DevToolsEvent {
 
 type Tab = 'variables' | 'events' | 'performance';
 
+/** Vertical scroll in the demo: the device rule, offered on any screen, opened now, or off. */
+export type DevScrollChoice = 'auto' | 'offered' | 'open' | 'off';
+
 /**
  * Demo dev-tools drawer: live variable inspector (all five scopes from the
  * player's VariableStoreService), the shell's event stream, performance
  * readings (FPS, JS heap where the browser exposes it, manifest load time),
- * a debug-overlay switch that outlines layers and hotspots, and a stage
- * switch (live readings: the work in `pw-stage` instead of the reader).
+ * a debug-overlay switch that outlines layers and hotspots, a stage
+ * switch (live readings: the work in `pw-stage` instead of the reader) and a
+ * *Vertical scroll* choice (scroll view on any screen, or open it now).
  *
  * Demo-only — nothing here ships in the library.
  */
@@ -37,6 +41,24 @@ type Tab = 'variables' | 'events' | 'performance';
         <label class="debug-toggle">
           <input type="checkbox" data-dev-stage [checked]="stage()" (change)="stageChange.emit($any($event.target).checked)" />
           Stage
+        </label>
+        <label class="debug-toggle">
+          Vertical scroll
+          <select data-dev-scroll [value]="scroll()" (change)="scrollChange.emit($any($event.target).value)">
+            <option value="auto">Auto (phones, tablets)</option>
+            <option value="offered">Offered (view menu)</option>
+            <option value="open">Open now</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <label class="debug-toggle">
+          Balloons
+          <select data-dev-balloon-size [value]="balloonSize()" (change)="balloonSizeChange.emit($any($event.target).value)">
+            <option value="auto">Auto (reader's choice)</option>
+            <option value="normal">Normal</option>
+            <option value="large">Large</option>
+            <option value="extra-large">Extra large</option>
+          </select>
         </label>
       </header>
 
@@ -118,6 +140,12 @@ export class DevToolsComponent {
   /** Stage mode (live readings) is on. */
   readonly stage = input(false);
   readonly stageChange = output<boolean>();
+  /** The *Vertical scroll* choice (`AppComponent.setDevScroll`). */
+  readonly scroll = input<DevScrollChoice>('auto');
+  readonly scrollChange = output<DevScrollChoice>();
+  /** The *Balloons* size (format 1.20; the shell's `balloonSize`). */
+  readonly balloonSize = input<BalloonSizeHostMode>('auto');
+  readonly balloonSizeChange = output<BalloonSizeHostMode>();
   readonly clearEvents = output<void>();
 
   protected readonly tabs: { id: Tab; label: string }[] = [

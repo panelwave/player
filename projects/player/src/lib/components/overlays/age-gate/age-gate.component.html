@@ -1,6 +1,6 @@
 <!-- Age Gate Overlay -->
-<div class="age-gate-overlay" [class.visible]="visible" tabindex="-1" (click)="onBackdropClick($event)" (keydown.escape)="$event.stopPropagation(); onDismiss()">
-  <div class="age-gate-modal" role="dialog" aria-modal="true" [attr.aria-label]="t('title')">
+<div class="age-gate-overlay" [class.visible]="visible" [class.inline]="inline" tabindex="-1" (click)="onBackdropClick($event)" (keydown.escape)="onEscapeKey($event)">
+  <div class="age-gate-modal" [attr.role]="inline ? 'region' : 'dialog'" [attr.aria-modal]="inline ? null : 'true'" [attr.aria-label]="t('title')">
     <!-- Header -->
     <div class="age-gate-header">
       <div class="warning-icon">
@@ -9,7 +9,7 @@
         </svg>
       </div>
       <h2 class="age-gate-title">{{ t('title') }}</h2>
-      @if (allowDismiss) {
+      @if (allowDismiss && !inline) {
         <button
           class="close-btn"
           type="button"

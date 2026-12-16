@@ -26,6 +26,11 @@
   --pw-fade: 1.6em;
 }
 
+/* In the vertical scroll view the text box chains to the strip: at its end the reader scrolls on into the next panel (concept §11). */
+:host-context(.pw-scroll-strip) .scroller {
+  overscroll-behavior: auto;
+}
+
 .scroller.fade-top {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--pw-fade), #000 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 var(--pw-fade), #000 100%);

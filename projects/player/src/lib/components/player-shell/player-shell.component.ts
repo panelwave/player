@@ -25,7 +25,7 @@ import {
 } from '@angular/core';
 
 import { HttpClient } from '@angular/common/http';
-import { Subject, distinctUntilChanged, skip, takeUntil } from 'rxjs';
+import { Subject, Subscription, distinctUntilChanged, skip, takeUntil } from 'rxjs';
 import { TranslatePipe, TranslateLoader } from '@ngx-translate/core';
 import { CustomTranslateLoader } from '../../utils/translation-loader';
 
@@ -53,6 +53,8 @@ import type {
   PlayerPanelChangeEvent,
   PlayerChapterCompleteEvent,
   PlayerNavigationAttempt,
+  PlayerViewChange,
+  VariableStore,
 } from '../../types';
 import type { Character as RosterCharacter } from '../modals/character-roster/character-roster.component';
 
@@ -89,6 +91,43 @@ import { ImageCacheService } from '../../services/image-cache.service';
 import { PANELWAVE_ICON_DATA_URI } from '../../utils/brand';
 
 import { ViewportComponent, type ViewportPreloadTarget } from '../viewport/viewport.component';
+import {
+  ScrollCardDirective,
+  ScrollViewComponent,
+  type ScrollFootnoteEvent,
+  type ScrollHotspotEvent,
+} from '../scroll-view/scroll-view.component';
+import { ViewPromptComponent, type ViewPromptChoice } from '../overlays/view-prompt/view-prompt.component';
+import {
+  ScrollChoiceCardComponent,
+  ScrollEndCardComponent,
+  ScrollLockedCardComponent,
+  ScrollStopCardComponent,
+  type ScrollChoiceRow,
+} from '../scroll-view/scroll-cards.component';
+import type { ScrollViewController, ScrollStripContext } from '../../services/scroll-view.controller';
+import { loadScrollView, scrollKit } from '../../utils/scroll-loader';
+import type { ScrollChoiceOption, ScrollPathItem, ScrollPathSource } from '../../utils/scroll-path';
+import {
+  scrollDeviceClass,
+  scrollViewOffer,
+  type ScrollDeviceClass,
+  type ScrollViewHostMode,
+  type ScrollViewOffer,
+} from '../../utils/scroll-device';
+import { scrollOpeningView, type OpeningViewResult } from '../../utils/scroll-opening';
+import {
+  balloonSizeFloorPx,
+  balloonSizeToggleOffered as balloonSizeSwitchOffered,
+  chosenBalloonSize,
+  effectiveBalloonSize,
+  nextBalloonSize,
+  parseBalloonSize,
+  type BalloonSize,
+  type BalloonSizeHostMode,
+  type BalloonSizeInputs,
+} from '../../utils/balloon-size';
+import { clearViewPromptDismissals, recordViewPromptDismissal, viewPromptAllowed } from '../../utils/view-prompt';
 import { CanvasStageComponent } from '../canvas-stage/canvas-stage.component';
 import { CanvasCameraService, CameraState } from '../../services/canvas-camera.service';
 import { ToolbarComponent } from '../toolbar/toolbar.component';
@@ -156,6 +195,12 @@ import { stageHotspotChoices, stageSkippedInteractions } from '../../utils/stage
 
 /** Stage mode: the mouse pointer hides after this long without movement. */
 export const STAGE_CURSOR_IDLE_MS = 2000;
+
+/** `manifestCharacters` of a work without characters (stable identity for OnPush inputs). */
+const NO_CHARACTERS: ManifestCharacter[] = [];
+
+/** Scroll view: a panel current for less than this sends no `dwell_time` (the dashboard's threshold). */
+export const SCROLL_DWELL_MIN_MS = 1000;
 
 /**
  * Factory function for TranslateLoader
@@ -229,7 +274,14 @@ export interface EntitlementAdapter {
     PwIconComponent,
     VideoModalComponent,
     FootnoteSheetComponent,
-    NotesOverlayComponent
+    NotesOverlayComponent,
+    ScrollViewComponent,
+    ScrollCardDirective,
+    ViewPromptComponent,
+    ScrollChoiceCardComponent,
+    ScrollEndCardComponent,
+    ScrollLockedCardComponent,
+    ScrollStopCardComponent
 ],
     templateUrl: './player-shell.component.html',
     styleUrls: ['./player-shell.component.css'],
@@ -353,9 +405,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /**
    * View to open in. Default: page view when the work has pages (after the
-   * cover), panel view for a panel link.
+   * cover), panel view for a panel link. `scroll` opens the vertical scroll
+   * view where it is offered (see `scrollView`), else the default.
    */
-  @Input() initialViewMode?: 'page' | 'panel';
+  @Input() initialViewMode?: 'page' | 'panel' | 'scroll';
 
   /**
    * Link the share dialog offers. Default: the current address with the
@@ -438,7 +491,30 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * auto-enter canvas view); 'panel' forces classic panel view; 'canvas'
    * enters canvas view whenever the chapter allows it.
    */
-  @Input() viewModeOverride: 'auto' | 'panel' | 'canvas' = 'auto';
+  @Input() viewModeOverride: 'auto' | 'panel' | 'canvas' | 'scroll' = 'auto';
+
+  /**
+   * Vertical scroll view (format 1.20): `auto` offers it on phones (and on
+   * tablets) where the work's home preset switches it on; `on` offers it on
+   * any screen with the mobile-portrait values (the CMS preview, demos);
+   * `off` never. Embeds pass `off` unless their host asks for it. Never on
+   * stage or in print. `viewModeOverride: 'scroll'` implies `on`.
+   */
+  @Input() scrollView: ScrollViewHostMode = 'auto';
+
+  /**
+   * Balloon size for low-vision readers (format 1.20): `auto` = the reader's
+   * choice, else the work's `settings.ui.balloonSizeDefault`; `normal` /
+   * `large` / `extra-large` fix the size and hide the reader's switch (the
+   * CMS preview). Applies only in panel view on screens that are not phones.
+   */
+  @Input() balloonSize: BalloonSizeHostMode = 'auto';
+
+  /** The first-visit sheet may ask how the reader wants to read (embeds pass false). */
+  @Input() viewPrompt = true;
+
+  /** The view changed (toolbar menu, the first-visit sheet, a host input). */
+  @Output() viewChange = new EventEmitter<PlayerViewChange>();
 
   /**
    * Play only this chapter (its manifest `id` or its CMS `chapterId`):
@@ -784,6 +860,41 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    */
   viewMode: ViewMode = 'panel';
 
+  /** Vertical scroll view is offered here (§10.1 of the scroll-view concept). */
+  scrollViewAvailable = false;
+  private scrollOffer: ScrollViewOffer | null = null;
+  /** The strip while scroll view is open. */
+  scrollController: ScrollViewController | null = null;
+  private scrollSubscription: Subscription | null = null;
+  /** Scroll view: the panel that plays (sound, voices, description), once scrolling settled (P12). */
+  private stripSoundPanelId: string | undefined;
+  /** Scroll view: the last panel that played — timeline music follows it, so a fling does not cut it (§9.2). */
+  private stripMusicPanelId: string | undefined;
+  /** >0 while the shell itself writes to the store for the strip (no re-plan for its own writes). */
+  private stripMuted = 0;
+  /** Counts store changes, to tell whether a hotspot action changed the story state. */
+  private storeVersion = 0;
+  private stripReplanQueued = false;
+  /** The store before each choice on the strip, by decision key (*Change choice*). */
+  private readonly stripSnapshots = new Map<string, VariableStore>();
+  private readonly stripGates = new Map<string, PaywallGate | null>();
+  private readonly stripFootnoteMemo = new Map<string, ReadonlyMap<string, readonly ResolvedFootnote[]> | null>();
+  private readonly stripRowsMemo = new Map<string, { item: ScrollPathItem; locale: string; rows: ScrollChoiceRow[] }>();
+  // By template reference, not by class: the strip is a lazy chunk (`@defer`, concept T7).
+  @ViewChild('strip') private scrollViewComponent?: ScrollViewComponent;
+  /** Autoplay was on when scroll view opened: it comes back when the reader leaves it. */
+  private autoplayBeforeScroll = false;
+  /** Where a resumed scroll-view bookmark starts inside its panel. */
+  private resumeScrollOffset?: number;
+  /** The first-visit sheet should ask for the view (§10.2). */
+  viewPromptDue = false;
+  /** The device class scroll view was last offered for (`none` on desktops). */
+  private scrollDevice: ScrollDeviceClass = 'none';
+  /** A switch to scroll view waiting for its chunk (`changeView`); any other switch cancels it. */
+  private scrollKitWaiting: { source: PlayerViewChange['source'] } | null = null;
+  private availableViewsMemo: { key: string; value: ViewMode[] } | null = null;
+  private readingOrderMemo: { chapter: Chapter; order: string[] } | null = null;
+
   /**
    * Page view available (has pages defined)
    */
@@ -895,6 +1006,60 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     return this.manifestService.getManifest()?.ui?.controls?.showDescriptionsToggle === true;
   }
 
+  // ── Balloon size for low-vision readers (format 1.20, §22) ───────────────
+
+  /** What decides the size: the host input, the work's settings.ui, the reader's stored choice. */
+  private balloonSizeInputs(): BalloonSizeInputs {
+    const ui = this.manifestService.getManifest()?.settings?.ui;
+    return {
+      host: this.balloonSize,
+      workDefault: ui?.balloonSizeDefault,
+      workOffersToggle: ui?.showBalloonSizeToggle !== false,
+      stored: this.playerState.getPreferences().balloonSize,
+    };
+  }
+
+  /** The size chosen for this work (Settings shows it; `session_start` reports it). */
+  get balloonSizeChosen(): BalloonSize {
+    return chosenBalloonSize(this.balloonSizeInputs());
+  }
+
+  /** The reader gets the switch: the work offers it, the host leaves it open, no phone, no stage, no print. */
+  get balloonSizeToggleOffered(): boolean {
+    return balloonSizeSwitchOffered({
+      workOffersToggle: this.manifestService.getManifest()?.settings?.ui?.showBalloonSizeToggle !== false,
+      host: this.balloonSize,
+      phone: this.scrollDevice === 'phone',
+      excluded: this.stageActive || isPrintRender(),
+    });
+  }
+
+  /** Panel view's balloon lettering floor for the viewport: 9 / 18 / 26 px (normal off panel view and on phones). */
+  get panelMinLetteringPx(): number {
+    const panelView = this.viewMode === 'panel' && !this.stageActive && !isPrintRender();
+    return balloonSizeFloorPx(
+      effectiveBalloonSize(this.balloonSizeInputs(), { panelView, phone: this.scrollDevice === 'phone' })
+    );
+  }
+
+  /**
+   * The reader picked a size (Settings, the toolbar's Aa button). Stored with
+   * the other preferences, so it keeps applying on every panel, visit and
+   * work. Large or Extra large picked in page view opens panel view, where
+   * they show.
+   */
+  setBalloonSize(size: BalloonSize): void {
+    if (!parseBalloonSize(size)) return;
+    this.playerState.updatePreference('balloonSize', size);
+    if (size !== 'normal' && this.viewMode === 'page') this.changeView('panel', 'menu');
+    this.cdr.markForCheck();
+  }
+
+  /** Toolbar Aa button: Normal → Large → Extra large → Normal. */
+  onCycleBalloonSize(): void {
+    this.setBalloonSize(nextBalloonSize(this.balloonSizeChosen));
+  }
+
   /** Marks drawn: the reader's toggle, or in a print render the print option. */
   get footnoteMarksShown(): boolean {
     if (isPrintRender()) return this.printContext.footnotes === 'show';
@@ -965,6 +1130,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       this.startStageCursor();
     } else {
       this.stopStageCursor();
+      if (wasActive) this.updateScrollAvailability();
     }
     // Switched off mid-load, tracking stays held until the next load: the
     // session that opened on stage is never counted (see reload()).
@@ -976,6 +1142,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * steps (booth loop, `A`), so the stage's own rules (range, cues, choices) hold.
    */
   private enterStage(): void {
+    if (this.viewMode === 'scroll') {
+      this.setViewMode('panel');
+    }
+    this.scrollViewAvailable = false;
+    this.scrollOffer = null;
     this.toolbarVisible = false;
     this.thumbnailsVisible = false;
     this.tocVisible = this.settingsVisible = this.languageModalVisible = this.charactersVisible = false;
@@ -1315,7 +1486,23 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** The footnotes of the panel whose sheet is open. */
   get footnoteSheetNotes(): readonly ResolvedFootnote[] {
     const sheet = this.footnoteSheet;
-    return (sheet && this.chapterFootnotes?.get(sheet.panelId)) || [];
+    return (sheet && this.sheetFootnotes(sheet)?.get(sheet.panelId)) || [];
+  }
+
+  /** The footnotes the sheet's panel is numbered in: its own chapter in scroll view, else the current one. */
+  private sheetFootnotes(sheet: { chapterId?: string }): ReadonlyMap<string, readonly ResolvedFootnote[]> | null {
+    return this.viewMode === 'scroll' && sheet.chapterId ? this.stripFootnotes(sheet.chapterId) : this.chapterFootnotes;
+  }
+
+  /**
+   * The sheet's panel is shown: on the current page (page view), in the
+   * strip (scroll view: the reader reads on while it is open), else the
+   * current panel.
+   */
+  private footnoteSheetPanelShown(panelId: string): boolean {
+    if (this.viewMode === 'page') return this.currentPagePanelIds.includes(panelId);
+    if (this.viewMode === 'scroll') return (this.scrollController?.indexOfPanel(panelId) ?? -1) >= 0;
+    return this.getCurrentPanelId() === panelId;
   }
 
   /** The "Notes & sources" overview content. */
@@ -1388,20 +1575,14 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   get footnoteSheetOpen(): boolean {
     const sheet = this.footnoteSheet;
     if (!sheet || this.coverVisible) return false;
-    const shown = this.viewMode === 'page'
-      ? this.currentPagePanelIds.includes(sheet.panelId)
-      : this.getCurrentPanelId() === sheet.panelId;
-    return shown && this.footnoteSheetNotes.length > 0;
+    return this.footnoteSheetPanelShown(sheet.panelId) && this.footnoteSheetNotes.length > 0;
   }
 
   /** The sheet belongs to a panel that is no longer shown (panel / page / chapter change): close it. */
   private closeFootnoteSheetIfGone(): void {
     const sheet = this.footnoteSheet;
     if (!sheet) return;
-    const shown = this.viewMode === 'page'
-      ? this.currentPagePanelIds.includes(sheet.panelId)
-      : this.getCurrentPanelId() === sheet.panelId;
-    if (!shown || !this.chapterFootnotes?.get(sheet.panelId)?.length) {
+    if (!this.footnoteSheetPanelShown(sheet.panelId) || !this.sheetFootnotes(sheet)?.get(sheet.panelId)?.length) {
       this.closeFootnoteSheet();
     }
   }
@@ -1457,7 +1638,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   footnotesEnabled = true;
 
   /** The open footnote sheet: the panel and the footnote the reader activated. */
-  footnoteSheet: { panelId: string; footnoteId: string } | null = null;
+  /** The open footnote sheet; `chapterId` in scroll view (the strip spans chapters). */
+  footnoteSheet: { panelId: string; footnoteId: string; chapterId?: string } | null = null;
 
   /** The "Notes & sources" overview (toolbar). */
   notesVisible = false;
@@ -1605,6 +1787,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   private analyticsSessionEnded = false;
   private workCompleteTracked = false;
   private lastTrackedPanelId?: string;
+  /** `session_start` waits for the opening view (`initialView`, format 1.20). */
+  private pendingSessionStart: Record<string, unknown> | null = null;
+  private initialViewDone = false;
+  /** Scroll view: the panel that is current and since when (`dwell_time`). */
+  private stripDwell: { panelId: string; chapterId: string; since: number } | null = null;
 
   /** Id of the panel of the last `panelChange` emission (its `previousPanelId` source). */
   private lastPanelChangeId?: string;
@@ -1656,6 +1843,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    */
   ngOnInit(): void {
     this.initialized = true;
+    // A reader who chose scroll view, or a link to it: fetch the strip while the manifest loads (T7).
+    if (this.initialViewMode === 'scroll' || this.viewModeOverride === 'scroll' || this.rememberedReadingView() === 'scroll') {
+      loadScrollView().catch(() => undefined);
+    }
     this.toolbarVisible = this.showToolbar;
     this.themeService.attach(this.host.nativeElement);
     this.themeService.setOverride(this.themeOverride);
@@ -1703,6 +1894,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     }
     if (changes['viewModeOverride']) {
       this.applyViewModeOverride();
+    } else if (changes['scrollView'] && !changes['scrollView'].firstChange) {
+      this.updateScrollAvailability();
     }
     if (changes['pageFormat']) {
       this.updatePageFormat();
@@ -1741,6 +1934,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.panelDescription.stopAll();
     this.endAnalyticsSession();
     this.analyticsSessionStarted = this.analyticsSessionEnded = this.workCompleteTracked = false;
+    this.pendingSessionStart = null;
+    this.initialViewDone = false;
+    this.stripDwell = null;
     this.lastTrackedPanelId = undefined;
     this.lastPanelChangeId = undefined;
     this.closePaywall();
@@ -1758,7 +1954,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       this.variableStore.resetScope(scope);
     }
     this.currentChapter = this.currentPanel = this.currentPage = this.effectivePanel = undefined;
+    this.disposeStrip();
     this.viewMode = 'panel';
+    this.autoplayBeforeScroll = false;
+    this.resumeScrollOffset = undefined;
+    this.viewPromptDue = false;
     this.visitedPanelIds = [];
     this.madeChoices.clear();
     this.chosenPaths = new Map();
@@ -1789,10 +1989,20 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       this.resolveCover(manifest);
       this.buildExtrasList(manifest);
     }
+    // Localized artwork can differ in size: the strip relayouts (pw-scroll-view follows `locale`).
+    this.scrollController?.setContext(this.scrollContext());
   }
 
   /** Apply a changed `viewModeOverride` to the running view. */
   private applyViewModeOverride(): void {
+    this.updateScrollAvailability();
+    if (this.viewModeOverride === 'scroll') {
+      if (this.scrollViewAvailable && this.viewMode !== 'scroll' && this.currentPanel) this.changeView('scroll', 'host');
+      return;
+    }
+    if (this.viewMode === 'scroll' && this.viewModeOverride !== 'auto') {
+      this.changeView('panel', 'host');
+    }
     const before = this.viewMode;
     if (this.viewModeOverride === 'panel' && this.viewMode === 'page') {
       this.viewMode = 'panel';
@@ -1824,6 +2034,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       document.removeEventListener('visibilitychange', this.onDocumentVisibilityChange);
     }
     this.endAnalyticsSession();
+    this.disposeStrip();
     this.releaseStageTracking();
     this.stopStageCursor();
     if (this.stageActive) {
@@ -2076,6 +2287,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       );
       this.updatePageFormat();
       this.resolveCover(loadedManifest ?? null);
+      this.updateScrollAvailability();
 
       // Initial speech / audio / SFX toggle state: the reader's stored
       // preference wins, else the work's settings.ui.*Default (default: on).
@@ -2133,6 +2345,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
           this.manifestService.getChapter(bookmark.chapterId)?.panels?.[bookmark.panelId]
         ) {
           await this.navigateToPanel(bookmark.chapterId, bookmark.panelId);
+          this.resumeScrollOffset = bookmark.view === 'scroll' ? bookmark.offset : undefined;
         } else {
           await this.navigateToStart();
         }
@@ -2142,7 +2355,13 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         this.warmBehindCover();
       }
       const panelLink = linked && !linkedPage && !!panelChapterId;
+      // Opening in scroll view: wait for its chunk (fetched since the offer was known, T7).
+      if (this.openingView(panelLink ? 'panel' : 'page', linkedPage?.page).view === 'scroll') {
+        await loadScrollView().catch(() => undefined);
+      }
       this.enterInitialView(panelLink ? 'panel' : 'page', linkedPage?.page);
+      this.initialViewDone = true;
+      this.sendSessionStart();
       this.updatePreloadTargets();
 
       // Subscribe to state changes
@@ -2220,11 +2439,55 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     }
     this.analyticsTotalPanels = order;
 
-    this.trackingService.track('session_start', {
+    this.pendingSessionStart = {
       ...(this.trackingContext ?? {}),
       deviceType: this.detectDeviceType(),
       locale: this.locale,
       totalPanels: this.analyticsTotalPanels,
+    };
+    if (this.initialViewDone) this.sendSessionStart();
+  }
+
+  /**
+   * Emit the held `session_start` with the view the work opened in
+   * (`initialView`: cover, page, panel, canvas or scroll) — after the opening
+   * view is known, before the first `panel_view`.
+   */
+  private sendSessionStart(): void {
+    const payload = this.pendingSessionStart;
+    if (!payload) return;
+    this.pendingSessionStart = null;
+    this.trackingService.track('session_start', {
+      ...payload,
+      initialView: this.coverVisible ? 'cover' : this.viewMode,
+      // Format 1.20: the reader's effective balloon size choice (normal on phones).
+      balloonSize: this.scrollDevice === 'phone' ? 'normal' : this.balloonSizeChosen,
+    });
+  }
+
+  /**
+   * Scroll view: the time a panel was current goes out as `dwell_time` when
+   * another item becomes current, the strip closes or the session ends. A
+   * panel the reader only passed (under a second, the dashboard's threshold)
+   * sends nothing.
+   */
+  private trackStripDwell(next: ScrollPathItem | null): void {
+    const now = Date.now();
+    const previous = this.stripDwell;
+    this.stripDwell =
+      next?.kind === 'panel' && next.panelId ? { panelId: next.panelId, chapterId: next.chapterId, since: now } : null;
+    if (!previous) return;
+    if (this.stripDwell?.panelId === previous.panelId) {
+      this.stripDwell.since = previous.since;
+      return;
+    }
+    const dwellMs = now - previous.since;
+    if (dwellMs < SCROLL_DWELL_MIN_MS) return;
+    this.trackingService.track('dwell_time', {
+      panelId: previous.panelId,
+      chapterId: previous.chapterId,
+      view: 'scroll',
+      dwellMs,
     });
   }
 
@@ -2260,6 +2523,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       panelId,
       chapterId: chapter.id,
       panelOrder: this.analyticsPanelOrder.get(panelId) ?? 0,
+      view: this.viewMode,
     });
 
     if (!this.workCompleteTracked && this.isEndOfWork(panelId, chapter)) {
@@ -2301,6 +2565,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       return;
     }
     this.analyticsSessionEnded = true;
+    this.sendSessionStart();
+    this.trackStripDwell(null);
     this.trackingService.track('session_end', {});
     this.trackingService.flushSync();
   }
@@ -2361,7 +2627,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
           // A footnote sheet belongs to its panel: it closes when the panel
           // (panel view) or its page (page view) is left.
           this.closeFootnoteSheetIfGone();
-          this.trackPanelView(panel, this.currentChapter);
+          // Scroll view counts a panel once it was seen (onStripSeen), not when it passes the reading line.
+          if (this.viewMode !== 'scroll') this.trackPanelView(panel, this.currentChapter);
           this.updatePreloadTargets();
           if (!this.loading) {
             this.checkChapterComplete();
@@ -2538,7 +2805,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       if (this.viewMode === 'canvas') {
         this.flyCameraToPanel(chapter, panelId, cameraMove);
       }
-      this.afterJump();
+      this.afterJump(!!mutations?.length && !blocked);
       // Moves also arrive outside template events (video pass complete,
       // stall watchdog, autoplay timers): repaint the OnPush view.
       this.cdr.markForCheck();
@@ -2652,6 +2919,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       (isLockedPanel(panel) || (panelId !== undefined && this.paywallService.isPanelLocked(panelId)));
     // Under the cover, the start screen and the end card the story is silent.
     const silent = locked || this.coverVisible || this.stageWaiting || (this.stageAudioEnded && this.stageActive);
+    if (this.viewMode === 'scroll') {
+      this.syncStripAudio(panelId, panel, silent);
+      return;
+    }
     // On stage (a live reading): longer fades, music follows ranges instead of
     // the clock; with sound effects on cue their sounds wait for the
     // presenter's click — on a panel shown full screen.
@@ -2669,6 +2940,23 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.syncStageCue(silent ? undefined : panelId, silent ? undefined : panel, holdSfx);
     // The spoken description (format 1.19) is the current panel's only.
     this.panelDescription.setCurrentPanel(silent ? undefined : panelId);
+  }
+
+  /**
+   * Scroll view (§9.2): panel sound, sound-effect sounds and the spoken
+   * description follow the playing panel — the current one once scrolling
+   * has settled, none while a fling passes. Timeline music runs in the live
+   * mode of stage mode on the last playing panel: it does not stop inside a
+   * panel and fades when the reader settles outside its range.
+   */
+  private syncStripAudio(panelId: string | undefined, panel: Panel | undefined, silent: boolean): void {
+    const playing = !silent && panelId !== undefined && panelId === this.stripSoundPanelId;
+    this.panelAudio.syncPanel(playing ? panelId : undefined, playing ? panel : undefined, this.variableContext);
+    // A locked panel stops the music, as in panel view; a fling does not.
+    const music = silent ? undefined : this.stripMusicPanelId;
+    this.sequenceAudio.syncPanel(music, this.activePageFormat, { live: true });
+    this.stageContext.setCue(null);
+    this.panelDescription.setCurrentPanel(playing ? panelId : undefined);
   }
 
   /**
@@ -2835,6 +3123,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (!this.currentChapter || !this.currentPanel) {
       return;
     }
+    if (this.viewMode === 'scroll') {
+      this.navigationAttempt.emit({ direction: 'next' });
+      this.stepStrip(1);
+      return;
+    }
     if (this.coverVisible) {
       this.hideCover();
       return;
@@ -2887,6 +3180,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    */
   async navigatePrevious(): Promise<void> {
     if (!this.currentChapter || !this.currentPanel || this.coverVisible) {
+      return;
+    }
+    if (this.viewMode === 'scroll') {
+      this.navigationAttempt.emit({ direction: 'previous' });
+      this.stepStrip(-1);
       return;
     }
 
@@ -2992,17 +3290,27 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * Get current panel ID
    */
   getCurrentPanelId(): string | undefined {
-    if (!this.currentPanel || !this.currentChapter) return undefined;
+    const chapter = this.currentChapter;
+    const current = this.currentPanel;
+    if (!current || !chapter) return undefined;
+    // Templates call this many times per check: remember the last answer
+    // (a scan of a 200-panel chapter showed up in the scroll-view profile).
+    const cached = this.currentPanelIdCache;
+    if (cached && cached.chapter === chapter && cached.panel === current) return cached.id;
 
     // Find the panel ID by searching in the chapter's panels
-    for (const [panelId, panel] of Object.entries(this.currentChapter.panels)) {
-      if (panel === this.currentPanel) {
+    for (const [panelId, panel] of Object.entries(chapter.panels)) {
+      if (panel === current) {
+        this.currentPanelIdCache = { chapter, panel, id: panelId };
         return panelId;
       }
     }
 
     return undefined;
   }
+
+  /** The last `getCurrentPanelId()` answer, by chapter and panel object identity. */
+  private currentPanelIdCache: { chapter: Chapter; panel: Panel; id: string } | null = null;
 
   /**
    * Handle error
@@ -3027,10 +3335,13 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (this.pageViewAvailable || this.findPageContainingPanel()) {
       modes.push('page');
     }
+    if (this.scrollViewAvailable) {
+      modes.push('scroll');
+    }
     if (this.canvasViewAvailable) {
       modes.push('canvas');
     }
-    this.setViewMode(modes[(modes.indexOf(this.viewMode) + 1) % modes.length]);
+    this.changeView(modes[(modes.indexOf(this.viewMode) + 1) % modes.length], 'menu');
   }
 
   /** The toolbar offers fullscreen: through the browser, or through a host that enlarges the frame. */
@@ -3122,6 +3433,13 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Switch to a view mode, setting up the page / video sequence / camera it needs. */
   private setViewMode(newMode: ViewMode): void {
+    if (newMode === 'scroll') {
+      this.enterScrollView();
+      return;
+    }
+    if (this.viewMode === 'scroll') {
+      this.leaveScrollView();
+    }
     if (newMode === 'page') {
       // Switch to page view - find page containing current panel
       this.currentPage = this.findPageContainingPanel();
@@ -3151,6 +3469,651 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (this.autoplayEnabled) {
       this.startAutoplay();
     }
+  }
+
+  // ── Vertical scroll view (format 1.20) ────────────────────────────────────
+
+  /** The views the toolbar offers here, in menu order (§10.5). */
+  get availableViews(): ViewMode[] {
+    const views: ViewMode[] = [];
+    if (this.pageViewAvailable || this.viewMode === 'page' || this.findPageContainingPanel()) views.push('page');
+    views.push('panel');
+    if (this.scrollViewAvailable || this.viewMode === 'scroll') views.push('scroll');
+    if (this.canvasViewAvailable) views.push('canvas');
+    const key = views.join('|');
+    if (this.availableViewsMemo?.key !== key) this.availableViewsMemo = { key, value: views };
+    return this.availableViewsMemo.value;
+  }
+
+  /** Toolbar view menu. */
+  onSelectView(mode: ViewMode): void {
+    this.changeView(mode, 'menu');
+  }
+
+  /** Switch the view and report it (`viewChange`). */
+  changeView(mode: ViewMode, source: PlayerViewChange['source']): void {
+    const from = this.viewMode;
+    this.scrollKitWaiting = null;
+    if (from === mode || this.stageActive) return;
+    // Scroll view before its chunk arrived (a tap right after opening): switch once it is here.
+    if (mode === 'scroll' && !scrollKit()) {
+      const waiting = (this.scrollKitWaiting = { source });
+      loadScrollView().then(
+        () => {
+          if (this.scrollKitWaiting !== waiting) return;
+          this.changeView('scroll', source);
+        },
+        () => {
+          if (this.scrollKitWaiting === waiting) this.scrollKitWaiting = null;
+        }
+      );
+      return;
+    }
+    this.setViewMode(mode);
+    if (this.viewMode !== from) {
+      this.viewChange.emit({ from, to: this.viewMode, source });
+      this.trackingService.track('view_change', { from, to: this.viewMode, source });
+      // §10.4: on a phone or tablet the menu's page / scroll pick is remembered;
+      // panel and canvas view are not a reading-view choice.
+      if (
+        source === 'menu' &&
+        (this.viewMode === 'page' || this.viewMode === 'scroll') &&
+        this.scrollViewAvailable &&
+        this.scrollDevice !== 'none'
+      ) {
+        this.rememberReadingView(this.viewMode);
+      }
+    }
+    if (source === 'menu') this.viewPromptDue = false;
+    this.cdr.markForCheck();
+  }
+
+  // ── First-visit sheet (§10.2) ─────────────────────────────────────────────
+
+  /** The sheet is on screen: due, and nothing that blocks the story (paywall, age gate) is open. */
+  get viewPromptVisible(): boolean {
+    return (
+      this.viewPromptDue &&
+      this.scrollViewAvailable &&
+      !this.stageActive &&
+      this.viewMode !== 'scroll' &&
+      !this.paywallVisible &&
+      !this.ageGateVisible
+    );
+  }
+
+  /** The reader picked a view in the sheet: remember it and open it. */
+  onViewPromptPick(view: ViewPromptChoice): void {
+    if (!this.viewPromptDue) return;
+    this.viewPromptDue = false;
+    this.rememberReadingView(view);
+    if (view === 'scroll') {
+      this.changeView('scroll', 'prompt');
+    } else if (this.viewMode !== 'page' && (this.pageViewAvailable || this.findPageContainingPanel())) {
+      this.changeView('page', 'prompt');
+    }
+    this.cdr.markForCheck();
+  }
+
+  /** Swipe down, tap outside, Escape: page view for this visit; the sheet asks again next time (at most twice). */
+  onViewPromptDismiss(): void {
+    if (!this.viewPromptDue) return;
+    this.viewPromptDue = false;
+    recordViewPromptDismissal();
+    this.cdr.markForCheck();
+  }
+
+  /** Store the reader's page / scroll choice for every work on this device. */
+  private rememberReadingView(view: 'page' | 'scroll'): void {
+    if (this.playerState.getPreferences().readingView !== view) {
+      this.playerState.updatePreference('readingView', view);
+    }
+    clearViewPromptDismissals();
+  }
+
+  /** The reader scrolled the strip down: the toolbar and its button step aside. */
+  get scrollChromeHidden(): boolean {
+    return this.viewMode === 'scroll' && !!this.scrollController?.chromeHidden();
+  }
+
+  /** How far the reader is through the current chapter (0–1): the progress line in scroll view. */
+  get scrollProgress(): number {
+    const chapter = this.currentChapter;
+    const panelId = this.getCurrentPanelId();
+    if (!chapter || !panelId) return 0;
+    if (this.readingOrderMemo?.chapter !== chapter) {
+      this.readingOrderMemo = { chapter, order: chapterReadingOrder(chapter) };
+    }
+    const order = this.readingOrderMemo.order;
+    const index = order.indexOf(panelId);
+    return order.length && index >= 0 ? (index + 1) / order.length : 0;
+  }
+
+  /**
+   * The reader's remembered choice between page and scroll view. The
+   * first-visit sheet and the view menu store it; until then there is none.
+   */
+  private rememberedReadingView(): 'page' | 'scroll' | null {
+    return this.playerState.getPreferences().readingView ?? null;
+  }
+
+  /**
+   * Is scroll view offered here (§10.1)? Device class (by the short side, so
+   * rotating keeps it) × the home preset's `scrollView` × the host's
+   * `scrollView` / `viewModeOverride`; never on stage or in print. Leaves
+   * scroll view when it is no longer offered.
+   */
+  private updateScrollAvailability(): void {
+    const manifest = this.manifestService.getManifest();
+    const win = typeof window !== 'undefined' ? window : undefined;
+    const coarse = !!win?.matchMedia?.('(pointer: coarse)')?.matches;
+    const device = scrollDeviceClass(win?.innerWidth ?? 0, win?.innerHeight ?? 0, coarse);
+    this.scrollDevice = device;
+    const mode: ScrollViewHostMode =
+      this.viewModeOverride === 'scroll' && this.scrollView !== 'off' ? 'on' : this.scrollView;
+    const excluded = !manifest || this.stageActive || isPrintRender();
+    this.scrollOffer = excluded ? null : scrollViewOffer(manifest?.settings?.outputPresets, device, mode);
+    this.scrollViewAvailable = !!this.scrollOffer;
+    // Offered here: fetch the chunk now, so a switch later is instant (T7).
+    if (this.scrollViewAvailable) loadScrollView().catch(() => undefined);
+    if (!this.scrollViewAvailable && this.viewMode === 'scroll') {
+      this.changeView('panel', 'host');
+    }
+  }
+
+  private scrollContext(): ScrollStripContext {
+    return {
+      homeFormat: this.scrollOffer?.homeFormat ?? 'mobile-portrait',
+      preset: this.scrollOffer?.preset ?? null,
+      getAsset: (assetId) => this.manifestService.getAsset(assetId, this.locale),
+    };
+  }
+
+  /** The reader's path for the strip, as panel view would walk it (decisions, locks, age gates, scope). */
+  private scrollSource(): ScrollPathSource {
+    const manifest = this.manifestService.getManifest();
+    const settings = manifest?.settings;
+    const ageOnly = (panelId: string): boolean =>
+      !this.entitlementAdapter && this.paywallService.evaluate(panelId).reason === 'age_verification_required';
+    // A decision (concept §7.2): two or more open edges with a label, else a
+    // hotspot choice (`goTo` hotspots to two or more panels, the stage rule).
+    const choices = (chapter: Chapter, panelId: string, context: Record<string, unknown>, panel: Panel): ScrollChoiceOption[] => {
+      const edges = (chapter.graph?.edges ?? []).filter(
+        (edge) =>
+          edge.from === panelId &&
+          (!edge.condition || evaluateJsonLogic(edge.condition, context)) &&
+          !!this.localizedText(authoredEdgeLabel(edge))
+      );
+      if (edges.length > 1) return edges.map((edge) => ({ to: edge.to, edge }));
+      return stageHotspotChoices(panel?.hotspots, (hotspot) => !hotspot.visibleIf || evaluateJsonLogic(hotspot.visibleIf, context)).map(
+        (hotspot) => ({ to: (hotspot.action as HotspotGoToAction).to, hotspot })
+      );
+    };
+    return {
+      chapters: manifest?.chapters ?? [],
+      inScope: (chapterId) => this.inScope(chapterId),
+      chapterOf: (panelId) => this.manifestService.getPanel(panelId)?.chapterId,
+      next: (chapter, panelId, context) =>
+        this.flowEngine.getNextInChapter(
+          chapter,
+          panelId,
+          context,
+          this.flowEngine.getDefaultTransition(settings),
+          this.flowEngine.getDefaultCameraMove(settings)
+        ),
+      isDecision: (chapter, panelId, context, panel) => choices(chapter, panelId, context, panel).length > 1,
+      choices,
+      isLocked: (_chapterId, panelId, panel) =>
+        (isLockedPanel(panel) || this.paywallService.isPanelLocked(panelId)) && !ageOnly(panelId),
+      needsAgeGate: (_chapterId, panelId) => this.paywallService.isPanelLocked(panelId) && ageOnly(panelId),
+    };
+  }
+
+  /**
+   * Open scroll view at the current place (§10.4): from page view at the
+   * page's first panel in reading order, else at the current panel; from the
+   * cover with the cover item. Autoplay is suspended while it is open.
+   */
+  private enterScrollView(options: { offset?: number } = {}): void {
+    if (!this.scrollOffer || !this.currentChapter || this.viewMode === 'scroll' || !scrollKit()) return;
+    const pageStart = this.viewMode === 'page' && this.currentPage ? this.firstPanelIdOf(this.currentPage) : undefined;
+    const panelId = pageStart ?? this.getCurrentPanelId();
+    if (!panelId) return;
+    if (this.autoplayEnabled) {
+      this.stopAutoplay();
+      this.autoplayEnabled = false;
+      this.autoplayBeforeScroll = true;
+    }
+    const cover = this.coverVisible && !!this.coverUrl;
+    this.videoSequencer.reset();
+    this.viewMode = 'scroll';
+    this.thumbnailsVisible = false;
+    this.coverVisible = false;
+    this.startStrip(this.currentChapter.id, panelId, { cover, offset: options.offset });
+    this.closeFootnoteSheetIfGone();
+    this.updatePreloadTargets();
+    this.syncPanelAudio();
+  }
+
+  /** Close the strip; the shell keeps the current panel. Autoplay comes back if scroll view suspended it. */
+  private leaveScrollView(): void {
+    this.disposeStrip();
+    this.viewMode = 'panel';
+    if (this.autoplayBeforeScroll) {
+      this.autoplayBeforeScroll = false;
+      this.autoplayEnabled = true;
+    }
+  }
+
+  /** A new strip at a panel (the path from the chapter's entry above it, §7.5). */
+  private startStrip(chapterId: string, panelId: string, options: { cover?: boolean; offset?: number } = {}): void {
+    this.disposeStrip();
+    const kit = scrollKit();
+    if (!kit) return;
+    const controller = new kit.ScrollViewController(this.scrollSource(), () => this.variableStore.clone(), this.scrollContext());
+    controller.start(chapterId, panelId, { cover: options.cover, divider: !options.cover, fromEntry: true, offset: options.offset });
+    const subscription = new Subscription();
+    subscription.add(controller.commits$.subscribe((items) => this.onStripCommits(items)));
+    subscription.add(controller.currentChange$.subscribe((item) => this.onStripCurrent(item)));
+    subscription.add(controller.seen$.subscribe((item) => this.onStripSeen(item)));
+    subscription.add(controller.activeChange$.subscribe((item) => this.onStripActive(item)));
+    // A store change that is not a commit (a hotspot, the settings, an
+    // entitlement, the age gate): the strip below the reader is planned again (§7.3).
+    subscription.add(
+      this.variableStore.store.pipe(skip(1)).subscribe(() => {
+        this.storeVersion++;
+        if (!this.stripMuted) this.scheduleStripReplan();
+      })
+    );
+    subscription.add(
+      this.paywallService.changes$.subscribe(() => {
+        this.stripGates.clear();
+        if (!this.stripMuted) this.scheduleStripReplan();
+      })
+    );
+    this.stripSnapshots.clear();
+    this.stripGates.clear();
+    this.stripFootnoteMemo.clear();
+    this.scrollSubscription = subscription;
+    this.scrollController = controller;
+    const start = controller.currentItem();
+    if (start) this.onStripCurrent(start);
+    this.onStripActive(controller.activeItem());
+    this.cdr.markForCheck();
+  }
+
+  private disposeStrip(): void {
+    this.trackStripDwell(null);
+    this.scrollSubscription?.unsubscribe();
+    this.scrollSubscription = null;
+    this.scrollController = null;
+    this.stripSoundPanelId = undefined;
+    this.stripMusicPanelId = undefined;
+    this.stripSnapshots.clear();
+    this.stripGates.clear();
+    this.stripFootnoteMemo.clear();
+    this.stripRowsMemo.clear();
+  }
+
+  /**
+   * T3: an item became current for the first time — the edge effects of the
+   * items up to it go to the live store, in reading order (the strip planned
+   * further down on exactly that state).
+   */
+  private onStripCommits(items: ScrollPathItem[]): void {
+    this.stripMuted++;
+    try {
+      for (const item of items) {
+        if (item.effects?.length) {
+          this.variableStore.applyMutations(item.effects, { chapterId: item.effectsChapterId ?? item.chapterId });
+        }
+      }
+    } finally {
+      this.stripMuted--;
+    }
+    this.refreshVariableContext();
+    this.cdr.markForCheck();
+  }
+
+  /** The panel under the reading line is the shell's current panel (toolbar, location, bookmarks). */
+  private onStripCurrent(item: ScrollPathItem): void {
+    this.trackStripDwell(item);
+    if (item.kind !== 'panel' || !item.panelId) return;
+    const chapter = this.manifestService.getChapter(item.chapterId);
+    const panel = chapter?.panels?.[item.panelId];
+    if (!chapter || !panel || (this.currentChapter === chapter && this.currentPanel === panel)) return;
+    const chapterChanged = this.currentChapter !== chapter;
+    const leavingPanelId = this.getCurrentPanelId();
+    this.currentChapter = chapter;
+    if (chapterChanged) {
+      this.chapterChange.emit(chapter);
+      this.visitedPanelIds = [];
+      this.updateCanvasAvailability();
+    } else if (leavingPanelId && !this.visitedPanelIds.includes(leavingPanelId)) {
+      this.visitedPanelIds = [...this.visitedPanelIds, leavingPanelId];
+    }
+    if (!this.visitedPanelIds.includes(item.panelId)) {
+      this.visitedPanelIds = [...this.visitedPanelIds, item.panelId];
+    }
+    this.currentPanel = panel;
+    this.playerState.setCurrentPanel(panel);
+    this.refreshVariableContext();
+    this.syncBookmarkFlag();
+    this.cdr.markForCheck();
+  }
+
+  /**
+   * The playing panel changed (§9.2): its sound starts once scrolling has
+   * settled, and stops (with the leave fade) when a fling takes the reader
+   * on. Timeline music keeps the last playing panel's place until the
+   * reader settles somewhere else.
+   */
+  private onStripActive(item: ScrollPathItem | null): void {
+    const panelId = item?.kind === 'panel' ? item.panelId : undefined;
+    if (panelId === this.stripSoundPanelId) return;
+    this.stripSoundPanelId = panelId;
+    if (panelId) this.stripMusicPanelId = panelId;
+    this.syncPanelAudio();
+  }
+
+  /** Scroll view counts a panel as viewed once it was seen (P16). */
+  private onStripSeen(item: ScrollPathItem): void {
+    const chapter = this.manifestService.getChapter(item.chapterId);
+    const panel = item.panelId ? chapter?.panels?.[item.panelId] : undefined;
+    if (chapter && panel) this.trackPanelView(panel, chapter);
+  }
+
+  /**
+   * A jump while scroll view is open (contents, chapter jump, a link):
+   * scroll to the panel when the strip has it and the store did not change,
+   * else start a new strip there.
+   */
+  private followInStrip(storeChanged: boolean): void {
+    const controller = this.scrollController;
+    const chapterId = this.currentChapter?.id;
+    const panelId = this.getCurrentPanelId();
+    if (!controller || !chapterId || !panelId) return;
+    const index = storeChanged ? -1 : controller.indexOfPanel(panelId);
+    if (index >= 0 && this.scrollViewComponent) {
+      if (index !== controller.current()) this.scrollViewComponent.scrollToIndex(index);
+      return;
+    }
+    if (index >= 0 && controller.currentItem()?.panelId === panelId) return;
+    this.startStrip(chapterId, panelId);
+  }
+
+  /** Next / previous in scroll view (J / K, the host API): the adjacent panel to the top. */
+  private stepStrip(direction: 1 | -1): void {
+    // From the item J / K focused last: a smooth scroll still on its way moves the current panel ahead.
+    const focused = this.scrollViewComponent?.focusedIndex?.() ?? -1;
+    const index = this.scrollController?.adjacentIndex(direction, focused >= 0 ? focused : undefined) ?? -1;
+    if (index >= 0) {
+      this.scrollViewComponent?.scrollToIndex(index, this.motionReduced ? 'auto' : 'smooth', { focus: true });
+    }
+  }
+
+  /** A tap on a strip panel: the toolbar's button comes back, or the toolbar toggles. */
+  onStripTap(): void {
+    if (this.scrollChromeHidden) {
+      this.scrollController?.toggleChrome();
+    } else {
+      this.toggleToolbar();
+    }
+    this.cdr.markForCheck();
+  }
+
+  /**
+   * A hotspot on a strip panel (concept §7.3). A `goTo` of the hotspot
+   * choice whose card is open below the panel chooses that option. Any
+   * other `goTo` scrolls down to its target when the path below already
+   * leads there, else the strip continues at the target after this panel
+   * (the reader's place: the current panel when that is further down).
+   * Other actions run as in panel view; a store change re-plans below.
+   */
+  onStripHotspot(event: ScrollHotspotEvent): void {
+    const controller = this.scrollController;
+    const { item, hotspot } = event;
+    if (!controller) return;
+    const index = controller.indexOfKey(item.key);
+    if (index < 0) return;
+    this.trackHotspotClick(item.panelId ?? null, event.x, event.y, hotspot.id);
+    const card = controller.items()[index + 1];
+    if (card?.kind === 'decision' && hotspot.action?.type === 'goTo') {
+      const option = card.options?.findIndex((o) => o.hotspot?.id === hotspot.id) ?? -1;
+      if (option >= 0) {
+        // Its card decides: open → choose there; taken → *Change choice* in the card.
+        if (!card.chosen) this.onStripChoose(index + 1, card, option);
+        return;
+      }
+    }
+    const before = this.storeVersion;
+    let effect: HotspotUiEffect;
+    this.stripMuted++;
+    try {
+      controller.commitThrough(Math.max(index, controller.current()));
+      effect = this.hotspotAction.execute(hotspot.action, { chapterId: item.chapterId });
+    } finally {
+      this.stripMuted--;
+    }
+    const storeChanged = this.storeVersion !== before;
+    this.refreshVariableContext();
+    if (effect.kind === 'navigate') {
+      if (item.panelId) {
+        this.madeChoices.set(item.panelId, effect.to);
+        this.refreshBranchVisibility();
+        this.trackDecision(item.chapterId, item.panelId, effect.to, {
+          choiceId: hotspot.id,
+          choiceLabel: this.localizedText(hotspot.label),
+          source: 'hotspot',
+        });
+      }
+      this.jumpInStrip(index, effect.to, storeChanged);
+    } else {
+      this.applyHotspotEffect(effect);
+      if (storeChanged) this.scheduleStripReplan();
+    }
+    this.cdr.markForCheck();
+  }
+
+  /** A `goTo` from strip item `from` to `panelId` (see {@link onStripHotspot}). */
+  private jumpInStrip(from: number, panelId: string, storeChanged: boolean): void {
+    const controller = this.scrollController;
+    if (!controller) return;
+    const targetChapter = this.manifestService.getPanel(panelId)?.chapterId;
+    if (targetChapter && !this.inScope(targetChapter)) {
+      this.navigationAttempt.emit({ direction: 'panel', target: panelId, blocked: 'outside-scope' });
+      return;
+    }
+    // From the reader's place, never above what the live store already holds.
+    let at = Math.max(from, controller.current(), controller.committedIndex);
+    if (controller.items()[at]?.kind === 'decision') at--;
+    const smooth: ScrollBehavior = this.motionReduced ? 'auto' : 'smooth';
+    if (!storeChanged) {
+      const ahead = controller.items().findIndex((it, i) => i > at && it.kind === 'panel' && it.panelId === panelId);
+      if (ahead >= 0) {
+        this.scrollViewComponent?.scrollToIndex(ahead, smooth);
+        return;
+      }
+    }
+    let target = -1;
+    this.stripMuted++;
+    try {
+      target = controller.jumpAfter(at, panelId);
+    } finally {
+      this.stripMuted--;
+    }
+    this.scrollViewComponent?.refresh();
+    if (target >= 0) this.scrollViewComponent?.scrollToIndex(target, smooth);
+  }
+
+  // ── Strip cards (concept §6.1, §7.2, §11) ────────────────────────────────
+
+  /** The rows of a choice card: the options' labels (edge label, hotspot label, target title; else "Option N"). */
+  stripChoiceRows(item: ScrollPathItem): ScrollChoiceRow[] {
+    const memo = this.stripRowsMemo.get(item.key);
+    if (memo && memo.item === item && memo.locale === this.locale) return memo.rows;
+    const chapter = this.manifestService.getChapter(item.chapterId);
+    const rows = (item.options ?? []).map((option) => ({ label: chapter ? this.stripOptionLabel(option, chapter) : '' }));
+    this.stripRowsMemo.set(item.key, { item, locale: this.locale, rows });
+    return rows;
+  }
+
+  stripChosenIndex(item: ScrollPathItem): number | null {
+    if (!item.chosen) return null;
+    const index = (item.options ?? []).findIndex((option) => option.to === item.chosen);
+    return index >= 0 ? index : null;
+  }
+
+  private stripOptionLabel(option: ScrollChoiceOption, chapter: Chapter): string {
+    if (option.edge) return this.branchLabel(option.edge, chapter);
+    return (
+      this.localizedText(option.hotspot?.label) || this.localizedText(this.manifestService.getPanel(option.to)?.panel.title)
+    );
+  }
+
+  /**
+   * The reader picked an option of the card at `index` (P10): the effects up
+   * to the card are committed, the choice's own effects applied, and the
+   * branch is appended below the card. The store before the choice is kept
+   * for *Change choice*.
+   */
+  onStripChoose(index: number, item: ScrollPathItem, optionIndex: number): void {
+    const controller = this.scrollController;
+    const option = item.options?.[optionIndex];
+    const chapter = this.manifestService.getChapter(item.chapterId);
+    if (!controller || !option || !chapter || !item.panelId || item.chosen) return;
+    if (controller.items()[index]?.key !== item.key) return;
+    const label = this.stripOptionLabel(option, chapter);
+    this.stripMuted++;
+    try {
+      controller.commitThrough(index);
+      this.stripSnapshots.set(item.key, this.variableStore.snapshot());
+      if (option.hotspot) {
+        this.trackDecision(chapter.id, item.panelId, option.to, {
+          choiceId: option.hotspot.id,
+          choiceLabel: label,
+          source: 'hotspot',
+          index: optionIndex,
+        });
+        this.hotspotAction.execute(option.hotspot.action, { chapterId: chapter.id });
+      } else {
+        this.trackDecision(chapter.id, item.panelId, option.to, {
+          choiceId: `${item.panelId}->${option.to}`,
+          choiceLabel: label,
+          source: 'branch',
+          index: optionIndex,
+        });
+        if (option.edge?.action?.length) {
+          this.variableStore.applyMutations(option.edge.action, { chapterId: chapter.id });
+        }
+      }
+      this.madeChoices.set(item.panelId, option.to);
+      controller.chooseOnLive(option.to);
+    } finally {
+      this.stripMuted--;
+    }
+    this.refreshBranchVisibility();
+    this.refreshVariableContext();
+    this.scrollViewComponent?.refresh();
+    this.cdr.markForCheck();
+  }
+
+  /** *Change choice* (P10): the branch below the card goes and the story state is the one before the choice. */
+  onStripChangeChoice(index: number, item: ScrollPathItem): void {
+    const controller = this.scrollController;
+    if (!controller || controller.items()[index]?.key !== item.key || !item.chosen) return;
+    const snapshot = this.stripSnapshots.get(item.key);
+    this.stripMuted++;
+    try {
+      if (snapshot) this.variableStore.restore(snapshot);
+      controller.cutAfter(index);
+    } finally {
+      this.stripMuted--;
+    }
+    this.stripSnapshots.delete(item.key);
+    if (item.panelId) this.madeChoices.delete(item.panelId);
+    this.refreshBranchVisibility();
+    this.refreshVariableContext();
+    this.scrollViewComponent?.refresh();
+    this.cdr.markForCheck();
+  }
+
+  /** The paywall gate of a lock card (null: an `x-locked` stub without a rule to offer). */
+  stripGate(item: ScrollPathItem): PaywallGate | null {
+    if (!item.panelId) return null;
+    const key = `${item.panelId}|${this.locale}`;
+    if (!this.stripGates.has(key)) this.stripGates.set(key, this.paywallService.gateFor(item.panelId, this.locale) ?? null);
+    return this.stripGates.get(key) ?? null;
+  }
+
+  /** A lock card's action: the host's, as from the paywall overlay (the card stays until the entitlement changes). */
+  onStripPaywallAction(gate: PaywallGate, action: PaywallAction): void {
+    if (action === 'dismiss') return;
+    const productId = action === 'purchase' || action === 'subscribe' ? this.paywallProductId : undefined;
+    this.trackingService.track('paywallAction', { ...this.paywallEventPayload(gate), action, productId });
+    this.paywallAction.emit({ action, gate, ...(productId ? { productId } : {}) });
+    this.paywallProductId = undefined;
+  }
+
+  stripMinimumAge(item: ScrollPathItem): number {
+    return (item.panelId ? this.paywallService.ruleFor(item.panelId)?.minimumAge : undefined) ?? 18;
+  }
+
+  /** The gate card was answered: a pass unlocks (the entitlement change re-plans the strip). */
+  onStripAgeVerify(result: AgeVerificationResult): void {
+    this.ageVerified.emit(result);
+    if (!result.verified || result.age === undefined) return;
+    this.persistAgeVerification(result.age);
+    this.paywallService.setSnapshot({ ...this.paywallService.getSnapshot(), ageVerified: true, age: result.age });
+    this.cdr.markForCheck();
+  }
+
+  /** *Back to top* on the end card. */
+  onStripTop(): void {
+    this.scrollViewComponent?.scrollToIndex(0, this.motionReduced ? 'auto' : 'smooth');
+  }
+
+  /** The loop guard's *Continue in panel view* (§7.4): panel view at the panel the strip stopped in front of. */
+  onStripStop(item: ScrollPathItem): void {
+    this.changeView('panel', 'menu');
+    if (item.panelId) void this.navigateToPanel(item.chapterId, item.panelId);
+  }
+
+  /** A footnote mark on a strip panel: the sheet opens for that panel (it stays while the reader reads on). */
+  onStripFootnote(event: ScrollFootnoteEvent): void {
+    const { item, footnoteId } = event;
+    if (!item.panelId) return;
+    const note = this.stripFootnotes(item.chapterId)?.get(item.panelId)?.find((n) => n.id === footnoteId);
+    if (!note) return;
+    this.footnoteSheet = { panelId: item.panelId, footnoteId, chapterId: item.chapterId };
+    this.trackingService.track('footnoteOpen', { panelId: item.panelId, chapterId: item.chapterId, footnoteId, kind: note.kind });
+    this.cdr.markForCheck();
+  }
+
+  /** A chapter's footnotes for the strip, numbered as the current chapter's (memoized per chapter, format and language). */
+  readonly stripFootnotes = (chapterId: string): ReadonlyMap<string, readonly ResolvedFootnote[]> | null => {
+    const key = `${chapterId}|${this.footnoteFormat ?? ''}|${this.locale}`;
+    if (!this.stripFootnoteMemo.has(key)) {
+      const chapter = this.manifestService.getChapter(chapterId);
+      this.stripFootnoteMemo.set(key, chapter ? this.footnoteService.chapterFootnotes(chapter, this.footnoteFormat, this.locale) : null);
+    }
+    return this.stripFootnoteMemo.get(key) ?? null;
+  };
+
+  /** Re-plan the strip once, after the current task (several store changes in a row count once). */
+  private scheduleStripReplan(): void {
+    if (this.stripReplanQueued) return;
+    this.stripReplanQueued = true;
+    queueMicrotask(() => {
+      this.stripReplanQueued = false;
+      if (this.viewMode !== 'scroll' || !this.scrollController) return;
+      this.scrollViewComponent?.replan();
+      this.cdr.markForCheck();
+    });
+  }
+
+  onStripLocked(item: ScrollPathItem): void {
+    if (item.panelId) this.onLockedPanelActivate(item.panelId);
   }
 
   /** Land the canvas camera on the current panel (entering canvas view). */
@@ -3218,7 +4181,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Manifest characters for speech-bubble styling in canvas view. */
   get manifestCharacters(): ManifestCharacter[] {
-    return this.manifestService.getManifest()?.meta?.characters ?? [];
+    // One shared empty list: a fresh `[]` per check would re-render every OnPush child that takes it.
+    return this.manifestService.getManifest()?.meta?.characters ?? NO_CHARACTERS;
   }
 
   /** Manifest preload settings for the canvas stage's neighbor warming. */
@@ -3427,6 +4391,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (typeof prefs.footnotes === 'boolean') {
       this.setFootnotesEnabled(prefs.footnotes);
     }
+    if (prefs.balloonSize && this.balloonSizeToggleOffered && prefs.balloonSize !== this.balloonSizeChosen) {
+      this.setBalloonSize(prefs.balloonSize);
+    }
 
     const seconds = Number(prefs.secondsPerPanel);
     if (Number.isFinite(seconds) && seconds > 0 && seconds !== this.secondsPerPanel) {
@@ -3507,6 +4474,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     // the persisted state.
     const prefs = this.playerState.getPreferences();
     this.settingsPreferences = {
+      balloonSize: this.balloonSizeChosen,
       speech: this.speechEnabled,
       audio: this.audioEnabled,
       sfx: this.sfxEnabled,
@@ -3610,6 +4578,14 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
   /** Open the branch chooser with the paths currently open from this panel (or `panelId`). */
   onShowBranches(panelId?: string): void {
+    // Scroll view: the choice is a card on the strip (P10), the reader is taken there.
+    if (this.viewMode === 'scroll' && this.scrollController) {
+      const items = this.scrollController.items();
+      const from = Math.max(0, this.scrollController.current());
+      const card = items.findIndex((item, i) => i >= from && item.kind === 'decision' && !item.chosen);
+      if (card >= 0) this.scrollViewComponent?.scrollToIndex(card, this.motionReduced ? 'auto' : 'smooth');
+      return;
+    }
     this.branchChoices = this.computeBranchChoices(panelId);
     if (this.branchChoices.length === 0) {
       return;
@@ -3661,6 +4637,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       this.bookmarked = false;
     } else {
       entry.bookmark = { chapterId, panelId, savedAt: Date.now() };
+      if (this.viewMode === 'scroll' && this.scrollController) {
+        // Scroll view keeps the place inside the panel too.
+        entry.bookmark.view = 'scroll';
+        entry.bookmark.offset = this.scrollController.offsetAt(this.scrollViewComponent?.scrollTop ?? 0);
+      }
       this.bookmarked = true;
     }
     store[this.workKey()] = entry;
@@ -3834,6 +4815,15 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       return;
     }
 
+    // The first-visit sheet is modal: Escape dismisses it, nothing else reaches the story.
+    if (this.viewPromptVisible) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.onViewPromptDismiss();
+      }
+      return;
+    }
+
     // While a dialog is open the story behind it must not react: Escape
     // closes the dialog (not the toolbar), every other shortcut is ignored.
     if (this.closableDialogOpen()) {
@@ -3854,6 +4844,20 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     // still navigate the story.
     if (this.widgetOwnsKey(event)) {
       return;
+    }
+
+    // Scroll view: the strip scrolls natively (arrows, Page Up / Down, Space,
+    // Home / End); J / K move to the next / previous panel.
+    if (this.viewMode === 'scroll') {
+      const key = event.key.toLowerCase();
+      if (key === 'j' || key === 'k') {
+        event.preventDefault();
+        this.stepStrip(key === 'j' ? 1 : -1);
+        return;
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        return;
+      }
     }
 
     switch (event.key) {
@@ -3944,7 +4948,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     'PW-ACTION-MODAL', 'PW-BRANCH-CHOOSER', 'PW-CHARACTER-ROSTER', 'PW-COMMENTS-DRAWER',
     'PW-EXTRAS-VIEWER', 'PW-LANGUAGE-MODAL', 'PW-SETTINGS-MODAL', 'PW-SHARE-MODAL',
     'PW-TOC-OVERLAY', 'PW-AGE-GATE', 'PW-PAYWALL-OVERLAY', 'PW-CONTENT-WARNING-OVERLAY', 'PW-VIDEO-MODAL',
-    'PW-FOOTNOTE-SHEET', 'PW-NOTES-OVERLAY', 'PW-SOUND-CREDITS',
+    'PW-FOOTNOTE-SHEET', 'PW-NOTES-OVERLAY', 'PW-SOUND-CREDITS', 'PW-VIEW-PROMPT',
   ]);
 
   private widgetOwnsKey(event: KeyboardEvent): boolean {
@@ -4455,10 +5459,37 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * view mode keep theirs. Behind the cover the page sequence waits until
    * the cover is left.
    */
+  /** Which view the work opens in (format 1.20, concept §10.3). */
+  private openingView(fallback: 'page' | 'panel', page?: Page): OpeningViewResult {
+    const stageSteps = this.stageContext.settings?.steps;
+    return scrollOpeningView({
+      offered: this.scrollViewAvailable,
+      fallback,
+      named: this.initialViewMode ?? (this.viewModeOverride === 'scroll' ? 'scroll' : null),
+      pageLink: !!page,
+      excluded:
+        !!stageSteps || this.stageActive || isPrintRender() ||
+        this.viewModeOverride === 'panel' || this.viewModeOverride === 'canvas',
+      remembered: this.rememberedReadingView(),
+      startView: this.scrollOffer?.preset?.startView,
+    });
+  }
+
   private enterInitialView(fallback: 'page' | 'panel', page?: Page): void {
     // On stage the step mode decides: panel steps start in panel view.
     const stageSteps = this.stageContext.settings?.steps;
-    const wanted = stageSteps ? (stageSteps === 'panels' ? 'panel' : 'page') : (this.initialViewMode ?? fallback);
+    const opening = this.openingView(fallback, page);
+    // The sheet asks on phones and tablets only, not where a host switches scroll view on for a desktop (§10.1).
+    this.viewPromptDue = opening.ask && this.viewPrompt && this.scrollDevice !== 'none' && viewPromptAllowed();
+    const offset = this.resumeScrollOffset;
+    this.resumeScrollOffset = undefined;
+    // Without its chunk (offline, a failed fetch) the work opens as it would without scroll view.
+    if (opening.view === 'scroll' && scrollKit()) {
+      this.enterScrollView({ offset });
+      return;
+    }
+    const named = this.initialViewMode === 'scroll' ? undefined : this.initialViewMode;
+    const wanted = stageSteps ? (stageSteps === 'panels' ? 'panel' : 'page') : (named ?? fallback);
     if (wanted !== 'page' || this.viewModeOverride !== 'auto' || this.viewMode !== 'panel') {
       return;
     }
@@ -4576,6 +5607,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   @HostListener('window:resize')
   onWindowResize(): void {
     this.updatePageFormat();
+    this.updateScrollAvailability();
   }
 
   /**
@@ -4583,7 +5615,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * the cover gives way, page view opens the page showing the panel, and the
    * look-ahead follows.
    */
-  private afterJump(): void {
+  private afterJump(storeChanged = false): void {
+    if (this.viewMode === 'scroll') {
+      this.followInStrip(storeChanged);
+    }
     if (this.coverVisible) {
       this.coverVisible = false;
       this.syncPanelAudio();
@@ -4842,6 +5877,16 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (!this.coverUrl || (this.scopedChapterId && !this.showCover) || this.stageActive) {
       return;
     }
+    if (this.viewMode === 'scroll') {
+      // The strip opens again with the cover item at the start of the work.
+      const first = this.scopedChapterId
+        ? this.manifestService.getChapter(this.scopedChapterId)
+        : this.manifestService.getManifest()?.chapters?.[0];
+      const entry = first ? this.flowEngine.getEntry(first.graph) : undefined;
+      const panelId = typeof entry === 'string' ? entry : entry?.[0];
+      if (first && panelId) this.startStrip(first.id, panelId, { cover: true });
+      return;
+    }
     this.coverVisible = true;
     this.videoSequencer.reset();
     this.syncPanelAudio();
@@ -4927,7 +5972,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    */
   private updatePreloadTargets(): void {
     const chapter = this.currentChapter;
-    if (!chapter || this.viewMode === 'canvas') {
+    // Scroll view preloads by distance itself.
+    if (!chapter || this.viewMode === 'canvas' || this.viewMode === 'scroll') {
       this.preloadTargets = [];
       return;
     }
@@ -5628,5 +6674,6 @@ export function authoredEdgeLabel(edge: Edge): Record<string, string> | undefine
 /** Per-work like / bookmark record kept in device storage. */
 interface SocialEntry {
   liked?: boolean;
-  bookmark?: { chapterId: string; panelId: string; savedAt: number };
+  /** `view` / `offset`: a scroll-view bookmark and where the viewport's top was inside the panel (0–1). */
+  bookmark?: { chapterId: string; panelId: string; savedAt: number; view?: 'scroll'; offset?: number };
 }

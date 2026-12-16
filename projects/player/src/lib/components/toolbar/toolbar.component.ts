@@ -14,11 +14,24 @@ import {
   AfterViewInit,
   OnChanges,
   OnDestroy,
+  HostListener,
+  SimpleChanges,
 } from '@angular/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import type { LocaleCode } from '../../types';
+import type { LocaleCode, ViewMode } from '../../types';
 import { PwIconComponent } from '../icon/pw-icon.component';
+
+/** Icon and label of each view in the view menu (§10.5 of the scroll-view concept). */
+const VIEW_ENTRIES: Readonly<Record<ViewMode, { icon: string; label: string }>> = {
+  page: { icon: 'lucideLayoutGrid', label: 'toolbar.view_page' },
+  panel: { icon: 'lucideSquare', label: 'toolbar.view_panel' },
+  scroll: { icon: 'lucideGalleryVertical', label: 'toolbar.view_scroll' },
+  canvas: { icon: 'lucideGlobe', label: 'toolbar.view_canvas' },
+};
+
+/** The view menu's width (px), as in the CSS. */
+const VIEW_MENU_WIDTH = 220;
 
 /**
  * Toolbar Component
@@ -72,12 +85,20 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
   /**
    * Current view mode
    */
-  @Input() viewMode: 'page' | 'panel' | 'canvas' = 'panel';
+  @Input() viewMode: ViewMode = 'panel';
 
   /**
    * Page view available
    */
   @Input() pageViewAvailable = false;
+
+  /**
+   * The views the reader can switch between here, in menu order. With two
+   * the button toggles; with three or more it opens the view menu. Empty
+   * (hosts that do not set it): the page / panel toggle by
+   * `pageViewAvailable`, as before.
+   */
+  @Input() availableViews: readonly ViewMode[] = [];
 
   /**
    * Speech bubbles enabled
@@ -151,6 +172,15 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
   /** Offer the Describe-panels toggle (ui.controls.showDescriptionsToggle). */
   @Input() descriptionsToggleOffered = false;
 
+  /** The chosen balloon size (format 1.20, low-vision readers). */
+  @Input() balloonSize: 'normal' | 'large' | 'extra-large' = 'normal';
+
+  /**
+   * Offer the Aa button (tablets and larger, the work's showBalloonSizeToggle,
+   * the host leaves the size to the reader). Shown in page and panel view.
+   */
+  @Input() balloonSizeToggleOffered = false;
+
   /**
    * Reader has liked this work (renders the Like button pressed)
    */
@@ -187,6 +217,14 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
    * Toggle page/panel view
    */
   @Output() toggleView = new EventEmitter<void>();
+
+  /** A view picked in the view menu. */
+  @Output() selectView = new EventEmitter<ViewMode>();
+
+  /** The view menu is open. */
+  viewMenuOpen = false;
+  /** The view menu's left edge in the bar (px), under its button and inside the bar. */
+  viewMenuLeft = 0;
 
   /**
    * Locale changed
@@ -270,6 +308,14 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
   /** Footnote marks on / off (format 1.17). */
   @Output() toggleFootnotes = new EventEmitter<void>();
 
+  /** Aa button: the next balloon size (Normal → Large → Extra large → Normal; format 1.20). */
+  @Output() cycleBalloonSize = new EventEmitter<void>();
+
+  /** Translation key of the chosen balloon size's name. */
+  get balloonSizeKey(): string {
+    return `settings.balloon_size_${this.balloonSize.replace('-', '_')}`;
+  }
+
   /** Open the "Notes & sources" overview (format 1.17). */
   @Output() openNotes = new EventEmitter<void>();
 
@@ -340,10 +386,68 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.fit();
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges = {}): void {
+    if (changes['visible'] && !this.visible) this.viewMenuOpen = false;
     // Labels (locale), optional buttons (Alt, Choices, language) and the
     // autoplay controls change the content width: re-fit after rendering.
     this.scheduleFit();
+  }
+
+  /** The view button does something here. */
+  get viewSwitchOffered(): boolean {
+    return this.availableViews.length ? this.availableViews.length > 1 : this.pageViewAvailable;
+  }
+
+  /** The button opens the menu (three or more views). */
+  get viewMenuOffered(): boolean {
+    return this.availableViews.length > 2;
+  }
+
+  viewIcon(mode: ViewMode): string {
+    return VIEW_ENTRIES[mode]?.icon ?? 'lucideSquare';
+  }
+
+  viewLabel(mode: ViewMode): string {
+    return VIEW_ENTRIES[mode]?.label ?? 'toolbar.view';
+  }
+
+  onSelectView(mode: ViewMode): void {
+    this.viewMenuOpen = false;
+    if (mode !== this.viewMode) this.selectView.emit(mode);
+  }
+
+  /**
+   * The bar scrolls sideways on narrow screens, which would clip a menu
+   * inside it, so the menu is `position: fixed` in the bar (its transform
+   * makes the bar the containing block): left under its button, kept
+   * inside the bar.
+   */
+  private menuLeftFor(selector: string, width: number): number {
+    const container = this.containerRef?.nativeElement;
+    const button = container?.querySelector<HTMLElement>(selector);
+    if (!container || !button) return 0;
+    const bar = container.getBoundingClientRect();
+    const left = button.getBoundingClientRect().left - bar.left;
+    return Math.max(8, Math.min(left, bar.width - width - 8));
+  }
+
+  /** A click outside the view menu closes it. */
+  @HostListener('document:pointerdown', ['$event'])
+  onDocumentPointerDown(event: Event): void {
+    if (!this.viewMenuOpen) return;
+    const target = event.target as Node | null;
+    const menu = this.containerRef?.nativeElement.querySelector('.view-dropdown');
+    if (target && menu?.contains(target)) return;
+    this.viewMenuOpen = false;
+  }
+
+  /** Escape inside the open view menu closes it and returns focus to the view button. */
+  @HostListener('keydown.escape', ['$event'])
+  onMenuEscape(event: Event): void {
+    if (!this.viewMenuOpen) return;
+    event.stopPropagation();
+    this.viewMenuOpen = false;
+    this.containerRef?.nativeElement.querySelector<HTMLElement>('.view-btn')?.focus();
   }
 
   ngOnDestroy(): void {
@@ -404,9 +508,13 @@ export class ToolbarComponent implements AfterViewInit, OnChanges, OnDestroy {
    * Handle view toggle
    */
   onToggleView(): void {
-    if (this.pageViewAvailable) {
-      this.toggleView.emit();
+    if (!this.viewSwitchOffered) return;
+    if (this.viewMenuOffered) {
+      if (!this.viewMenuOpen) this.viewMenuLeft = this.menuLeftFor('.view-btn', VIEW_MENU_WIDTH);
+      this.viewMenuOpen = !this.viewMenuOpen;
+      return;
     }
+    this.toggleView.emit();
   }
 
   /**

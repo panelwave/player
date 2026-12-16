@@ -31,6 +31,15 @@ export function backgroundLayerOf(layers: readonly Layer[]): Layer | null {
  * rect from.
  */
 export function panelArtworkAspect(layers: readonly Layer[], getAsset: (assetId: string) => unknown): number {
+  return knownArtworkAspect(layers, getAsset) ?? 16 / 9;
+}
+
+/**
+ * The artwork aspect when the catalog knows it (see panelArtworkAspect), else
+ * null — a panel the vertical scroll strip lays out at 16:9 and corrects once
+ * its image has loaded.
+ */
+export function knownArtworkAspect(layers: readonly Layer[], getAsset: (assetId: string) => unknown): number | null {
   const candidates = [
     ...layers.filter((l) => (l.z ?? 0) === 0 && l.kind === 'image'),
     ...layers.filter((l) => l.kind === 'image' || l.kind === 'video'),
@@ -50,7 +59,7 @@ export function panelArtworkAspect(layers: readonly Layer[], getAsset: (assetId:
     }
     if (w > 0 && h > 0) return w / h;
   }
-  return 16 / 9;
+  return null;
 }
 
 /** Reference space of a panel's layers. */

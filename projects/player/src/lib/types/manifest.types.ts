@@ -592,6 +592,21 @@ export interface UIDefaults {
    */
   descriptionsDefault?: boolean;
 
+  /**
+   * Balloon size a reader starts with in panel view (optional, default
+   * 'normal'; schema 1.20+), for low-vision readers: `large` keeps lettering at
+   * least 18 CSS px on screen, `extra-large` at least 26 px. Only in panel view
+   * on screens that are not phones.
+   */
+  balloonSizeDefault?: 'normal' | 'large' | 'extra-large';
+
+  /**
+   * Offer the reader's Balloon size switch on tablets and larger (optional,
+   * default true; schema 1.20+). False: no switch, `balloonSizeDefault`
+   * applies and the reader's stored choice is not used in this work.
+   */
+  showBalloonSizeToggle?: boolean;
+
   /** Enable scrolling mode by default (optional, default: true) */
   scrollingDefault?: boolean;
 
@@ -641,6 +656,19 @@ export interface OutputPreset {
 
   /** Default camera move for edges without an explicit cameraMove (schema 1.4+). */
   defaultCameraMove?: CameraMove;
+
+  /**
+   * Offer vertical scroll view (schema 1.20+, default false). Read from the
+   * preset of the screen's home format (`mobile-portrait` on phones,
+   * `tablet-portrait` on tablets), whatever page sequence is active.
+   */
+  scrollView?: boolean;
+
+  /** Vertical scroll view (schema 1.20+): gap between panels as a share of the strip width, 0–0.5 (default 0.05). */
+  scrollGap?: number;
+
+  /** Vertical scroll view (schema 1.20+): the view a new reader starts in (default `ask`). */
+  startView?: 'ask' | 'page' | 'scroll';
 }
 
 /**

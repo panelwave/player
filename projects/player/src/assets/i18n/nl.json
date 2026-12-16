@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Weergave",
     "view_toggle": "Wisselen tussen pagina- en plaatjesweergave",
+    "view_menu": "Weergave kiezen",
+    "view_page": "Paginaweergave",
+    "view_panel": "Plaatjesweergave",
+    "view_scroll": "Verticaal scrollen",
+    "view_canvas": "Canvasweergave",
     "language": "Taal",
     "select_language": "Taal kiezen",
     "speech": "Ballonnen",
@@ -59,6 +64,8 @@
     "show": "Werkbalk tonen",
     "footnotes": "Voetnoten",
     "footnotes_toggle": "Voetnootmarkeringen tonen/verbergen",
+    "balloon_size": "Ballonnen",
+    "balloon_size_toggle": "Grootte tekstballonnen: {{size}}",
     "notes": "Noten",
     "notes_open": "Noten en bronnen openen"
   },
@@ -101,6 +108,11 @@
     "manga_mode": "Mangamodus (van rechts naar links lezen)",
     "reduced_motion": "Minder beweging (animaties uitschakelen)",
     "high_contrast": "Hoog contrast",
+    "balloon_size": "Grootte tekstballonnen",
+    "balloon_size_normal": "Normaal",
+    "balloon_size_large": "Groot",
+    "balloon_size_extra_large": "Extra groot",
+    "balloon_size_panel_only": "Grote tekstballonnen zie je in de plaatjesweergave.",
     "content": "Inhoud",
     "show_speech_bubbles": "Tekstballonnen tonen",
     "audio": "Geluid",
@@ -453,5 +465,21 @@
     "presenter_keys_next": "Volgende: →, PageDown, spatiebalk, de presenter",
     "presenter_keys_back": "Terug: ←, PageUp",
     "presenter_keys_more": "Stapmodus: V · Automatisch afspelen: A · Volledig scherm op het podium: F · Springlijst: J · Tekstgrootte: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Keuze wijzigen",
+    "the_end": "Einde",
+    "end_of_chapter": "Einde van het hoofdstuk",
+    "back_to_top": "Terug naar boven",
+    "stop_message": "Dit deel van het verhaal herhaalt zich. Lees verder in de plaatjesweergave.",
+    "continue_panel_view": "Verder in de plaatjesweergave",
+    "content_warning": "Inhoudswaarschuwing: {{list}}",
+    "show": "Tonen"
+  },
+  "view_prompt": {
+    "title": "Hoe wil je lezen?",
+    "page": "Pagina voor pagina",
+    "scroll": "Verticaal scrollen",
+    "hint": "Je kunt altijd wisselen in het menu."
   }
 }

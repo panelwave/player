@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Vista",
     "view_toggle": "Alterna tra vista pagina e vista vignetta",
+    "view_menu": "Scegli la vista",
+    "view_page": "Vista pagina",
+    "view_panel": "Vista vignetta",
+    "view_scroll": "Vista a scorrimento verticale",
+    "view_canvas": "Vista tela",
     "language": "Lingua",
     "select_language": "Scegli la lingua",
     "speech": "Nuvolette",
@@ -59,6 +64,8 @@
     "show": "Mostra la barra degli strumenti",
     "footnotes": "Note",
     "footnotes_toggle": "Mostra/nascondi i richiami alle note",
+    "balloon_size": "Nuvolette",
+    "balloon_size_toggle": "Dimensione delle nuvolette: {{size}}",
     "notes": "Note e fonti",
     "notes_open": "Apri note e fonti"
   },
@@ -101,6 +108,11 @@
     "manga_mode": "Modalità manga (lettura da destra a sinistra)",
     "reduced_motion": "Movimento ridotto (disattiva le animazioni)",
     "high_contrast": "Modalità alto contrasto",
+    "balloon_size": "Dimensione delle nuvolette",
+    "balloon_size_normal": "Normale",
+    "balloon_size_large": "Grande",
+    "balloon_size_extra_large": "Molto grande",
+    "balloon_size_panel_only": "Le nuvolette grandi si vedono nella vista vignetta.",
     "content": "Contenuti",
     "show_speech_bubbles": "Mostra le nuvolette",
     "audio": "Audio",
@@ -453,5 +465,21 @@
     "presenter_keys_next": "Avanti: →, PagGiù, Spazio, il telecomando",
     "presenter_keys_back": "Indietro: ←, PagSu",
     "presenter_keys_more": "Modalità di avanzamento: V · Riproduzione automatica: A · Schermo intero sul palco: F · Vai a: J · Dimensione del testo: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Cambia scelta",
+    "the_end": "Fine",
+    "end_of_chapter": "Fine del capitolo",
+    "back_to_top": "Torna su",
+    "stop_message": "Questa parte della storia si ripete. Continua a leggere nella vista vignetta.",
+    "continue_panel_view": "Continua nella vista vignetta",
+    "content_warning": "Avviso sui contenuti: {{list}}",
+    "show": "Mostra"
+  },
+  "view_prompt": {
+    "title": "Come vuoi leggere?",
+    "page": "Pagina per pagina",
+    "scroll": "Scorrimento verticale",
+    "hint": "Puoi cambiare in qualsiasi momento dal menu."
   }
 }

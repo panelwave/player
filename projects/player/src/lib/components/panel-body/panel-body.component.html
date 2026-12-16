@@ -1,0 +1,107 @@
+<div class="pw-body-box"
+     [class.pw-body-box--warned]="warned"
+     [style.width.px]="boxWidth"
+     [style.height.px]="boxHeight"
+     [style.transform]="windowX ? 'translateX(' + (-windowX) + 'px)' : null"
+     [pwPanelAnimation]="panel.animations"
+     [pwPanelAnimationKey]="panelId"
+     [pwPanelAnimationReducedMotion]="reducedMotion"
+     [pwPanelAnimationRunning]="running && !warned"
+     [pwBubbleClock]="panel"
+     [pwBubbleClockKey]="panelId"
+     [pwBubbleClockReducedMotion]="reducedMotion"
+     [pwBubbleClockRunning]="running && !warned">
+  <!-- Everything that belongs to the artwork; a camera move transforms it as one. -->
+  <div class="pw-panel-camera">
+    @if (locked) {
+      <pw-locked-panel-placeholder
+        [actionable]="interactive"
+        (activate)="lockedActivate.emit()"></pw-locked-panel-placeholder>
+    } @else {
+      @for (layer of panel.layers; track layer.id) {
+        <pw-layer-renderer
+          [layer]="layer"
+          [variableContext]="variableContext"
+          [panelLayers]="panel.layers"
+          [locale]="locale"
+          [altText]="altText(layer)"
+          [viewMode]="'panel'"
+          [viewActive]="running"
+          [reducedMotion]="reducedMotion"
+          [targetWidth]="targetWidth"
+          [panelId]="panelId"
+          (layerClick)="layerClick.emit($event)">
+        </pw-layer-renderer>
+      }
+
+      @if (interactive && !warned && panel.hotspots && panel.hotspots.length > 0) {
+        <pw-hotspots-overlay
+          [hotspots]="panel.hotspots"
+          [bubbles]="panel.speechBubbles ?? []"
+          [locale]="locale"
+          [containerWidth]="boxWidth"
+          [containerHeight]="boxHeight"
+          [context]="variableContext"
+          [chosenTarget]="chosenTarget"
+          (hotspotActivate)="onHotspotActivate($event)">
+        </pw-hotspots-overlay>
+      }
+
+      @if (speechEnabled && panel.speechBubbles && panel.speechBubbles.length > 0) {
+        <pw-speech-bubbles
+          [bubbles]="panel.speechBubbles"
+          [locale]="locale"
+          [containerWidth]="boxWidth"
+          [containerHeight]="boxHeight"
+          [readingScale]="readingScale"
+          [anchorTailTip]="true"
+          [scaleTailWithBoost]="true"
+          [visibleX]="visible.x"
+          [visibleY]="visible.y"
+          [visibleW]="visible.w"
+          [visibleH]="visible.h"
+          [workBalloonConfig]="workBalloonConfig"
+          [characters]="characters"
+          [footnoteMarks]="footnotes?.bubbles ?? null"
+          [footnoteMarkSize]="footnoteMarkSize"
+          [footnoteMarksInteractive]="interactive"
+          [activeFootnoteId]="activeFootnoteId"
+          [rtl]="rtl"
+          (footnoteActivate)="onFootnoteActivate($event)">
+        </pw-speech-bubbles>
+      }
+
+      @if (footnotes?.others?.length) {
+        <pw-footnote-marks
+          [notes]="footnotes!.others"
+          [containerWidth]="boxWidth"
+          [containerHeight]="boxHeight"
+          [visibleX]="visible.x"
+          [visibleY]="visible.y"
+          [visibleW]="visible.w"
+          [visibleH]="visible.h"
+          [markSize]="footnoteMarkSize"
+          [inset]="footnoteInset"
+          [rtl]="rtl"
+          [interactive]="interactive"
+          [activeId]="activeFootnoteId"
+          (footnoteActivate)="onFootnoteActivate($event)">
+        </pw-footnote-marks>
+      }
+    }
+  </div>
+</div>
+
+@if (warned) {
+  <div class="pw-body-warning" role="group" [attr.aria-label]="contentWarningText">
+    <p class="pw-body-warning__text">{{ contentWarningText }}</p>
+    <button type="button" class="pw-body-warning__show" (click)="reveal($event)">{{ showText }}</button>
+  </div>
+}
+
+<pw-panel-border
+  [border]="border"
+  [width]="borderSize.width"
+  [height]="borderSize.height"
+  [seed]="panelId">
+</pw-panel-border>

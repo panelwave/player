@@ -31,6 +31,11 @@ describe('ToolbarComponent', () => {
     translate.setTranslation('en', {
       toolbar: {
         view_toggle: 'Toggle view',
+        view_menu: 'Choose a view',
+        view_page: 'Page view',
+        view_panel: 'Panel view',
+        view_scroll: 'Vertical scroll view',
+        view_canvas: 'Canvas view',
         view: 'View',
         select_language: 'Language',
         speech_toggle: 'Toggle speech',
@@ -72,6 +77,13 @@ describe('ToolbarComponent', () => {
         made_with: 'Made with',
         panelwave_link: 'PanelWave website',
         help_open: 'Open the player help',
+        balloon_size: 'Balloons',
+        balloon_size_toggle: 'Balloon size: {{size}}',
+      },
+      settings: {
+        balloon_size_normal: 'Normal',
+        balloon_size_large: 'Large',
+        balloon_size_extra_large: 'Extra large',
       },
     });
     translate.use('en');
@@ -157,6 +169,84 @@ describe('ToolbarComponent', () => {
     });
   });
 
+  describe('view menu (three or more views)', () => {
+    const items = (): HTMLButtonElement[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('.view-menu-item')) as HTMLButtonElement[];
+
+    it('two views keep the plain toggle', () => {
+      set({ availableViews: ['page', 'panel'], viewMode: 'panel' });
+      const spy = jasmine.createSpy('toggleView');
+      component.toggleView.subscribe(spy);
+      btn('Toggle view')?.click();
+      fixture.detectChanges();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(items().length).toBe(0);
+    });
+
+    it('a single view disables the button', () => {
+      set({ availableViews: ['panel'], pageViewAvailable: true });
+      expect((btn('Toggle view') as HTMLButtonElement).disabled).toBeTrue();
+    });
+
+    it('opens a menu listing each view with the current one checked', () => {
+      set({ availableViews: ['page', 'panel', 'scroll'], viewMode: 'scroll' });
+      const b = btn('Choose a view') as HTMLButtonElement;
+      expect(b.getAttribute('aria-haspopup')).toBe('menu');
+      expect(b.getAttribute('aria-expanded')).toBe('false');
+      expect(iconName('Choose a view')).toBe('lucideGalleryVertical');
+      b.click();
+      fixture.detectChanges();
+      expect(b.getAttribute('aria-expanded')).toBe('true');
+      expect(items().map((i) => i.dataset['view'])).toEqual(['page', 'panel', 'scroll']);
+      expect(items().map((i) => i.textContent?.trim())).toEqual(['Page view', 'Panel view', 'Vertical scroll view']);
+      expect(items().map((i) => i.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true']);
+    });
+
+    it('choosing a view emits selectView and closes the menu; the current view emits nothing', () => {
+      set({ availableViews: ['page', 'panel', 'scroll', 'canvas'], viewMode: 'page' });
+      const select = jasmine.createSpy('selectView');
+      const toggle = jasmine.createSpy('toggleView');
+      component.selectView.subscribe(select);
+      component.toggleView.subscribe(toggle);
+      btn('Choose a view')?.click();
+      fixture.detectChanges();
+      items()[0].click();
+      fixture.detectChanges();
+      expect(select).not.toHaveBeenCalled();
+      expect(items().length).toBe(0);
+      btn('Choose a view')?.click();
+      fixture.detectChanges();
+      items()[2].click();
+      fixture.detectChanges();
+      expect(select).toHaveBeenCalledOnceWith('scroll');
+      expect(toggle).not.toHaveBeenCalled();
+      expect(items().length).toBe(0);
+    });
+
+    it('closes on Escape, on an outside pointerdown and when the toolbar hides', () => {
+      set({ availableViews: ['page', 'panel', 'scroll'], visible: true });
+      const open = (): void => {
+        btn('Choose a view')?.click();
+        fixture.detectChanges();
+        expect(items().length).toBe(3);
+      };
+      open();
+      items()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(items().length).toBe(0);
+      expect(document.activeElement).toBe(btn('Choose a view'));
+
+      open();
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      fixture.detectChanges();
+      expect(items().length).toBe(0);
+
+      open();
+      set({ visible: false });
+      expect(items().length).toBe(0);
+    });
+  });
+
   describe('language selector', () => {
     it('is hidden with a single locale', () => {
       expect(btn('Language')).toBeNull();
@@ -232,6 +322,25 @@ describe('ToolbarComponent', () => {
       component.toggleDescriptions.subscribe(toggled);
       describe.click();
       expect(toggled).toHaveBeenCalledTimes(1);
+    });
+
+    it('offer the Aa balloon size button in page and panel view only when asked (format 1.20)', () => {
+      const aa = (): HTMLButtonElement | null => fixture.nativeElement.querySelector('[data-testid="balloon-size-btn"]');
+      expect(aa()).toBeNull();
+      set({ balloonSizeToggleOffered: true, viewMode: 'panel', balloonSize: 'large' });
+      expect(aa()!.getAttribute('aria-label')).toBe('Balloon size: Large');
+      expect(aa()!.classList).toContain('active');
+      expect(iconName('Balloon size: Large')).toBe('lucideALargeSmall');
+      const cycled = jasmine.createSpy('cycle');
+      component.cycleBalloonSize.subscribe(cycled);
+      aa()!.click();
+      expect(cycled).toHaveBeenCalledTimes(1);
+      set({ balloonSize: 'normal' });
+      expect(aa()!.classList).not.toContain('active');
+      set({ viewMode: 'page' });
+      expect(aa()).not.toBeNull();
+      set({ viewMode: 'scroll' });
+      expect(aa()).toBeNull();
     });
   });
 

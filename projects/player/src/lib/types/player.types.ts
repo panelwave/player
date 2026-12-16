@@ -119,9 +119,18 @@ export interface PlayerState {
 }
 
 /**
- * View mode
+ * View mode. `scroll` (format 1.20): the vertical scroll strip — host code
+ * with an exhaustive switch over view modes needs the new case.
  */
-export type ViewMode = 'page' | 'panel' | 'canvas';
+export type ViewMode = 'page' | 'panel' | 'canvas' | 'scroll';
+
+/** The reader (or the host) switched the view — the shell's `viewChange` output. */
+export interface PlayerViewChange {
+  from: ViewMode;
+  to: ViewMode;
+  /** `prompt`: the first-visit sheet; `menu`: the toolbar; `link`: a link's view; `host`: an input. */
+  source: 'prompt' | 'menu' | 'link' | 'host';
+}
 
 /**
  * Viewport state
@@ -197,6 +206,20 @@ export interface PlayerPreferences {
   
   /** SFX volume (0-1) */
   sfxVolume: number;
+
+  /**
+   * Vertical scroll view (format 1.20): the reader's choice between page view
+   * and scroll view on phones and tablets, from the first-visit sheet or the
+   * view menu. Kept for every work on the device; unset until the reader picks.
+   */
+  readingView?: 'page' | 'scroll';
+
+  /**
+   * Balloon size for low-vision readers (format 1.20): Normal / Large / Extra
+   * large lettering in panel view on tablets and larger. Kept for every work
+   * on the device; unset until the reader picks (the work's default applies).
+   */
+  balloonSize?: 'normal' | 'large' | 'extra-large';
 }
 
 /**

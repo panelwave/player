@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Widok",
     "view_toggle": "Przełącz między widokiem strony a widokiem kadru",
+    "view_menu": "Wybierz widok",
+    "view_page": "Widok strony",
+    "view_panel": "Widok kadru",
+    "view_scroll": "Przewijanie pionowe",
+    "view_canvas": "Widok płótna",
     "language": "Język",
     "select_language": "Wybierz język",
     "speech": "Dymki",
@@ -59,6 +64,8 @@
     "show": "Pokaż pasek narzędzi",
     "footnotes": "Przypisy",
     "footnotes_toggle": "Pokaż/ukryj odsyłacze przypisów",
+    "balloon_size": "Dymki",
+    "balloon_size_toggle": "Rozmiar dymków: {{size}}",
     "notes": "Objaśnienia",
     "notes_open": "Otwórz objaśnienia i źródła"
   },
@@ -101,6 +108,11 @@
     "manga_mode": "Tryb mangi (czytanie od prawej do lewej)",
     "reduced_motion": "Ograniczenie ruchu (bez animacji)",
     "high_contrast": "Tryb wysokiego kontrastu",
+    "balloon_size": "Rozmiar dymków",
+    "balloon_size_normal": "Normalny",
+    "balloon_size_large": "Duży",
+    "balloon_size_extra_large": "Bardzo duży",
+    "balloon_size_panel_only": "Duże dymki widać w widoku kadru.",
     "content": "Treść",
     "show_speech_bubbles": "Pokazuj dymki",
     "audio": "Dźwięk",
@@ -453,5 +465,21 @@
     "presenter_keys_next": "Dalej: →, PageDown, spacja, pilot",
     "presenter_keys_back": "Wstecz: ←, PageUp",
     "presenter_keys_more": "Tryb kroku: V · Autoodtwarzanie: A · Pełny ekran na scenie: F · Lista „Przejdź do”: J · Rozmiar tekstu: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Zmień wybór",
+    "the_end": "Koniec",
+    "end_of_chapter": "Koniec rozdziału",
+    "back_to_top": "Do góry",
+    "stop_message": "Ta część historii się powtarza. Czytaj dalej w widoku kadru.",
+    "continue_panel_view": "Kontynuuj w widoku kadru",
+    "content_warning": "Ostrzeżenie dotyczące treści: {{list}}",
+    "show": "Pokaż"
+  },
+  "view_prompt": {
+    "title": "Jak chcesz czytać?",
+    "page": "Strona po stronie",
+    "scroll": "Przewijanie w pionie",
+    "hint": "W menu możesz to zmienić w każdej chwili."
   }
 }

@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Vista",
     "view_toggle": "Cambiar entre vista de página y vista de viñeta",
+    "view_menu": "Elegir vista",
+    "view_page": "Vista de página",
+    "view_panel": "Vista de viñeta",
+    "view_scroll": "Vista de desplazamiento vertical",
+    "view_canvas": "Vista de lienzo",
     "language": "Idioma",
     "select_language": "Elegir idioma",
     "speech": "Globos",
@@ -59,6 +64,8 @@
     "show": "Mostrar la barra de herramientas",
     "footnotes": "Notas al pie",
     "footnotes_toggle": "Mostrar/ocultar las marcas de notas al pie",
+    "balloon_size": "Globos",
+    "balloon_size_toggle": "Tamaño de los globos: {{size}}",
     "notes": "Notas",
     "notes_open": "Abrir notas y fuentes"
   },
@@ -101,6 +108,11 @@
     "manga_mode": "Modo manga (lectura de derecha a izquierda)",
     "reduced_motion": "Movimiento reducido (desactiva las animaciones)",
     "high_contrast": "Modo de alto contraste",
+    "balloon_size": "Tamaño de los globos",
+    "balloon_size_normal": "Normal",
+    "balloon_size_large": "Grande",
+    "balloon_size_extra_large": "Muy grande",
+    "balloon_size_panel_only": "Los globos grandes se ven en la vista de viñeta.",
     "content": "Contenido",
     "show_speech_bubbles": "Mostrar globos",
     "audio": "Audio",
@@ -453,5 +465,21 @@
     "presenter_keys_next": "Siguiente: →, Av Pág, Espacio, el mando",
     "presenter_keys_back": "Anterior: ←, Re Pág",
     "presenter_keys_more": "Modo de avance: V · Reproducción automática: A · Pantalla completa en el escenario: F · Ir a: J · Tamaño del texto: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Cambiar elección",
+    "the_end": "Fin",
+    "end_of_chapter": "Fin del capítulo",
+    "back_to_top": "Volver arriba",
+    "stop_message": "Esta parte de la historia se repite. Sigue leyendo en la vista de viñeta.",
+    "continue_panel_view": "Seguir en la vista de viñeta",
+    "content_warning": "Aviso de contenido: {{list}}",
+    "show": "Mostrar"
+  },
+  "view_prompt": {
+    "title": "¿Cómo quieres leer?",
+    "page": "Página a página",
+    "scroll": "Desplazamiento vertical",
+    "hint": "Puedes cambiar en cualquier momento en el menú."
   }
 }

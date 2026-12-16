@@ -1,0 +1,36 @@
+<div class="pw-vp-backdrop" aria-hidden="true" (click)="onBackdrop()"></div>
+<div
+  class="pw-vp-sheet"
+  role="dialog"
+  aria-modal="true"
+  [attr.aria-labelledby]="titleId"
+  [class.pw-vp-dragging]="dragging"
+  [style.transform]="dragY ? 'translateY(' + dragY + 'px)' : null"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerCancel($event)">
+  <div class="pw-vp-handle" aria-hidden="true"></div>
+  <h2 class="pw-vp-title" [id]="titleId">{{ t('view_prompt.title') }}</h2>
+  <div class="pw-vp-cards">
+    <button type="button" class="pw-vp-card" data-view="page" (click)="choose('page')">
+      <!-- Two page outlines -->
+      <svg class="pw-vp-art" viewBox="0 0 64 48" aria-hidden="true" focusable="false">
+        <rect x="5" y="4" width="25" height="40" rx="2" />
+        <rect x="34" y="4" width="25" height="40" rx="2" />
+        <path d="M5 19h25M17.5 19v25M34 26h25M46.5 4v22" />
+      </svg>
+      <span class="pw-vp-label">{{ t('view_prompt.page') }}</span>
+    </button>
+    <button type="button" class="pw-vp-card" data-view="scroll" (click)="choose('scroll')">
+      <!-- A tall strip -->
+      <svg class="pw-vp-art" viewBox="0 0 64 48" aria-hidden="true" focusable="false">
+        <rect x="20" y="2" width="20" height="44" rx="2" />
+        <path d="M20 16h20M20 31h20" />
+        <path d="M50 17v15M46 28l4 4 4-4" />
+      </svg>
+      <span class="pw-vp-label">{{ t('view_prompt.scroll') }}</span>
+    </button>
+  </div>
+  <p class="pw-vp-hint">{{ t('view_prompt.hint') }}</p>
+</div>

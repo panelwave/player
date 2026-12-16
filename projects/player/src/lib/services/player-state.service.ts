@@ -169,6 +169,13 @@ export class PlayerStateService {
           (known as Record<string, unknown>)[key] = parsed[key];
         }
       }
+      // Preferences without a default: kept only when the stored value is valid.
+      if (parsed.readingView === 'page' || parsed.readingView === 'scroll') {
+        known.readingView = parsed.readingView;
+      }
+      if (parsed.balloonSize === 'normal' || parsed.balloonSize === 'large' || parsed.balloonSize === 'extra-large') {
+        known.balloonSize = parsed.balloonSize;
+      }
       const next = { ...this.preferencesSubject.value, ...known };
       (Object.keys(known) as (keyof PlayerPreferences)[]).forEach((key) =>
         this.explicitPreferenceKeys.add(key)

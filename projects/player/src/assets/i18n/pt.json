@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Exibição",
     "view_toggle": "Alternar entre a visualização por página e por quadro",
+    "view_menu": "Escolher exibição",
+    "view_page": "Visualização por página",
+    "view_panel": "Visualização por quadro",
+    "view_scroll": "Rolagem vertical",
+    "view_canvas": "Visualização em canvas",
     "language": "Idioma",
     "select_language": "Escolher idioma",
     "speech": "Balões",
@@ -59,6 +64,8 @@
     "show": "Mostrar a barra de ferramentas",
     "footnotes": "Notas",
     "footnotes_toggle": "Mostrar/ocultar as marcas das notas de rodapé",
+    "balloon_size": "Balões",
+    "balloon_size_toggle": "Tamanho dos balões: {{size}}",
     "notes": "Notas e fontes",
     "notes_open": "Abrir notas e fontes"
   },
@@ -101,6 +108,11 @@
     "manga_mode": "Modo mangá (leitura da direita para a esquerda)",
     "reduced_motion": "Movimento reduzido (desativa as animações)",
     "high_contrast": "Modo de alto contraste",
+    "balloon_size": "Tamanho dos balões",
+    "balloon_size_normal": "Normal",
+    "balloon_size_large": "Grande",
+    "balloon_size_extra_large": "Muito grande",
+    "balloon_size_panel_only": "Os balões grandes aparecem na visualização por quadro.",
     "content": "Conteúdo",
     "show_speech_bubbles": "Mostrar balões",
     "audio": "Áudio",
@@ -453,5 +465,21 @@
     "presenter_keys_next": "Avançar: →, Page Down, Espaço, o passador de slides",
     "presenter_keys_back": "Voltar: ←, Page Up",
     "presenter_keys_more": "Modo de avanço: V · Reprodução automática: A · Tela cheia no palco: F · Ir para: J · Tamanho do texto: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Mudar escolha",
+    "the_end": "Fim",
+    "end_of_chapter": "Fim do capítulo",
+    "back_to_top": "Voltar ao topo",
+    "stop_message": "Esta parte da história se repete. Continue lendo na visualização por quadro.",
+    "continue_panel_view": "Continuar na visualização por quadro",
+    "content_warning": "Aviso de conteúdo: {{list}}",
+    "show": "Mostrar"
+  },
+  "view_prompt": {
+    "title": "Como você quer ler?",
+    "page": "Página por página",
+    "scroll": "Rolagem vertical",
+    "hint": "Você pode mudar a qualquer momento no menu."
   }
 }

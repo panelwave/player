@@ -131,6 +131,12 @@
   }
 }
 
+// The visually hidden input stays inside its pill: unpositioned, it escaped
+// the switcher's sideways scroll and widened the page, so phones zoomed out.
+.file-pill {
+  position: relative;
+}
+
 .file-pill input[type='file'] {
   position: absolute;
   width: 1px;

@@ -204,6 +204,28 @@ describe('SettingsModalComponent', () => {
       expect(component.preferences.sfx).toBe(!sfx);
     });
 
+    it('offers Balloon size only when the player asks for it, with the panel-view note (format 1.20)', async () => {
+      await render();
+      expect(q('[data-testid="balloon-size-select"]')).toBeNull();
+      fixture.componentRef.setInput('showBalloonSize', true);
+      fixture.componentRef.setInput('preferences', { ...basePrefs(), balloonSize: 'large' });
+      await render();
+      const select = q<HTMLSelectElement>('[data-testid="balloon-size-select"]')!;
+      expect(select).toBeTruthy();
+      expect(select.options.length).toBe(3);
+      expect(select.value).toBe('large');
+      expect(q('[data-testid="balloon-size-note"]')).toBeNull();
+      select.value = 'extra-large';
+      select.dispatchEvent(new Event('change'));
+      await render();
+      expect(component.preferences.balloonSize).toBe('extra-large');
+      fixture.componentRef.setInput('balloonSizeInPanelViewOnly', true);
+      await render();
+      expect(q('[data-testid="balloon-size-note"]')).toBeTruthy();
+      component.resetPreferences();
+      expect(component.preferences.balloonSize).toBe('normal');
+    });
+
     it('reset defaults restores the default preferences', async () => {
       fixture.componentRef.setInput('preferences', {
         ...basePrefs(),

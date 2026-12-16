@@ -2,6 +2,11 @@
   "toolbar": {
     "view": "Görünüm",
     "view_toggle": "Sayfa ve panel görünümü arasında geçiş yap",
+    "view_menu": "Görünüm seç",
+    "view_page": "Sayfa görünümü",
+    "view_panel": "Panel görünümü",
+    "view_scroll": "Dikey kaydırma görünümü",
+    "view_canvas": "Tuval görünümü",
     "language": "Dil",
     "select_language": "Dil seç",
     "speech": "Balonlar",
@@ -59,6 +64,8 @@
     "show": "Araç çubuğunu göster",
     "footnotes": "Dipnotlar",
     "footnotes_toggle": "Dipnot işaretlerini göster/gizle",
+    "balloon_size": "Balonlar",
+    "balloon_size_toggle": "Balon boyutu: {{size}}",
     "notes": "Notlar",
     "notes_open": "Notları ve kaynakları aç"
   },
@@ -101,6 +108,11 @@
     "manga_mode": "Manga modu (sağdan sola okuma)",
     "reduced_motion": "Azaltılmış hareket (animasyonları kapat)",
     "high_contrast": "Yüksek karşıtlık modu",
+    "balloon_size": "Balon boyutu",
+    "balloon_size_normal": "Normal",
+    "balloon_size_large": "Büyük",
+    "balloon_size_extra_large": "Çok büyük",
+    "balloon_size_panel_only": "Büyük balonlar panel görünümünde gösterilir.",
     "content": "İçerik",
     "show_speech_bubbles": "Konuşma balonlarını göster",
     "audio": "Ses",
@@ -453,5 +465,21 @@
     "presenter_keys_next": "İleri: →, PageDown, Boşluk, sunum kumandası",
     "presenter_keys_back": "Geri: ←, PageUp",
     "presenter_keys_more": "Adım modu: V · Otomatik oynatma: A · Sahnede tam ekran: F · Atlama listesi: J · Metin boyutu: Ctrl + / Ctrl −"
+  },
+  "scroll": {
+    "change_choice": "Seçimi değiştir",
+    "the_end": "Son",
+    "end_of_chapter": "Bölümün sonu",
+    "back_to_top": "Başa dön",
+    "stop_message": "Hikâyenin bu kısmı tekrarlanıyor. Panel görünümünde okumaya devam edin.",
+    "continue_panel_view": "Panel görünümünde devam et",
+    "content_warning": "İçerik uyarısı: {{list}}",
+    "show": "Göster"
+  },
+  "view_prompt": {
+    "title": "Nasıl okumak istersiniz?",
+    "page": "Sayfa sayfa",
+    "scroll": "Dikey kaydırma",
+    "hint": "Menüden istediğiniz zaman değiştirebilirsiniz."
   }
 }

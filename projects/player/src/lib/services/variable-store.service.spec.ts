@@ -594,4 +594,66 @@ describe('VariableStoreService', () => {
       expect(service.get('seen', 'chapter', 'ch1')).toBeUndefined();
     });
   });
+
+  describe('clone, snapshot and restore (vertical scroll view)', () => {
+    const defs: VariableDefinition[] = [
+      { id: 'coins', type: 'number', scope: 'global', default: 0 },
+      { id: 'met', type: 'boolean', scope: 'persistent', default: false },
+    ];
+
+    it('a clone has the same values and definitions, and its changes stay in it', () => {
+      service.setDefinitions(defs);
+      service.set('coins', 3, 'global');
+      const copy = service.clone();
+      expect(copy).not.toBe(service);
+      expect(copy.get('coins', 'global')).toBe(3);
+
+      copy.applyMutations([{ op: 'increment', var: 'coins', value: 2 }, { op: 'set', var: 'note', value: 'x' }]);
+      expect(copy.get('coins', 'global')).toBe(5);
+      expect(copy.createContext()['note']).toBe('x');
+      expect(service.get('coins', 'global')).toBe(3);
+      expect(service.createContext()['note']).toBeUndefined();
+
+      // Read-only rules come with the definitions.
+      copy.set('coins', 'many' as unknown as number, 'global');
+      expect(copy.get('coins', 'global')).toBe(5);
+    });
+
+    it('a clone never writes localStorage', () => {
+      service.setDefinitions(defs);
+      localStorage.clear();
+      const copy = service.clone();
+      copy.set('met', true, 'persistent');
+      expect(copy.get('met', 'persistent')).toBeTrue();
+      expect(localStorage.getItem('pw-variables-persistent')).toBeNull();
+      copy.resetScope('persistent');
+      expect(localStorage.getItem('pw-variables-persistent')).toBeNull();
+    });
+
+    it('a clone does not see later changes of the live store', () => {
+      service.setDefinitions(defs);
+      const copy = service.clone();
+      service.set('coins', 9, 'global');
+      expect(copy.get('coins', 'global')).toBe(0);
+    });
+
+    it('restore() puts a snapshot back, deep, and writes the persistent scope through', () => {
+      service.setDefinitions(defs);
+      service.applyMutations([{ op: 'append', var: 'path', value: 'a' }]);
+      const snap = service.snapshot();
+
+      service.applyMutations([{ op: 'append', var: 'path', value: 'b' }]);
+      service.set('met', true, 'persistent');
+      expect(service.createContext()['path']).toEqual(['a', 'b']);
+
+      service.restore(snap);
+      expect(service.createContext()['path']).toEqual(['a']);
+      expect(service.get('met', 'persistent')).toBeFalse();
+      expect(JSON.parse(localStorage.getItem('pw-variables-persistent') ?? '{}')).toEqual({ met: false });
+
+      // The snapshot is a copy: restoring did not hand out its arrays.
+      service.applyMutations([{ op: 'append', var: 'path', value: 'c' }]);
+      expect(snap.session['path']).toEqual(['a']);
+    });
+  });
 });

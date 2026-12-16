@@ -211,6 +211,7 @@ export type {
   DeepLinkTarget,
   PlayerState,
   ViewMode,
+  PlayerViewChange,
   ViewportState,
   PlayerPreferences,
   PaywallGate,

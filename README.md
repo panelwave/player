@@ -105,6 +105,8 @@ All configuration is passed as individual inputs on the shell component (see [Co
 ### ✅ View Modes
 - **Page View** - The work's authored pages, one page sequence per output format: `pageFormat: 'auto'` picks the format that suits the screen (phone → `mobile-portrait`, 4K → `bigscreen-landscape`, …) and re-picks on resize. A placement's `vx`/`vy`/`vw`/`vh` frame crops the panel's artwork on every screen size, and the artwork may extend past the page behind a fixed frame (format 1.13). Readers switch between page and panel view in the toolbar; `initialViewMode` picks the start
 - **Panel View** - Classic one-panel-at-a-time reading with transitions
+- **Balloon Size** (format 1.20) - Low-vision readers on tablets and larger make panel view's balloons Large (18 px lettering) or Extra large (26 px) in Settings or with the toolbar's Aa button; the choice keeps applying. Works set `settings.ui.balloonSizeDefault` / `showBalloonSizeToggle`; input `balloonSize` ([docs/BALLOON_SIZE.md](docs/BALLOON_SIZE.md))
+- **Vertical Scroll View** (format 1.20) - Phones (and tablets) read the work as one column of full-width panels, swiped up and down, pictures loading ahead, where the work's `mobile-portrait` / `tablet-portrait` preset sets `scrollView`. A first-visit sheet asks page or scroll; the choice is remembered. Choices, locks, gates and chapter ends become cards in the strip; sound and motion follow the panel the reader settles on. Inputs `scrollView`, `viewPrompt`, `initialViewMode: 'scroll'`, output `viewChange`; the strip loads as a lazy chunk ([docs/SCROLL_VIEW.md](docs/SCROLL_VIEW.md))
 - **Panel Borders** (format 1.14) - The line around every panel in page, panel and canvas view and in print: the work's `settings.typography.panel_border_style` (default black, 2, solid), overridden per panel by `Panel.border`. Styles `solid`, `dashed`, `dotted`, `double`, `rough` (hand-inked), `wavy` (dream) and `none`, plus a corner `radius`; thickness 0 = no border. Lengths are px of the page's format frame (A4 794 × 1123, …) and scale with the page; the line lies inside the frame (`pw-panel-border`, geometry synced from the CMS editor)
 - **Canvas View** - Infinite-canvas spatial mode (format 1.4): panels placed on a 2D stage, camera pan/zoom via `CanvasCameraService`, panel budget culling; select per work/chapter or force via the `viewModeOverride` input
 
@@ -528,6 +530,8 @@ protocol and the hosts: [docs/STAGE_MODE.md](docs/STAGE_MODE.md).
 - [API reference](docs/API.md) - Public exports of `@panelwave/player`
 - [Standalone package](docs/STANDALONE.md) - Self-hosting a work: package layout, boot rules, build guards
 - [Chapter embeds](docs/MULTI_CHAPTER_EMBED.md) - One player per chapter on a host page, `panelwave-embed.js` attributes, events and JS API
+- [Balloon size](docs/BALLOON_SIZE.md) - Large and extra large balloons for low-vision readers: where, how a balloon grows, the switch, work settings, hosts
+- [Vertical scroll view](docs/SCROLL_VIEW.md) - The phone strip: when it is offered, which view opens, inputs, hosts, analytics, accessibility, performance
 - [Stage mode](docs/STAGE_MODE.md) - Live readings: `pw-stage`, options, keys, preload, the presenter window and its protocol, `loadStage()`
 - [Embed bridge protocol](docs/EMBED_PROTOCOL.md) - postMessage protocol (v2) between an embedded player and its host
 - [Content widgets](docs/CONTENT_WIDGETS.md) - Download / audio / video / scroll text / iframe layers and the widget theme (`ui.theme`, `--pw-theme-*`)
@@ -592,6 +596,7 @@ The player renders **PanelWave manifest format 1.17** (the schema lives at `sche
 | 1.17 | Panel footnotes (`Panel.footnotes`) and the work's source list (`sources`): numbered marks on a balloon, at a point or in the panel corner, numbered through the chapter for the page format shown; the footnote sheet, the "Notes & sources" overview, the Footnotes toggle (`settings.ui.footnotesDefault`, `ui.controls.showFootnotesToggle`), `footnoteOpen` tracking; print renders draw the marks with `printOptions.footnotes: "show"`; balloon styles (`strokeStyle`, `fillFade`, `fillOpacity`); fonts the work declares (`font` catalog items, `assets.base.fontsBase`) | ✅ |
 | 1.18 | Sound effects (`sfx` layers: lettering fitted to its box from the work's SFX style sheet, `showAtMs` on the panel clock, a sound on the SFX bus) and static `rotation` for every layer kind; asset `attribution` on audio catalog items, shown in the "Sound credits" sheet (`showSoundCredits`) | ✅ |
 | 1.19 | Panel descriptions: `Panel.accessibility.alt` as the main image's alt text and the page-view tile's name; the spoken description (`accessibility.audioAssetId`, audio role `description`) before the panel's clock, the Describe-panels toggle (`settings.ui.descriptionsDefault`, `ui.controls.showDescriptionsToggle`) | ✅ |
+| 1.20 | Vertical scroll view (`FormatPreset.scrollView` / `scrollGap` / `startView`, `PanelFormatView.scrollGapBefore`, the `view_change` event); balloon size for low-vision readers (`settings.ui.balloonSizeDefault`, `showBalloonSizeToggle`) | ✅ |
 
 ---
 
@@ -649,7 +654,7 @@ prettier --write .
 
 ### Reader app
 
-`projects/reader` is the full-window reader behind read.panelwave.org: a small Angular app that fetches a manifest and mounts `<pw-player-shell>` (whose PanelWave icon, bottom right, opens the toolbar). In production a server injects `window.__PW_READER__ = {manifestUrl, embed, locale, mode}` into `index.html` (and renders `<title>` itself). Gating is the shell's own: `paywall.rules` and `"x-locked": true` stubs are evaluated for an anonymous reader, so paywall and age gates work as in the player. `mode: 'review'` (review links) cuts every paywall rule down to its age part before handing the manifest to the shell: purchase and subscription gates disappear, age gates stay (the age is never pre-verified). For local development use the query fallback:
+`projects/reader` is the full-window reader behind read.panelwave.org: a small Angular app that fetches a manifest and mounts `<pw-player-shell>` (whose PanelWave icon, bottom right, opens the toolbar). In production a server injects `window.__PW_READER__ = {manifestUrl, embed, locale, mode, view?}` into `index.html` (and renders `<title>` itself). Gating is the shell's own: `paywall.rules` and `"x-locked": true` stubs are evaluated for an anonymous reader, so paywall and age gates work as in the player. `mode: 'review'` (review links) cuts every paywall rule down to its age part before handing the manifest to the shell: purchase and subscription gates disappear, age gates stay (the age is never pre-verified). For local development use the query fallback:
 
 ```bash
 npx ng build player            # the reader imports the built library
@@ -961,7 +966,7 @@ constructor(private playerState: PlayerStateService) {
 | `initialChapterId` | `string` | — | Start at a specific chapter |
 | `initialPanelId` | `string` | — | Start at a specific panel (the chapter is looked up when `initialChapterId` is unset); opens in panel view |
 | `initialPageId` | `string` | — | Start at a page (e.g. from a `?page=` link) in page view; on a screen with another page format the page showing the same panels opens. Wins over `initialPanelId` |
-| `initialViewMode` | `'page' \| 'panel'` | page view when the work has pages | View to open in |
+| `initialViewMode` | `'page' \| 'panel' \| 'scroll'` | page view when the work has pages | View to open in; `scroll` where vertical scroll view is offered ([docs/SCROLL_VIEW.md](docs/SCROLL_VIEW.md#which-view-opens)) |
 | `shareUrl` | `string` | current address + position | Link the share dialog offers |
 | `autoplay` | `boolean` | `false` | Start auto-advancing (the reader's toolbar toggle takes over afterwards) |
 | `secondsPerPanel` | `number` | `5` | Autoplay time for panels without an authored `durationMs` (and the cover). Autoplay plays each panel for its `durationMs` from the CMS timeline until the reader picks a speed in the toolbar; then this value applies to every panel |
@@ -969,7 +974,10 @@ constructor(private playerState: PlayerStateService) {
 | `showCover` | `boolean` | `true` | Open on the work's cover (`meta.cover`, else `extras.cover`) when reading starts at the beginning; the cover also heads the thumbnail strip and the table of contents |
 | `reducedMotion` | `boolean` | `false` | Force reduced motion |
 | `showToolbar` | `boolean` | `false` | Show the bottom toolbar |
-| `viewModeOverride` | `'auto' \| 'panel' \| 'canvas'` | `'auto'` | Force panel or infinite-canvas view |
+| `viewModeOverride` | `'auto' \| 'panel' \| 'canvas' \| 'scroll'` | `'auto'` | Force panel, infinite-canvas or vertical scroll view (`scroll` also offers it) |
+| `balloonSize` | `'auto' \| 'normal' \| 'large' \| 'extra-large'` | `'auto'` | Balloon size for low-vision readers (format 1.20): panel view on tablets and larger; `auto` = the reader's choice, else the work's default; a fixed size hides the switch |
+| `scrollView` | `'auto' \| 'on' \| 'off'` | `'auto'` | Vertical scroll view: `auto` on phones and tablets where the work's preset offers it, `on` on any screen (previews, demos), `off` never. Embeds pass `off` unless the host asks for it |
+| `viewPrompt` | `boolean` | `true` | The first-visit sheet may ask a phone reader for page or scroll view; embeds pass `false` |
 | `chapterScope` | `string` | — | Play only this chapter (manifest `id` or CMS `chapterId`): no chapter jumps, ToC lists only it. For chapter embeds, see [docs/MULTI_CHAPTER_EMBED.md](docs/MULTI_CHAPTER_EMBED.md) |
 | `pauseAutoplayWhenHidden` | `boolean` | `true` | Suspend autoplay while the player is less than half on screen or its tab is hidden |
 | `imageCacheBudgetMb` | `number` | `100` | Decoded-image cache budget (lower it with several players on one page) |
@@ -985,7 +993,8 @@ And emits these outputs:
 | `ready` | `void` | Manifest loaded, player ready |
 | `panelChange` | `PlayerPanelChangeEvent`: `{ panel, chapter, panelId, previousPanelId? }` | Navigation to a new panel; `panelId` is its key in `chapter.panels`, `previousPanelId` the panel before it (unset for the first panel after a load) |
 | `chapterChange` | `Chapter` | Chapter boundary crossed |
-| `locationChange` | `PlayerLocation` | Reading position changed (cover, page, panel or canvas); keep it in the address bar with `locationUrl` so positions can be bookmarked and shared |
+| `locationChange` | `PlayerLocation` | Reading position changed (cover, page, panel, canvas or scroll); keep it in the address bar with `locationUrl` so positions can be bookmarked and shared |
+| `viewChange` | `PlayerViewChange`: `{ from, to, source }` | The view changed; `source` is `prompt` (first-visit sheet), `menu` (toolbar), `link` or `host` |
 | `localeChange` | `LocaleCode` | Language switched |
 | `variableChange` | `{ key, value }` | A story variable changed |
 | `navigationAttempt` | `{ direction, target?, blocked? }` | Any navigation attempt; `blocked: 'outside-scope'` when a jump left the `chapterScope` |

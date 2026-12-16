@@ -1,9 +1,10 @@
 <!-- Paywall Overlay -->
-<div class="paywall-overlay" [class.visible]="visible" tabindex="-1" (click)="onBackdropClick($event)" (keydown.escape)="$event.stopPropagation(); onDismiss()">
-  <div class="paywall-modal" role="dialog" aria-modal="true" [attr.aria-label]="getTitle()">
+<div class="paywall-overlay" [class.visible]="visible" [class.inline]="inline" tabindex="-1" (click)="onBackdropClick($event)" (keydown.escape)="onEscapeKey($event)">
+  <div class="paywall-modal" [attr.role]="inline ? 'region' : 'dialog'" [attr.aria-modal]="inline ? null : 'true'" [attr.aria-label]="getTitle()">
     <!-- Header -->
     <div class="paywall-header">
       <h2 class="paywall-title">{{ getTitle() }}</h2>
+      @if (!inline) {
       <button
         class="close-btn"
         type="button"
@@ -11,6 +12,7 @@
         (click)="onDismiss()">
         <pw-icon name="lucideX" />
       </button>
+      }
     </div>
 
     <!-- Content -->
@@ -86,7 +88,8 @@
         </button>
       }
 
-      <!-- Actions -->
+      <!-- Actions (not in place: there is nothing to go back from) -->
+      @if (!inline) {
       <div class="paywall-actions">
         @if (shownOptions.length === 0 && !(showLogin && inPlace)) {
           <button
@@ -105,6 +108,7 @@
           </button>
         }
       </div>
+      }
 
       <!-- Footer Info -->
       @if (inPlace) {

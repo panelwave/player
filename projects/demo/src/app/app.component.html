@@ -93,6 +93,9 @@
             [initialVariables]="initialVariables"
             [viewModeOverride]="viewModeOverride"
             [initialViewMode]="initialViewMode"
+            [scrollView]="shellScrollView"
+            [balloonSize]="balloonSize"
+            [viewPrompt]="!embedMode"
             [initialPageId]="start.pageId"
             [initialPanelId]="initialPanelId"
             [chapterScope]="chapterScope"
@@ -135,6 +138,10 @@
         (debugOverlayChange)="debugOverlay = $event"
         [stage]="!!stage"
         (stageChange)="setStage($event)"
+        [scroll]="devScroll"
+        (scrollChange)="setDevScroll($event)"
+        [balloonSize]="balloonSize"
+        (balloonSizeChange)="setDevBalloonSize($event)"
         (clearEvents)="events = []" />
     }
   </div>

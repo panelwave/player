@@ -9,10 +9,15 @@ import {
   PrintContextService,
   StageComponent,
   TrackingService,
+  parseBalloonSizeHostMode,
+  parseScrollViewHostMode,
+  type BalloonSizeHostMode,
   type EmbedOptions,
+  type LinkedView,
   type PanelWaveManifest,
   type PlayerLocation,
   type PurchaseUiPolicy,
+  type ScrollViewHostMode,
   type StageOptions,
 } from 'player';
 import {
@@ -27,6 +32,7 @@ import {
   panelIdFromSearch,
   planBoot,
   stageFromSearch,
+  viewSettings,
   type StandaloneConfig,
   type StandaloneWindow,
 } from './boot';
@@ -47,6 +53,10 @@ type State = 'loading' | 'ready' | 'missing' | 'error';
  * work is shown with `pw-stage`, offline as the rest of the package (its
  * chunk is part of main.js here). Leaving the stage (`Escape`) opens the
  * reader where the reading was.
+ *
+ * Vertical scroll view (`PANELWAVE_CONFIG.view / scrollView / viewPrompt`,
+ * `?view=scroll`): as in the reader app — the strip's chunk is part of the
+ * package, so it works offline too. In a frame it is off unless `view=scroll`.
  */
 @Component({
   selector: 'pws-root',
@@ -79,6 +89,15 @@ export class StandaloneComponent implements OnInit, OnDestroy {
   /** Embed protocol v4: purchase UI policy and host fullscreen. */
   readonly purchaseUi = signal<PurchaseUiPolicy>('in_place');
   readonly hostFullscreen = signal(false);
+  /** Vertical scroll view: the view to open in, the host mode, the first-visit sheet, `setOptions.viewMode`. */
+  readonly initialViewMode = signal<LinkedView | undefined>(undefined);
+  readonly scrollView = signal<ScrollViewHostMode>('auto');
+  readonly viewPrompt = signal(true);
+  readonly viewModeOverride = signal<'auto' | 'panel' | 'canvas' | 'scroll'>('auto');
+  /** Balloon size (format 1.20): `PANELWAVE_CONFIG.balloonSize`, then `setOptions`; `auto` = the reader's choice. */
+  readonly balloonSize = signal<BalloonSizeHostMode>('auto');
+  /** The host set `scrollView` itself: a later `viewMode` does not touch it. */
+  private scrollViewSet = false;
   /** Stage mode: the options of the reading; undefined = the reader. */
   readonly stage = signal<StageOptions | undefined>(undefined);
   /** Where the reading is (the reader opens there when the stage is left). */
@@ -137,6 +156,19 @@ export class StandaloneComponent implements OnInit, OnDestroy {
       this.purchaseUi.set(options.purchaseUi);
     }
     if (typeof options.hostFullscreen === 'boolean') this.hostFullscreen.set(options.hostFullscreen);
+    const scrollView = parseScrollViewHostMode(options.scrollView);
+    if (scrollView) {
+      this.scrollViewSet = true;
+      this.scrollView.set(scrollView);
+    }
+    const balloonSize = parseBalloonSizeHostMode(options.balloonSize);
+    if (balloonSize) this.balloonSize.set(balloonSize);
+    const viewMode = options.viewMode;
+    if (viewMode === 'auto' || viewMode === 'panel' || viewMode === 'canvas' || viewMode === 'scroll') {
+      // A host that asks for scroll view offers it (unless it switched it off itself).
+      if (viewMode === 'scroll' && !this.scrollViewSet && this.scrollView() === 'off') this.scrollView.set('auto');
+      this.viewModeOverride.set(viewMode);
+    }
   }
 
   private fetchPackage(): void {
@@ -174,6 +206,11 @@ export class StandaloneComponent implements OnInit, OnDestroy {
     if (embed.secondsPerPanel) this.secondsPerPanel.set(embed.secondsPerPanel);
     if (embed.embed && embed.chapter) this.imageCacheBudgetMb.set(32);
     if (embed.purchaseUi) this.purchaseUi.set(embed.purchaseUi);
+    const views = viewSettings(config, embed, this.pageId());
+    this.initialViewMode.set(views.initialViewMode);
+    this.scrollView.set(views.scrollView);
+    this.viewPrompt.set(views.viewPrompt);
+    if (config.balloonSize) this.balloonSize.set(config.balloonSize);
     // v4 privacy mode: decided before the shell opens its analytics session.
     if (embed.embed && embed.track === false) this.tracking.setSuppressed(true);
     const httpPage = window.location.protocol === 'http:' || window.location.protocol === 'https:';
