@@ -3,6 +3,9 @@
  * Styles for the ComicBalloon SVG-based speech bubble renderer.
  * Balloons are positioned absolutely within the container using
  * pixel coordinates computed from normalized shape data.
+ *
+ * The balloons are created imperatively (no _ngcontent attribute), so every
+ * rule for them goes through ::ng-deep, like the footnote marks.
  */
 
 :host {
@@ -25,45 +28,32 @@
   pointer-events: none;
 }
 
-/* Each balloon wrapper is positioned absolutely at the bubble's shape center */
-.speech-bubble-wrapper {
+/*
+ * Each balloon wrapper is positioned absolutely at the bubble's shape centre.
+ * Its box (the SVG with a long tail's reach and the stroke padding) takes no
+ * clicks: only the balloon as drawn does — body, tail, thought dots and the
+ * lettering — so a tap beside a tail reaches the balloon or artwork under it.
+ * A tapped balloon comes to the front (SpeechBubblesComponent.bringToFront,
+ * inline z-index); the others keep the stacking of the DOM order.
+ */
+:host ::ng-deep .speech-bubble-wrapper {
   position: absolute;
+  pointer-events: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:host ::ng-deep .speech-bubble-wrapper svg :is(path, circle) {
+  pointer-events: visible;
+  cursor: pointer;
+}
+
+:host ::ng-deep .speech-bubble-wrapper foreignObject > * {
   pointer-events: auto;
   cursor: pointer;
-  z-index: 10;
-  animation: bubbleAppear 0.3s ease-out;
 }
 
-.speech-bubble-wrapper:focus {
-  outline: 2px solid rgba(0, 120, 255, 0.6);
-  outline-offset: 4px;
-  border-radius: 4px;
-}
-
-.speech-bubble-wrapper:hover {
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.15));
-}
-
-/* The balloon container holds the ComicBalloon SVG */
-.balloon-container {
-  display: inline-block;
-  position: relative;
-}
-
-/* Ensure the SVG rendered by ComicBalloon displays correctly */
-.balloon-container :deep(.comic-balloon-svg) {
-  display: block;
-  overflow: visible;
-}
-
-/* Animation on appear */
-@keyframes bubbleAppear {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+/* A timed balloon waiting for its time (schema 1.10) takes no clicks. */
+:host ::ng-deep .speech-bubble-wrapper.pw-bubble-pending :is(path, circle),
+:host ::ng-deep .speech-bubble-wrapper.pw-bubble-pending foreignObject > * {
+  pointer-events: none;
 }
