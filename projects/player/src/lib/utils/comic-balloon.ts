@@ -12,6 +12,7 @@
  */
 
 import { thoughtTrailCircles } from './balloon-geometry';
+import { fillBalloonText, parseBalloonText } from './balloon-markup';
 import {
   BALLOON_STYLE_CONSTANTS, OutlinePoint, Polyline, SampledOutline,
   brushInk, circlePolyline, flattenPath, pointsToPath, polylineOrientation, roughAmplitude, roughen, sampleOutline, splitDashes,
@@ -294,7 +295,10 @@ export class ComicBalloon {
     `;
     // Text, never HTML: balloon text comes from the manifest (any author, any
     // translation) and must not create elements or run script in the page.
-    tempDiv.textContent = text;
+    // Marks (**bold**, *italic*, format 1.21) become spans in their face, in
+    // the measuring element too, so the size includes the wider bold letters.
+    const runs = parseBalloonText(text);
+    fillBalloonText(tempDiv, runs, this.options.fontFamily);
     document.body.appendChild(tempDiv);
 
     let extraPad = 0;
@@ -474,7 +478,7 @@ export class ComicBalloon {
       ${textStyle}
       color: ${this.options.textColor};
     `;
-    textDiv.textContent = text;
+    fillBalloonText(textDiv, runs, this.options.fontFamily);
 
     centerDiv.appendChild(textDiv);
     foreignObject.appendChild(centerDiv);

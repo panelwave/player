@@ -31,6 +31,7 @@ import type {
 } from '../../../types';
 import { ComicBalloon } from '../../../utils/comic-balloon';
 import type { TailOptions } from '../../../utils/comic-balloon';
+import { balloonFontSpecs } from '../../../utils/balloon-markup';
 import { DEFAULT_BALLOON_CONFIG, mergeBalloonConfig, balloonConfigToRenderOptions, balloonConfigToTailOptions, artworkLetteringScale } from '../../../utils/balloon-config';
 import { placeGrownBody, tailConfigToTip, tailTipToTailConfig } from '../../../utils/balloon-geometry';
 import { ManifestService } from '../../../services/manifest.service';
@@ -594,7 +595,8 @@ export class SpeechBubblesComponent implements OnChanges, AfterViewInit, OnDestr
       if (!text) continue;
 
       const config = this.resolveEffectiveConfig(bubble);
-      fontSpecs.add(`${config.fontSize}px ${config.fontFamily}`);
+      // The balloon face and the faces its **bold** / *italic* marks letter in.
+      for (const spec of balloonFontSpecs(text, config.fontFamily, config.fontSize)) fontSpecs.add(spec);
       const pos = this.computeBubblePosition(bubble);
 
       // Create wrapper div for positioning

@@ -26,7 +26,7 @@ const manifest = (): PanelWaveManifest =>
             speechBubbles: [
               { id: 'b2', characterId: 'anna', text: { 'en-US': "You're <b>late</b>." }, showAtMs: 800 },
               { id: 'b1', text: { 'en-US': 'Berlin,\n1929.' }, styleRef: 'box' },
-              { id: 'b3', characterId: 'kurt', text: { 'en-US': 'They followed me.' }, showAtMs: 800 },
+              { id: 'b3', characterId: 'kurt', text: { 'en-US': 'They **followed** *me*.' }, showAtMs: 800 },
               { id: 'b4', characterId: 'anna', text: { 'de-DE': 'Dann lauf!' }, styleRef: 'loud', showAtMs: 2000 },
               { id: 'b5', characterId: 'anna', text: { 'en-US': '   ' } },
             ],

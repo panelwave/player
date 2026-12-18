@@ -16,6 +16,7 @@ import { bubbleShowAtMs } from './bubble-timing-utils';
 import { sfxLayersOf, sfxShowAtMs, sfxText } from './sfx-utils';
 import { resolveLocalizedString } from './locale-utils';
 import { panelDescriptionText } from './panel-description-utils';
+import { stripBalloonMarkup } from './balloon-markup';
 import { pageReadingOrder, type StageStep } from './stage-steps';
 
 /** How a line is spoken, when the balloon says so. */
@@ -90,7 +91,8 @@ export function stagePanelScript(
   const timed: { at: number; rank: number; order: number; line: StageScriptLine }[] = [];
 
   (panel.speechBubbles ?? []).forEach((bubble, order) => {
-    const text = clean(localized(bubble.text, locale, fallback));
+    // Without the **bold** / *italic* marks (format 1.21): the script shows words, not lettering.
+    const text = clean(stripBalloonMarkup(localized(bubble.text, locale, fallback)));
     if (!text) return;
     const type = stageBalloonType(manifest, bubble);
     const caption = CAPTION_TYPES.has(type);

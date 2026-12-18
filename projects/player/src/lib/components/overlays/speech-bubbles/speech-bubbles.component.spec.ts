@@ -86,6 +86,35 @@ describe('SpeechBubblesComponent', () => {
     });
   });
 
+  describe('bold and italic marks (format 1.21)', () => {
+    it('letters **bold** in the bold cut without the marks and loads that face', () => {
+      component.containerWidth = 400;
+      component.containerHeight = 300;
+      (component as unknown as { initialized: boolean }).initialized = true;
+      const load = spyOn(document.fonts, 'load').and.returnValue(Promise.resolve([]));
+      spyOn(document.fonts, 'check').and.returnValue(false);
+      component.bubbles = [asBubble({
+        id: 'b1',
+        text: { 'en-US': 'Lebst du noch von **Luft** und *Tusche*?' },
+        shape: { x: 0.3, y: 0.3, w: 0.4, h: 0.3 },
+        balloonConfig: { fontFamily: "'Ames Regular', sans-serif", fontSize: 14 },
+      })];
+
+      component.renderAllBalloons();
+
+      const lettering = renderedWrappers()[0].querySelector('foreignObject div div') as HTMLElement;
+      expect(lettering.textContent).toBe('Lebst du noch von Luft und Tusche?');
+      const spans = Array.from(lettering.querySelectorAll('span'));
+      expect(spans.map((s) => [s.textContent, s.style.fontFamily])).toEqual([
+        ['Luft', '"Ames Bold Italic", sans-serif'],
+        ['Tusche', '"Ames Italic", sans-serif'],
+      ]);
+      const requested = load.calls.allArgs().map(([spec]) => spec);
+      expect(requested).toContain("14px 'Ames Bold Italic', sans-serif");
+      expect(requested).toContain("14px 'Ames Italic', sans-serif");
+    });
+  });
+
   describe('per-screen lettering (reading scale)', () => {
     beforeEach(() => {
       component.containerWidth = 400;
