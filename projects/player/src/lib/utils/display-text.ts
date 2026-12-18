@@ -781,9 +781,9 @@ function wordSegmenter(locale: string): SegmenterLike | null {
 // ── Words ─────────────────────────────────────────────────────────────────
 
 /** Spaces a line may break at (not the no-break spaces U+00A0, U+2007, U+202F). */
-const BREAK_SPACE = /[ \t  -  -  　]/;
+const BREAK_SPACE = /[ \t\u1680\u2000-\u2006\u2008-\u200A\u205F\u3000]/;
 const WORDISH = /[\p{L}\p{N}]/u;
-const SOFT_HYPHEN = '­';
+const SOFT_HYPHEN = '\u00AD';
 /** Characters a line never starts with. */
 const CLOSING = new Set(Array.from(
   ')]}»›”’.,;:!?…‥、。，．：；！？・ーヽヾゝゞ々〻' +
@@ -993,8 +993,7 @@ function prepareRole(
 
   const paragraphs = lines.map((frags) => {
     const s = frags.map((f) => f.text).join('');
-    const faceAt: DisplayFace[] = [];
-    for (const f of frags) for (let k = 0; k < f.text.length; k++) faceAt.push(f.face);
+    const faceAt: DisplayFace[] = frags.flatMap((f) => new Array<DisplayFace>(f.text.length).fill(f.face));
     const words: Word[] = [];
     for (const range of segmentLine(s, locale, marks[0])) {
       const pieces: Piece[] = [];
