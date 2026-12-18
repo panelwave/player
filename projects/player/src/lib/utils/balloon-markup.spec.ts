@@ -5,10 +5,12 @@ import {
   BalloonRun,
   balloonFontSpecs,
   balloonMarkPairs,
+  clearRegisteredFontFamilies,
   emphasisFace,
   fillBalloonText,
   hasBalloonMarks,
   parseBalloonText,
+  registerFontFamilies,
   stripBalloonMarkup,
 } from './balloon-markup';
 
@@ -159,6 +161,39 @@ describe('balloon-markup', () => {
     it('matches the Ames names without quotes and in any case', () => {
       expect(emphasisFace('ames italic', true, false).family).toBe("'Ames Bold Italic'");
       expect(emphasisFace('"Ames Regular"', false, true).family).toBe("'Ames Italic'");
+    });
+
+    describe('sibling cuts (registerFontFamilies)', () => {
+      const BASKERVILLE = "'Libre Baskerville', Georgia, serif";
+      afterEach(() => clearRegisteredFontFamilies());
+
+      it('uses a registered cut family instead of synthesizing it, keeping the fallbacks', () => {
+        registerFontFamilies(['Libre Baskerville', "'Libre Baskerville Italic', serif", 'Libre Baskerville Bold']);
+        expect(emphasisFace(BASKERVILLE, false, true)).toEqual({ family: "'Libre Baskerville Italic', Georgia, serif", weight: 'normal', style: 'normal' });
+        expect(emphasisFace(BASKERVILLE, true, false)).toEqual({ family: "'Libre Baskerville Bold', Georgia, serif", weight: 'normal', style: 'normal' });
+      });
+
+      it('bold italic: the exact cut, else the bold cut slanted, else the italic cut emboldened', () => {
+        registerFontFamilies(['Libre Baskerville Bold']);
+        expect(emphasisFace(BASKERVILLE, true, true)).toEqual({ family: "'Libre Baskerville Bold', Georgia, serif", weight: 'normal', style: 'italic' });
+        registerFontFamilies(['Libre Baskerville Bold Italic']);
+        expect(emphasisFace(BASKERVILLE, true, true).family).toBe("'Libre Baskerville Bold Italic', Georgia, serif");
+        clearRegisteredFontFamilies();
+        registerFontFamilies(['libre baskerville italic']);
+        expect(emphasisFace(BASKERVILLE, true, true)).toEqual({ family: "'Libre Baskerville Italic', Georgia, serif", weight: 'bold', style: 'normal' });
+      });
+
+      it('starts from a cut: bold in an italic family takes the bold italic cut', () => {
+        registerFontFamilies(['EB Garamond Bold Italic']);
+        expect(emphasisFace("'EB Garamond Italic', serif", true, false)).toEqual({ family: "'EB Garamond Bold Italic', serif", weight: 'normal', style: 'normal' });
+        expect(emphasisFace("'EB Garamond Regular'", true, true).family).toBe("'EB Garamond Bold Italic'");
+      });
+
+      it('without a registered sibling: synthesized as before; the Ames rules come first', () => {
+        registerFontFamilies(['Comic Neue Light', 'Ames Italic Bold']);
+        expect(emphasisFace("'Comic Neue', sans-serif", true, false)).toEqual({ family: "'Comic Neue', sans-serif", weight: 'bold', style: 'normal' });
+        expect(emphasisFace(AMES, true, false).family).toBe("'Ames Bold Italic', 'Comic Neue', sans-serif");
+      });
     });
   });
 

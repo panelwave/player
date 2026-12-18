@@ -223,11 +223,71 @@ function splitFamily(fontFamily: string): { name: string; rest: string } {
   return { name: (match[1] ?? match[2] ?? match[3] ?? '').trim(), rest: (match[4] ?? '').trim() };
 }
 
+/** Families the host registered (the work's font catalog, the platform library), lower-cased. */
+const registeredFamilies = new Set<string>();
+
+/**
+ * Tell the marks which font families exist, so emphasisFace can pick a
+ * sibling cut (T12 of docs/improvements/text-panels.md): a library registers
+ * every cut as a family of its own (*Libre Baskerville*, *Libre Baskerville
+ * Italic*, *Libre Baskerville Bold*), and with the italic registered,
+ * `*text*` in Libre Baskerville is set in that family instead of a
+ * synthesized slant. Accepts family names or CSS family lists (the first
+ * family counts).
+ */
+export function registerFontFamilies(names: Iterable<string>): void {
+  for (const value of names) {
+    const name = splitFamily(value || '').name.toLowerCase();
+    if (name) registeredFamilies.add(name);
+  }
+}
+
+/** Forget every registered family (another work is opened). */
+export function clearRegisteredFontFamilies(): void {
+  registeredFamilies.clear();
+}
+
+/** A family name split into its base and the cut its name says (*X Bold Italic* → X, bold, italic). */
+const CUT_SUFFIX = /^(.*?)\s+(bold\s+italic|bold|italic|regular)$/i;
+
+/**
+ * The registered sibling family for bold and/or italic text in `name`:
+ * first the exact cut (X Bold Italic), then for bold italic the bold cut with
+ * a synthesized slant, then the italic cut with synthesized weight. Null when
+ * none is registered.
+ */
+function siblingCut(name: string, bold: boolean, italic: boolean): BalloonFace | null {
+  if (!registeredFamilies.size) return null;
+  const match = CUT_SUFFIX.exec(name);
+  const base = match ? match[1] : name;
+  const cut = (match?.[2] ?? '').toLowerCase();
+  const hasBold = cut.startsWith('bold');
+  const hasItalic = cut.endsWith('italic');
+  const wantBold = hasBold || bold;
+  const wantItalic = hasItalic || italic;
+  if (wantBold === hasBold && wantItalic === hasItalic) return null;
+  const named = (b: boolean, i: boolean) => base + (b && i ? ' Bold Italic' : b ? ' Bold' : i ? ' Italic' : '');
+  const candidates: [boolean, boolean][] = [[wantBold, wantItalic]];
+  if (wantBold && wantItalic) candidates.push([true, false], [false, true]);
+  for (const [b, i] of candidates) {
+    const family = named(b, i);
+    if (family.toLowerCase() === name.toLowerCase() || !registeredFamilies.has(family.toLowerCase())) continue;
+    return {
+      family: `'${family.replace(/'/g, '')}'`,
+      weight: wantBold && !b ? 'bold' : 'normal',
+      style: wantItalic && !i ? 'italic' : 'normal',
+    };
+  }
+  return null;
+}
+
 /**
  * The face a run is lettered in on a balloon in `fontFamily`:
  * - Ames Italic: bold → Ames Bold Italic; italic changes nothing (the font is italic).
  * - Ames Regular: bold (and bold italic) → Ames Bold Italic, italic → Ames Italic.
  * - Ames Bold Italic: unchanged.
+ * - A family with a registered sibling cut (registerFontFamilies): that
+ *   family — *X Italic*, *X Bold*, *X Bold Italic*.
  * - Any other family: `font-weight: bold` / `font-style: italic` (the
  *   browser synthesizes a cut the family lacks), except italic on a family
  *   named …Italic / …Oblique and bold on one named …Bold / …Black / …Heavy.
@@ -245,6 +305,10 @@ export function emphasisFace(fontFamily: string, bold: boolean, italic: boolean)
     return { family: italic ? withRest(AMES_ITALIC) : fontFamily, weight: 'normal', style: 'normal' };
   }
   if (key === 'ames bold italic') return { family: fontFamily, weight: 'normal', style: 'normal' };
+  if (bold || italic) {
+    const sibling = siblingCut(name, bold, italic);
+    if (sibling) return { ...sibling, family: withRest(sibling.family) };
+  }
   return {
     family: fontFamily,
     weight: bold && !/bold|black|heavy/i.test(name) ? 'bold' : 'normal',
