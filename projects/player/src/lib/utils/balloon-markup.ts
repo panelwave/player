@@ -7,9 +7,12 @@
  * `\\` a literal backslash.
  *
  * MASTER COPY: panelwave-cms/apps/cms-frontend/src/app/core/utils/balloon-markup.ts.
- * The player (projects/player/src/lib/utils) keeps a synced copy — run
+ * The player (projects/player/src/lib/utils) and the export worker
+ * (apps/worker-export/src/generators/vendor) keep synced copies — run
  * `npm run sync:balloon` in panelwave-cms — so the editor canvas, the editor's
- * measurement, every reader and every export letter the same faces.
+ * measurement, every reader and every export letter the same faces, and a
+ * player package lists the font files of those faces. No DOM typings: the
+ * worker compiles without them.
  *
  * Rules:
  * - An opening mark is followed by a non-space, a closing mark is preceded by
@@ -274,12 +277,31 @@ export function balloonFontSpecs(text: string | null | undefined, fontFamily: st
   return specs;
 }
 
+/** The members of a `<span>` that fillBalloonText sets (an HTMLSpanElement). */
+export interface BalloonTextSpan {
+  textContent: string | null;
+  style: { fontFamily: string; fontWeight: string; fontStyle: string };
+}
+
+/**
+ * The element fillBalloonText letters into: an HTMLElement, described by the
+ * few members it uses so this module needs no DOM typings.
+ */
+export interface BalloonTextElement {
+  textContent: string | null;
+  readonly ownerDocument: {
+    createTextNode(data: string): object;
+    createElement(tagName: 'span'): BalloonTextSpan;
+  };
+  appendChild(node: object): unknown;
+}
+
 /**
  * Letter runs into an element: text nodes, and a `<span>` with the face of
  * each emphasized run — built with createElement / textContent, never HTML.
  * Without emphasis the element gets one text node.
  */
-export function fillBalloonText(el: HTMLElement, runs: readonly BalloonRun[], fontFamily: string): void {
+export function fillBalloonText(el: BalloonTextElement, runs: readonly BalloonRun[], fontFamily: string): void {
   if (!runs.some((run) => run.bold || run.italic)) {
     el.textContent = runs.map((run) => run.text).join('');
     return;
