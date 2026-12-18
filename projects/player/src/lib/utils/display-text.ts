@@ -202,7 +202,7 @@ function roleDefaults(
 /** The format defaults (schema `DisplayStyle`, role table in `roles`). */
 export const DEFAULT_DISPLAY_STYLE: Readonly<ResolvedDisplayStyle> = Object.freeze({
   headingFont: "'Anton', 'Arial Narrow', sans-serif",
-  textFont: "'Libre Baskerville', Georgia, serif",
+  textFont: "'Crimson Text', Georgia, serif",
   ink: '#111111',
   ground: '#FFFFFF',
   accent: '#C8102E',
@@ -467,7 +467,8 @@ export type DisplayPlaceholder = (typeof DISPLAY_PLACEHOLDERS)[number];
 /**
  * What placeholders become. A value that is `undefined` is unknown in the
  * host's context: its placeholder stays as typed. `chapterNumber: null` is a
- * chapter that is not numbered: its number placeholders become nothing.
+ * chapter that is not numbered: its number placeholders become nothing, and
+ * `displayBlocks` leaves out every role that names one.
  */
 export interface DisplayPlaceholderValues {
   /** The chapter's position among the work's numbered chapters, from 1; `null` = not numbered. */
@@ -598,9 +599,18 @@ function plainOf(text: string): string {
 }
 
 /**
+ * A role that names the chapter's number has nothing to say in a chapter that
+ * is not numbered: *Chapter {chapter.number}* of a prologue would read
+ * *Chapter*. Such a role is left out whole.
+ */
+function dropsWithoutNumber(raw: string, values: DisplayPlaceholderValues): boolean {
+  return values.chapterNumber === null && displayPlaceholdersIn(raw).known.some((name) => name.startsWith('chapter.number'));
+}
+
+/**
  * The blocks to set: the roles in stacking order with placeholders resolved;
- * a role without text in the language shown is left out (so is a kicker that
- * only held the number of a chapter that is not numbered).
+ * a role without text in the language shown is left out, and so is a role
+ * that names the number of a chapter that is not numbered.
  */
 export function displayBlocks(
   texts: DisplayTexts,
@@ -610,7 +620,7 @@ export function displayBlocks(
   const out: DisplayBlock[] = [];
   for (const role of displayFullOrder(style.order)) {
     const raw = texts[role];
-    if (typeof raw !== 'string') continue;
+    if (typeof raw !== 'string' || dropsWithoutNumber(raw, values)) continue;
     const text = resolveDisplayPlaceholders(raw.replace(/\r\n?/g, '\n'), values);
     if (plainOf(text)) out.push({ role, text });
   }
@@ -640,7 +650,7 @@ export function displaySpokenText(
   for (const role of displayFullOrder(style.order)) {
     if (role === 'number') continue;
     const raw = texts[role];
-    if (typeof raw !== 'string') continue;
+    if (typeof raw !== 'string' || dropsWithoutNumber(raw, values)) continue;
     const plain = plainOf(resolveDisplayPlaceholders(raw, values, { spoken: true }));
     if (!plain) continue;
     if (SENTENCE_END.test(plain)) parts.push(plain);
@@ -1105,17 +1115,28 @@ function balancedBreaks(words: readonly Word[], cap: number, from = 0, to = word
   return greedyBreaks(words, hi, from, to);
 }
 
-/** First fit, but a lone last word is avoided: a short last line is re-broken evenly with the line before. */
+/**
+ * First fit, but a short last line (under PRETTY_LAST_LINE of the measure)
+ * takes words from the line before — one at a time and only as many as it
+ * needs, never so many that the line before becomes the shorter one or keeps
+ * a single word. Re-breaking the last two lines evenly would leave a short
+ * line in the middle of the rag.
+ */
 function prettyBreaks(words: readonly Word[], cap: number): Breaks {
   const breaks = greedyBreaks(words, cap);
   const n = breaks.ends.length;
   if (n < 2 || breaks.overflow || breaks.widths[n - 1] >= cap * PRETTY_LAST_LINE) return breaks;
-  const start = n > 2 ? breaks.ends[n - 3] : 0;
-  const tail = balancedBreaks(words, cap, start, words.length);
-  if (tail.ends.length !== 2 || tail.overflow) return breaks;
+  const lineStart = n > 2 ? breaks.ends[n - 3] : 0;
+  let split = breaks.ends[n - 2];
+  while (split - lineStart > 2 && lineWidth(words, split, words.length) < cap * PRETTY_LAST_LINE) {
+    const last = lineWidth(words, split - 1, words.length);
+    if (!fitsWithin(last, cap) || lineWidth(words, lineStart, split - 1) < last) break;
+    split--;
+  }
+  if (split === breaks.ends[n - 2]) return breaks;
   return {
-    ends: [...breaks.ends.slice(0, n - 2), ...tail.ends],
-    widths: [...breaks.widths.slice(0, n - 2), ...tail.widths],
+    ends: [...breaks.ends.slice(0, n - 2), split, words.length],
+    widths: [...breaks.widths.slice(0, n - 2), lineWidth(words, lineStart, split), lineWidth(words, split, words.length)],
     overflow: false,
   };
 }

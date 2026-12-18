@@ -193,6 +193,18 @@ describe('display-text engine', () => {
       expect(blocks).toEqual([{ role: 'title', text: 'Prologue' }]);
       expect(displayBlocks({ kicker: 'Part\r\ntwo', title: 'X' }, resolveDisplayStyle()).map((b) => b.text)).toEqual(['Part\ntwo', 'X']);
     });
+
+    it('a role with a number placeholder is left out whole in a chapter that is not numbered (no lonely "Chapter")', () => {
+      const texts: DisplayTexts = { kicker: 'Chapter {chapter.number}', title: '{chapter.title}', number: '{chapter.number:00}' };
+      const style = resolveDisplayStyle();
+      expect(displayBlocks(texts, style, { chapterNumber: null, chapterTitle: 'Prologue' })).toEqual([{ role: 'title', text: 'Prologue' }]);
+      expect(displaySpokenText(texts, style, { chapterNumber: null, chapterTitle: 'Prologue' })).toBe('Prologue.');
+      // Numbered, or the number not known in this context: kept.
+      expect(displayBlocks(texts, style, { chapterNumber: 2, chapterTitle: 'Storm' }).map((b) => b.text)).toEqual(['Chapter 2', 'Storm', '02']);
+      expect(displayBlocks(texts, style, {}).map((b) => b.role)).toEqual(['kicker', 'title', 'number']);
+      // An escaped brace is not a placeholder.
+      expect(displayBlocks({ kicker: 'Chapter \\{chapter.number}' }, style, { chapterNumber: null }).map((b) => b.text)).toEqual(['Chapter {chapter.number}']);
+    });
   });
 
   describe('spoken and plain text', () => {
@@ -248,6 +260,13 @@ describe('display-text engine', () => {
       const style: DisplayStyle = { maxUnit: 0.1, roles: { body: { size: 1, measure: 1 } } };
       expect(linesOf(lay({ body: Array(5).fill('aaa').join(' ') }, { style }), 'body')).toEqual(['aaa aaa aaa', 'aaa aaa']);
       expect(linesOf(lay({ body: Array(7).fill('aaa').join(' ') }, { style }), 'body')).toEqual(['aaa aaa aaa aaa', 'aaa aaa aaa']);
+    });
+
+    it('pretty moves only the words the last line needs: the line before keeps its length', () => {
+      const style: DisplayStyle = { maxUnit: 0.1, roles: { body: { size: 1, measure: 1 } } };
+      // First fit: five words, then one alone. Even lines (3 + 3) would leave a gap in the rag of a longer text.
+      expect(linesOf(lay({ body: Array(6).fill('aa').join(' ') }, { style }), 'body')).toEqual(['aa aa aa aa', 'aa aa']);
+      expect(linesOf(lay({ body: `aaaaaaaaaaaaa ${Array(6).fill('aa').join(' ')}` }, { style }), 'body')).toEqual(['aaaaaaaaaaaaa', 'aa aa aa aa', 'aa aa']);
     });
 
     it('fit: every line scaled to the full measure, within 0.6 – 2.2 of the role size', () => {

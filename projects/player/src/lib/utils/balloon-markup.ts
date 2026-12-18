@@ -229,9 +229,9 @@ const registeredFamilies = new Set<string>();
 /**
  * Tell the marks which font families exist, so emphasisFace can pick a
  * sibling cut (T12 of docs/improvements/text-panels.md): a library registers
- * every cut as a family of its own (*Libre Baskerville*, *Libre Baskerville
- * Italic*, *Libre Baskerville Bold*), and with the italic registered,
- * `*text*` in Libre Baskerville is set in that family instead of a
+ * every cut as a family of its own (*Crimson Text*, *Crimson Text
+ * Italic*, *Crimson Text Bold*), and with the italic registered,
+ * `*text*` in Crimson Text is set in that family instead of a
  * synthesized slant. Accepts family names or CSS family lists (the first
  * family counts).
  */
