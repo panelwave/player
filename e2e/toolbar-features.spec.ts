@@ -96,6 +96,24 @@ test.describe('toolbar features', () => {
     });
   }
 
+  test('the toolbar settles at 1100 px: its labels do not flicker between two fit steps', async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await openPlayer(page);
+    const container = page.locator('pw-toolbar .toolbar-container');
+    await expect(container).toHaveClass(/visible/);
+    await page.waitForTimeout(600);
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      seen.add(await container.evaluate((el) => {
+        const button = el.querySelector('button[aria-label="Select language"]')!.getBoundingClientRect();
+        const steps = Array.from(el.classList).filter((c) => c.startsWith('fit-')).join(' ');
+        return `${steps} | ${Math.round(button.left)}/${Math.round(button.width)}`;
+      }));
+      await page.waitForTimeout(100);
+    }
+    expect([...seen]).toHaveLength(1);
+  });
+
   test('on a phone the close button stays pinned while the icon bar scrolls', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openPlayer(page);

@@ -26,7 +26,6 @@ import {
 test.describe('text panels on a desktop screen (format 1.22)', () => {
   test('panel view: the screen is the box; placeholders and a language switch', async ({ page }) => {
     // Not 16:9, so the box the block is set for cannot match the default by chance.
-    // (At 1100 px wide the toolbar's labels flicker on and off, for every work.)
     await page.setViewportSize({ width: 1200, height: 1000 });
     await expectPanelView(page);
   });

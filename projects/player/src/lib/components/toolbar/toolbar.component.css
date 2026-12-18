@@ -115,7 +115,11 @@
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  /* Never `all`, never a size: ToolbarComponent.fit() measures right after it
+     changes the fit classes, and an animated padding or min-width made it
+     measure halfway, re-fit when the animation ended, and flicker between
+     two steps for good at some widths (e.g. 1100 px). */
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -360,7 +364,8 @@ a.toolbar-btn {
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 4px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  /* Not `all`: see .toolbar-btn. */
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .control-btn:hover {

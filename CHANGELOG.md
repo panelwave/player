@@ -48,6 +48,12 @@ semver. The reader-facing product changelog lives on the docs site
 
 ### Fixed
 
+- **The toolbar no longer flickers at some widths.** Its buttons animated
+  every property, padding and minimum width included, so the fit steps
+  (labels shown or icons only) were measured halfway through the animation;
+  when it ended the toolbar fitted again, and at some widths (1100 px with
+  the demo work) it switched between two steps for good, several times a
+  second. The buttons now animate only colour, border, position and opacity.
 - **The library is in the entry file again.** In 2.13.0 the stage-mode
   script imported `stripBalloonMarkup`, which the public API did not export,
   so the bundler moved the whole library into a shared chunk behind a
