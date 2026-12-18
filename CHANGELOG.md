@@ -7,6 +7,18 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Security
+
+- **Balloon text is lettered as text, never as HTML.** The balloon engine
+  put a balloon's text into its measuring and lettering elements with
+  `innerHTML`, so markup in a manifest's balloon text created elements and
+  could run script in the reader. Both elements now get the text through
+  `textContent`: `<`, `>` and `&` letter as typed. A balloon that used `<b>`
+  or `<i>` for emphasis now shows the tags; the `**bold**` / `*italic*` marks
+  of format 1.21 (next minor release) take their place.
+
+## [2.12.0] — 2026-12-16
+
 ### Added
 
 - **Vertical scroll view (format 1.20).** Phones read a work the webcomic
