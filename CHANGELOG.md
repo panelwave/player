@@ -7,6 +7,60 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Added
+
+- **Text panels (format 1.22).** A `displayText` layer is a text block:
+  chapter headings, part dividers, quotes, intertitles, dedications and end
+  titles set as strong typography. Its words come by role (kicker, title,
+  subtitle, body, attribution, number) and are fitted to the box; the
+  style cascades from the format default through
+  `settings.typography.display_style` and `displayStyles[styleRef]` to the
+  layer's `style`. A panel whose only layer is a text block without a box is
+  a text panel: it takes its box from the view (the screen in panel view,
+  the frame in page view and print, the strip width × `stripHeight` in the
+  vertical scroll view, the placement in canvas view) and is set again when
+  that box changes. Placeholders `{chapter.number}` (`:roman`, `:00`),
+  `{chapter.title}` and `{work.title}` resolve per language; chapters with
+  `numbered: false` are not counted. Screen readers get the words as a
+  heading, a blockquote or paragraphs next to the drawing. An optional quiet
+  entrance (`enter`: fade, rise, lines) brings the words in when the panel
+  is shown; reduced motion, print and stills show the end state. The scroll
+  view draws no divider of its own before a chapter that opens with its
+  heading; the stage-mode script reads the words; the table of contents and
+  the thumbnail strip show a text panel as a tile of its ground and words.
+  The engine (`utils/display-text.ts`) is synced from the CMS editor. See the
+  README section *Text panels*.
+  - **Loaded on demand:** the engine and its host are a chunk of their own
+    (`fesm2022/panelwave-player-display-text-lettering-<hash>.mjs`, 13.2 KB
+    minified + gzipped as the size check measures it, 11.5 KB in an Angular
+    app's build). A work without text blocks never requests it; print
+    renders wait for it. The entry file grows by 3.3 KB to 224 KB.
+  - **New exports:** `DisplayTextLayerComponent`, `DISPLAY_TEXT_WAITING_CLASS`,
+    the text panel helpers of `utils/text-panel.ts` (`isTextPanel`,
+    `textPanelLayer`, `textPanelStripHeight`, `displayTextsFor`,
+    `displayPlaceholderValues`, `textBlockLines`, `textPanelTile`, …), the
+    text block types, `PanelEntranceState`, and from the balloon markup
+    `parseBalloonText`, `stripBalloonMarkup`, `emphasisFace` and
+    `balloonFontSpec`.
+- **Demo:** a "Text Panels" work (`assets/text-panels-manifest.json`) with a
+  dedication in a chapter that is not numbered, two chapter headings, a quote
+  and an intertitle.
+
+### Fixed
+
+- **The library is in the entry file again.** In 2.13.0 the stage-mode
+  script imported `stripBalloonMarkup`, which the public API did not export,
+  so the bundler moved the whole library into a shared chunk behind a
+  re-exporting `panelwave-player.mjs`. It worked, but the size check could
+  not measure the entry. `stripBalloonMarkup` is exported now.
+
+### Changed
+
+- **Entry size budget 228 KB** (from 212 KB, owner decision 2026-12-18). The
+  entry measured 219 KB in 2.12.0 (vertical scroll view) and 221 KB in 2.13.0
+  (balloon marks), both released without the check; text panels bring it to
+  224 KB.
+
 ## [2.13.0] — 2026-12-18
 
 ### Added

@@ -325,6 +325,11 @@ export class AppComponent implements OnInit, OnDestroy {
       label: 'Footnotes',
       url: 'assets/footnotes-manifest.json',
     },
+    {
+      id: 'text-panels',
+      label: 'Text Panels',
+      url: 'assets/text-panels-manifest.json',
+    },
   ];
 
   activeDemo = 'sample';

@@ -6,8 +6,9 @@
  * order the player's voices use — each with its speaker (the character behind
  * `characterId`) and a manner word for whisper, shout and thought balloons;
  * caption boxes as captions; sound effects as stage directions at their
- * time. A page step reads the page's panels in reading order. Text in the
- * stage locale, with the work's default locale behind it.
+ * time; the words of text blocks (format 1.22) first, one line per role. A
+ * page step reads the page's panels in reading order. Text in the stage
+ * locale, with the work's default locale behind it.
  *
  * Pure; part of the stage chunk.
  */
@@ -17,14 +18,16 @@ import { sfxLayersOf, sfxShowAtMs, sfxText } from './sfx-utils';
 import { resolveLocalizedString } from './locale-utils';
 import { panelDescriptionText } from './panel-description-utils';
 import { stripBalloonMarkup } from './balloon-markup';
+import { displayTextLayersOf, textBlockLines } from './text-panel';
 import { pageReadingOrder, type StageStep } from './stage-steps';
 
 /** How a line is spoken, when the balloon says so. */
 export type StageManner = 'whispers' | 'shouts' | 'thinks';
 
 export interface StageScriptLine {
-  kind: 'speech' | 'caption' | 'sfx';
-  /** The speaking character's name ('' when the balloon names none, and for captions and sound effects). */
+  /** `text`: a line of a text block (format 1.22) — a chapter heading, a quote. */
+  kind: 'speech' | 'caption' | 'sfx' | 'text';
+  /** The speaking character's name ('' when the balloon names none, and for captions, sound effects and text blocks). */
   speaker: string;
   manner: StageManner | null;
   text: string;
@@ -89,6 +92,18 @@ export function stagePanelScript(
   const fallback = manifest?.meta?.default_locale ?? locale;
   const characters = manifest?.meta?.characters ?? [];
   const timed: { at: number; rank: number; order: number; line: StageScriptLine }[] = [];
+
+  // Text blocks stay on the screen (they are layers); their words come first, before the balloons.
+  const blocks = displayTextLayersOf(panel);
+  if (blocks.length) {
+    const chapterId = manifest?.chapters?.find((chapter) => !!chapter.panels?.[panelId])?.id ?? null;
+    let order = 0;
+    for (const layer of blocks) {
+      for (const text of textBlockLines(layer, manifest, chapterId, locale, stripBalloonMarkup)) {
+        timed.push({ at: -1, rank: -1, order: order++, line: { kind: 'text', speaker: '', manner: null, text, panelId } });
+      }
+    }
+  }
 
   (panel.speechBubbles ?? []).forEach((bubble, order) => {
     // Without the **bold** / *italic* marks (format 1.21): the script shows words, not lettering.

@@ -283,6 +283,24 @@ describe('ScrollViewController', () => {
     expect(controller.width).toBe(800);
   });
 
+  it('lays out a text panel (format 1.22) at the strip width × its stripHeight, not estimated', () => {
+    const text = (id: string, stripHeight?: number): Panel =>
+      ({ id, layers: [{ id: `${id}-tb`, kind: 'displayText', texts: { title: { 'en-US': 'Snow' } }, ...(stripHeight ? { stripHeight } : {}) }] }) as unknown as Panel;
+    const c = {
+      id: 'c1',
+      title: { 'en-US': 'c1' },
+      panels: { t1: text('t1', 1.5), t2: text('t2'), p1: panel('p1') },
+      graph: { entry: 't1', edges: [{ from: 't1', to: 't2' }, { from: 't2', to: 'p1' }] },
+    } as unknown as Chapter;
+    const controller = create([c]);
+    controller.fill(0, VH);
+    expect(controller.layout.heightOf(0)).toBeCloseTo(W * 1.5);
+    expect(controller.geometryOf(0)?.estimated).toBeFalse();
+    expect(controller.geometryOf(0)?.panel?.boxWidth).toBe(W);
+    expect(controller.geometryOf(0)?.panel?.windowX).toBe(0);
+    expect(controller.layout.heightOf(1)).toBeCloseTo(W);
+  });
+
   it('lays out a panel without dimensions at 16:9 and corrects it from the loaded image', () => {
     const controller = create([linear('c1', 'p', 30, false)]);
     controller.fill(0, VH);

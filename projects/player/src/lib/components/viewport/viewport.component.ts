@@ -47,6 +47,7 @@ import { warmSfxFonts } from '../../utils/sfx-loader';
 import { pageAspectRatio } from '../../utils/page-format-utils';
 import { resolvePageBackground } from '../../utils/page-background';
 import { panelArtworkAspect } from '../../utils/layer-reference';
+import { isTextPanel } from '../../utils/text-panel';
 import { framesBounds, placementBoxStyle, placementCrop, placementFrame, type BoxStyle, type FrameRect } from '../../utils/placement-frame';
 import { artworkLetteringScale, pageLetteringScale, pageMinLetteringPx as minLetteringFor } from '../../utils/balloon-config';
 import { PanelBorderComponent } from '../panel-border/panel-border.component';
@@ -519,10 +520,33 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
    * Aspect ratio (w / h) of the current panel's artwork: its background
    * image's largest variant, else the first image or video asset with known
    * dimensions, else 16:9 — the same reference the CMS editor sizes its
-   * panel-view content rect from.
+   * panel-view content rect from. A text panel (format 1.22) has the aspect
+   * of the box it is shown in.
    */
   get panelAspect(): number {
-    return panelArtworkAspect(this.panel?.layers ?? [], (id) => this.manifestService.getAsset(id));
+    return panelArtworkAspect(this.panel?.layers ?? [], (id) => this.manifestService.getAsset(id), this.boxAspectOf(this.panelBox));
+  }
+
+  /** Aspect (w / h) of a measured box, or null. */
+  boxAspectOf(box: { width: number; height: number } | null | undefined): number | null {
+    return box && box.width > 0 && box.height > 0 ? box.width / box.height : null;
+  }
+
+  /**
+   * Aspect (w / h) of a page-view placement's frame on its page, in frame px:
+   * the box a text panel (format 1.22) is set for there.
+   */
+  placementAspect(placement: PanelPlacement, page: Page | null | undefined): number | null {
+    const frame = placementFrame(placement);
+    const size = formatFramePx(page?.layout?.format, page?.layout?.canvasSize, pageAspectRatio(page ?? null));
+    const width = frame.w * size.width;
+    const height = frame.h * size.height;
+    return width > 0 && height > 0 ? width / height : null;
+  }
+
+  /** Whether the panel of a page-view placement is a text panel: it fills its frame, whatever the crop says. */
+  private isTextPanelPlacement(placement: PanelPlacement): boolean {
+    return isTextPanel(this.panels?.[placement.panelId] ?? this.leavingPagePanels[placement.panelId]);
   }
 
   /** Largest box of `aspect` inside a viewport (0 when the viewport is unmeasured). */
@@ -537,6 +561,10 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
    * sized for (compact hosts only; null elsewhere).
    */
   private panelBoxOn(panel: Panel, viewport: HTMLElement): { box: { width: number; height: number } | null; rect: NormalizedRect | null } {
+    // A text panel (format 1.22) has no artwork aspect: it takes the viewport, and no focus rect applies.
+    if (isTextPanel(panel)) {
+      return { box: ViewportComponent.fitBox(viewport.clientWidth, viewport.clientHeight, viewport.clientWidth / Math.max(1, viewport.clientHeight)), rect: null };
+    }
     const aspect = panelArtworkAspect(panel.layers ?? [], (id) => this.manifestService.getAsset(id));
     const rect = panel.formatViews && this.isCompactHost()
       ? pickFocusRect(panel.formatViews, viewport.clientWidth, viewport.clientHeight)
@@ -1852,6 +1880,7 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
    * balloons stay inside it, so a frame never cuts one off.
    */
   cropOf(placement: PanelPlacement): { vx: number; vy: number; vw: number; vh: number } {
+    if (this.isTextPanelPlacement(placement)) return { vx: 0, vy: 0, vw: 1, vh: 1 };
     return placementCrop(placement);
   }
 
@@ -1905,6 +1934,8 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
    * placement this is 0 / 0 / 100 % / 100 %.
    */
   panelBoxStyle(placement: PanelPlacement): BoxStyle {
+    // A text panel (format 1.22) is set for its frame: the crop has no meaning there.
+    if (this.isTextPanelPlacement(placement)) return { left: '0%', top: '0%', width: '100%', height: '100%' };
     return placementBoxStyle(placement);
   }
 

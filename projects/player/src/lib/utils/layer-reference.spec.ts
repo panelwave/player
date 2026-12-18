@@ -44,6 +44,25 @@ describe('layer-reference', () => {
     expect(box.height).toBeCloseTo((524 / 1024) * 100, 6);
   });
 
+  it('a text panel takes the aspect of the box the view gives it (format 1.22)', () => {
+    const text = { kind: 'displayText', id: 'tb', texts: { title: { en: 'Storm' } } } as unknown as Layer;
+    const sfx = { kind: 'sfx', id: 's', x: 100, y: 512, width: 200, height: 100 } as unknown as Layer;
+    // A phone-portrait viewport: the reference is 1024 tall and 1024 × 0.5 wide, nothing is stretched.
+    const reference = layerReferenceOf([text, sfx], getAsset, 0.5);
+    expect(reference.width).toBe(512);
+    expect(layerBoxPercent(text, reference)).toEqual({ left: 0, top: 0, width: 100, height: 100 });
+    expect(layerBoxPercent(sfx, reference).left).toBeCloseTo((100 / 512) * 100, 6);
+    // Without a box from the view: 16:9, as before.
+    expect(panelArtworkAspect([text, sfx], getAsset)).toBeCloseTo(16 / 9, 6);
+    expect(panelArtworkAspect([text, sfx], getAsset, 0)).toBeCloseTo(16 / 9, 6);
+    // A panel with artwork keeps its artwork's aspect whatever the box.
+    const art = { kind: 'image', id: 'a', assetId: 'square', z: 0 } as unknown as Layer;
+    expect(panelArtworkAspect([art, text], getAsset, 0.5)).toBe(1);
+    // A text block with a box does not make a text panel.
+    const boxed = { ...text, x: 0, y: 0, width: 900, height: 300 } as unknown as Layer;
+    expect(panelArtworkAspect([boxed], getAsset, 0.5)).toBeCloseTo(16 / 9, 6);
+  });
+
   it('defaults a missing rect to the full reference extent and accepts legacy w/h', () => {
     const reference = { width: 2048, height: 1024, background: null };
     expect(layerBoxPercent({ kind: 'text', id: 't' } as unknown as Layer, reference)).toEqual({ left: 0, top: 0, width: 100, height: 100 });

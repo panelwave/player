@@ -17,6 +17,13 @@ const assetUrlStub = {
     !src ? '' : /^[a-z][a-z0-9+.-]*:/i.test(src) ? src : 'https://assets.example/' + src,
 };
 
+/** The manifest a text panel tile reads its style and chapter titles from. */
+const tileManifest = {
+  meta: { default_locale: 'en-US' },
+  chapters: [{ id: 'ch1', title: { 'en-US': 'The Harbor' } }],
+  settings: { typography: { display_style: { ground: '#101010', ink: '#F0F0F0' } } },
+};
+
 describe('TocOverlayComponent', () => {
   let fixture: ComponentFixture<TocOverlayComponent>;
   let component: TocOverlayComponent;
@@ -67,7 +74,7 @@ describe('TocOverlayComponent', () => {
       providers: [
         provideTranslateService(),
         { provide: AssetUrlService, useValue: assetUrlStub },
-        { provide: ManifestService, useValue: { getAsset: () => null } },
+        { provide: ManifestService, useValue: { getAsset: () => null, getManifest: () => tileManifest } },
       ],
     }).compileComponents();
     const translate = TestBed.inject(TranslateService);
@@ -166,6 +173,19 @@ describe('TocOverlayComponent', () => {
     expect(cards[1].querySelector('.current-overlay')).not.toBeNull();
     expect(cards[2].querySelector('.panel-thumbnail.placeholder')).not.toBeNull();
     expect(cards[2].querySelector('.panel-title')?.textContent?.trim()).toBe('p3');
+  });
+
+  it('shows a text panel as a tile of its ground and words, not as a placeholder (format 1.22)', () => {
+    const textPanel = {
+      layers: [{ id: 'tb', kind: 'displayText', purpose: 'chapter', texts: { kicker: { 'en-US': 'Chapter {chapter.number}' }, title: { 'en-US': '{chapter.title}' } } }],
+    } as unknown as Panel;
+    const withText: Chapter[] = [{ ...chapters[0], panels: { ...chapters[0].panels, p3: textPanel } }];
+    create({ chapters: withText, visible: true });
+    const tile = el().querySelectorAll('.chapter-item')[0].querySelectorAll('.panel-card')[2].querySelector('.text-tile') as HTMLElement;
+    expect(tile).not.toBeNull();
+    expect(tile.style.backgroundColor).toBe('rgb(16, 16, 16)');
+    // The words the voice reads: placeholders resolved, the number role left out.
+    expect(tile.textContent?.trim()).toBe('Chapter 1 The Harbor');
   });
 
   it('groups panels by page in reading order, skipping unknown ids', () => {

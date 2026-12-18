@@ -1,0 +1,41 @@
+/**
+ * Text block layer (format 1.22). The host fills the layer wrapper; the
+ * engine's SVG fills the host. The words of the stack are groups
+ * `.pw-display-line` (the numeral behind: `.pw-display-behind`); while they
+ * wait for their faces or for the panel to be shown they are hidden and the
+ * ground is drawn. The entrances are Web Animations of the text block chunk
+ * (display-text-lettering.ts).
+ */
+.pw-display-text-layer {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  contain: layout style;
+}
+
+.pw-display-text-layer > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pw-display-text-waiting .pw-display-line,
+.pw-display-text-waiting .pw-display-behind {
+  visibility: hidden;
+}
+
+/* The words for screen readers (the SVG is aria-hidden): a heading, a quotation, paragraphs. */
+.pw-display-text-layer > .pw-display-copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

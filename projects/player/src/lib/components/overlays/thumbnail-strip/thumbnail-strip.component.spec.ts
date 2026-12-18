@@ -30,6 +30,11 @@ const assetUrlStub = {
 
 /** Catalog stub: one image asset with a thumbnail-sized rendition. */
 const manifestStub = {
+  getManifest: () => ({
+    meta: { default_locale: 'en-US' },
+    chapters: [{ id: 'art', title: { 'en-US': 'Snow' } }],
+    settings: { typography: { displayStyles: { quote: { ground: '#F4EFE6', ink: '#222222' } } } },
+  }),
   getAsset: (id: string) =>
     id === 'img-1'
       ? { category: 'image', variants: [{ src: 'https://cdn/img-1-1920.webp', w: 1920 }, { src: 'https://cdn/img-1-320.webp', w: 320 }] }
@@ -107,6 +112,19 @@ describe('ThumbnailStripComponent', () => {
     ch.graph = { entry: 'a', edges: [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }] };
     setup({ chapters: [ch], visible: true });
     expect(component.thumbnailItems.filter((i) => i.kind === 'panel').map((i) => i.panelId)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('shows a text panel as a tile of its ground and words (format 1.22)', () => {
+    const ch = chapter('art', ['p1', 'p2']);
+    ch.panels['p1'] = {
+      layers: [{ id: 'tb', kind: 'displayText', styleRef: 'quote', texts: { body: { 'en-US': 'Not all who **wander** are lost.' }, attribution: { 'en-US': 'Tolkien' } } }],
+    } as unknown as Panel;
+    setup({ chapters: [ch], visible: true, locale: 'en-US' });
+    const tiles = Array.from(el().querySelectorAll('.thumbnail-text-tile')) as HTMLElement[];
+    expect(tiles.length).toBe(1);
+    expect(tiles[0].style.backgroundColor).toBe('rgb(244, 239, 230)');
+    expect(tiles[0].textContent?.trim()).toBe('Not all who wander are lost. Tolkien');
+    expect(el().querySelectorAll('.thumbnail-placeholder').length).toBe(1); // p2 is empty
   });
 
   it('shows each panel’s artwork as its thumbnail (smallest catalog rendition that fits)', () => {

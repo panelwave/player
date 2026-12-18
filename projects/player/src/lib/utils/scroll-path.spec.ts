@@ -60,6 +60,40 @@ describe('scroll-path', () => {
     expect(walker.step()).toEqual([]);
   });
 
+  describe('chapter headings (format 1.22)', () => {
+    const heading = (id: string, purpose = 'chapter'): Panel =>
+      panel(id, { layers: [{ id: `${id}-tb`, kind: 'displayText', purpose, texts: { title: { 'en-US': '{chapter.title}' } } }] } as never);
+    const headed = (purpose = 'chapter'): Chapter[] => [
+      chapter('c1', { h1: heading('h1', purpose), p1: panel('p1') }, 'h1', [{ from: 'h1', to: 'p1' }]),
+      chapter('c2', { h2: heading('h2', purpose), q1: panel('q1') }, 'h2', [{ from: 'h2', to: 'q1' }]),
+    ];
+
+    it('a chapter that starts with its heading text panel gets no divider: the heading is the divider', () => {
+      const walker = new ScrollPathWalker(source(headed()), live.clone());
+      walker.begin('c1', 'h1', { divider: true });
+      walker.extend(() => false);
+      expect(keys(walker.items)).toEqual(['h1#1', 'p1#1', 'h2#1', 'q1#1', 'end']);
+    });
+
+    it('keeps the divider for another purpose, and for a locked heading', () => {
+      let walker = new ScrollPathWalker(source(headed('quote')), live.clone());
+      walker.begin('c1', 'h1', { divider: true });
+      walker.extend(() => false);
+      expect(keys(walker.items)).toEqual(['chapter:c1#1', 'h1#1', 'p1#1', 'chapter:c2#2', 'h2#1', 'q1#1', 'end']);
+
+      walker = new ScrollPathWalker(source(headed(), { isLocked: (_c, id) => id === 'h2' }), live.clone());
+      walker.begin('c1', 'h1', { divider: true });
+      walker.extend(() => false);
+      expect(keys(walker.items).slice(0, 4)).toEqual(['h1#1', 'p1#1', 'chapter:c2#1', 'lock:h2#1']);
+    });
+
+    it('starting in the middle with the path from the entry: the entry heading is the divider', () => {
+      const walker = new ScrollPathWalker(source(headed()), live.clone());
+      walker.begin('c1', 'p1', { fromEntry: true, divider: true });
+      expect(keys(walker.items)).toEqual(['h1#1', 'p1#1']);
+    });
+  });
+
   it('opens with the cover instead of a divider', () => {
     const walker = new ScrollPathWalker(source(linear()), live.clone());
     walker.begin('c1', 'p1', { cover: true, divider: true });

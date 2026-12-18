@@ -26,6 +26,8 @@ import { pagesForFormat } from '../../../utils/page-format-utils';
 import { panelThumbnailSrc } from '../../../utils/thumbnail-utils';
 import { chapterReadingOrder } from '../../../utils/reading-order';
 import { isLockedPanel } from '../../../utils/panel-lock';
+import { isTextPanel, textPanelTile, type TextPanelTile } from '../../../utils/text-panel';
+import { stripBalloonMarkup } from '../../../utils/balloon-markup';
 import type { CatalogLike } from '../../../utils/extras-utils';
 import type { Chapter, Panel, Page, LocaleCode, LocalizedString, PanelWaveManifest } from '../../../types';
 
@@ -299,6 +301,12 @@ export class TocOverlayComponent implements OnInit, OnChanges {
     const lookup = (assetId: string): CatalogLike | null =>
       this.manifestService.getAsset(assetId, this.locale) as CatalogLike | null;
     return this.assetUrl.resolve(panelThumbnailSrc(panel, lookup), 'image');
+  }
+
+  /** A text panel's tile — its ground and words (format 1.22); null for other panels and locked ones. */
+  getTextTile(panel: Panel, panelId: string, chapterId: string): TextPanelTile | null {
+    if (!isTextPanel(panel) || isLockedPanel(panel) || this.paywall.isPanelLocked(panelId)) return null;
+    return textPanelTile(panel, this.manifestService.getManifest(), chapterId, this.locale, stripBalloonMarkup);
   }
 
   /** Cover thumbnail URL (empty when the work has no cover). */

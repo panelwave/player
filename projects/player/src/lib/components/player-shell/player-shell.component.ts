@@ -72,6 +72,7 @@ import { shouldReduceMotion } from '../../utils/animation-utils';
 import { panelAnimationPlayTime } from '../../utils/camera-move';
 import { BUBBLE_READ_MS, lastBubbleShowAtMs } from '../../utils/bubble-timing-utils';
 import { sfxRuntimeSettled } from '../../utils/sfx-loader';
+import { displayTextRuntimeSettled } from '../../utils/display-text-loader';
 import { SFX_READ_MS, lastSfxShowAtMs } from '../../utils/sfx-utils';
 import { loadSoundCredits, manifestHasSoundCredits } from '../../utils/sound-credits';
 import type { SoundCreditsComponent } from '../modals/sound-credits/sound-credits-sheet';
@@ -2231,9 +2232,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       } else {
         this.fontLoader.clear();
       }
-      // Sound effects are drawn by a chunk of their own (asked for when the
-      // manifest was loaded): a print render is ready only with it.
-      if (isPrintRender()) await sfxRuntimeSettled();
+      // Sound effects and text blocks (format 1.22) are drawn by chunks of
+      // their own (asked for when the manifest was loaded): a print render is
+      // ready only with them.
+      if (isPrintRender()) await Promise.all([sfxRuntimeSettled(), displayTextRuntimeSettled()]);
 
       // Register the manifest's variable definitions: initializes defaults
       // and arms type validation + the read-only guard for every later

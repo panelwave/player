@@ -6,6 +6,7 @@
   [class.interactive]="isInteractive() && !isWidget()"
   [class.layer-widget]="isWidget()"
   [class.layer-sfx]="isSfx()"
+  [class.layer-display-text]="isDisplayText()"
   [class.pw-stage-hidden]="stageHidesLettering()"
   [attr.data-layer-id]="layer.id"
   [attr.data-layer-kind]="layer.kind"
@@ -77,6 +78,19 @@
       [locale]="locale"
       [boxWidth]="box.width"
       [boxHeight]="box.height"
+      [reducedMotion]="reducedMotion" />
+  }
+
+  <!-- Text block (format 1.22): words set as strong typography, fitted to the box -->
+  @if (isDisplayText()) {
+    @let box = sfxBox();
+    <pw-display-text-layer
+      [layer]="$any(layer)"
+      [panelId]="panelId"
+      [locale]="locale"
+      [boxWidth]="box.width"
+      [boxHeight]="box.height"
+      [fill]="isTextPanelBlock()"
       [reducedMotion]="reducedMotion" />
   }
 

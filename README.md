@@ -116,6 +116,7 @@ All configuration is passed as individual inputs on the shell component (see [Co
 - **Video Panels** - Sequenced multi-video playback (`VideoSequencerService`) with per-work/per-panel playback defaults (play mode, start mode, muted; format 1.1)
 - **Speech Bubbles** - Comic-book balloon rendering (normal, thought, shout, whisper, connector, cut-top variants) with configurable tails, hide-border effects, and per-character/per-bubble style overrides
 - **Bold and Italic** (format 1.21) - `**bold**` and `*italic*` in balloon text letter in the balloon font's bold and italic cuts (Ames Bold Italic for bold on Ames Italic); each language carries its own marks ([details](#bold-and-italic-format-121))
+- **Text Panels** (format 1.22) - Chapter headings, part dividers, quotes, intertitles, dedications and end titles set as strong typography: a `displayText` layer's words, by role, are fitted to the box each view gives the panel, with placeholders for the chapter number and titles; the typesetting engine is a lazy chunk ([details](#text-panels-format-122))
 - **Style Presets** - Work-level `settings.typography.textStyles` / `balloonPresets` referenced via `styleRef` on text layers and speech bubbles (format 1.3)
 - **Hotspots** - Interactive areas (rect, circle, polygon; normalized panel-relative geometry) with all five manifest actions: `goTo` (mutations + transition), `setVariables`, `openExtras` (opens the viewer at the item), `openModal` (localized title/content dialog), `pluginEvent`. Conditional visibility via `visibleIf` (JSON Logic), localized labels/ariaLabels, keyboard activation (Tab + Enter/Space at the shape centroid). A reader who returns to a panel sees the option they picked: the selected hotspot gets a blue outline and a check badge plus `aria-pressed` / `aria-current`, derived from the variables its mutations still hold (or, for a plain `goTo`, from the path the reader took; `isHotspotSelected`). Hosts change the colour with `--pw-hotspot-selected` / `--pw-hotspot-on-selected` on `pw-player-shell`. Every click is tracked as `hotspot_click {panelId, chapterId, hotspotId?, x, y, hit}` — clicks that miss all hotspots are recorded with `hit: false` (dead clicks) for the CMS click heatmap. Rendered in panel and page views; render-only in canvas view (taps keep edge navigation)
 - **Focus Rects** - In panel view a panel larger than the screen (a landscape panel on a phone) is cropped around its `formatViews[format].minimalFocusRect` instead of its middle; the panel shrinks only when the rect itself does not fit. The rect of the format whose frame is closest to the screen's shape applies
@@ -449,6 +450,33 @@ The demo work **Sound Effects** names its three sounds (`?soundCredits=0` on the
 
 For contributors: the chunk is `components/modals/sound-credits/sound-credits-sheet.ts` (the sheet and `sound-credits-list.ts`), loaded by `utils/sound-credits.ts`. The rule of the sound-effect chunk applies: it may import from the rest of the library only what `public-api.ts` exports. Do not export the sheet's class by name, not even as a type — the typings would list it as a value the entry file does not have; hosts get it from `loadSoundCredits()`.
 
+### Text panels (format 1.22)
+
+A layer of `kind: "displayText"` is a text block: words set as strong typography — a chapter heading, a part divider, a quote, an intertitle, a dedication, The End. A panel without an image or video layer whose text block has no box is a **text panel**.
+
+```json
+{ "kind": "displayText", "id": "tb-heading", "z": 0, "purpose": "chapter",
+  "texts": {
+    "kicker": { "en-US": "Chapter {chapter.number}", "de-DE": "Kapitel {chapter.number}" },
+    "title": { "en-US": "{chapter.title}" },
+    "subtitle": { "en-US": "Munich, *winter* 1987", "de-DE": "München, *Winter* 1987" } },
+  "styleRef": "night" }
+```
+
+- **The box is the size.** There is no font size: the engine finds the largest type for which the roles (kicker, title, subtitle, body, attribution, number) fit, and breaks the lines for the box and the language shown. A text panel takes its box from the view: the screen in panel view, the frame in page view and print, the strip width × `stripHeight` (0.2–3, default 1) in the vertical scroll view, the placement in canvas view. The type is set again when that box changes. A text block with a box (a title over artwork) is set once in the layer reference space and scales with the panel.
+- **Styles** resolve as format default → `settings.typography.display_style` → `settings.typography.displayStyles[styleRef]` → the layer's `style`. The engine (`utils/display-text.ts`) is the CMS editor's, synced into this library — do not edit it here.
+- **Placeholders:** `{chapter.number}` (also `:roman` and `:00`), `{chapter.title}` and `{work.title}`, in the language shown; `\{` is a literal brace. Chapters with `numbered: false` are not counted, and there a role that names the number is left out whole. Titles are inserted as typed: their asterisks are not marks. Every role takes the `**bold**` / `*italic*` marks of balloon text.
+- **Languages:** a role falls back to its base language, then to the work's default locale; a role that is still empty is left out.
+- **Screen readers** get the words as text next to the drawing (visually hidden): kicker and title as one heading (`aria-level` 2) for chapter, part and end blocks, a blockquote with its attribution for quotes, paragraphs otherwise.
+- **Entrance:** a style's `enter` (`fade`, `rise`, `lines`) brings the words in when the panel is shown; the ground is there from the start. Reduced motion, print and stills show the end state.
+- **Fonts** are named by family. Until the faces are there the words stay hidden (at most 1.5 s), then they are set in the fallback; print renders wait for the work's fonts.
+- **Elsewhere:** in the vertical scroll view a chapter that opens with its heading gets no divider of the player's own; the stage-mode script reads the words (not the number); the table of contents and the thumbnail strip show a text panel as a tile of its ground and words.
+- **Loaded on demand:** the engine and what draws a text block are a chunk of their own (`fesm2022/panelwave-player-display-text-lettering-<hash>.mjs`, about 13 KB minified + gzipped, 11.5 KB in an Angular app's build) behind a dynamic `import()`. A work without text blocks never requests it; the player asks for it when a manifest with a text block is loaded; print renders wait for it.
+
+Players before the 1.22 release skip `displayText` layers (the panel is then empty).
+
+For contributors: the chunk (`components/layers/display-text-layer/display-text-lettering.ts`, loaded by `utils/display-text-loader.ts`) follows the rule of the sound-effect chunk: it may import from the rest of the library only what `public-api.ts` exports. The helpers both sides need (`utils/text-panel.ts`) are exported for that reason.
+
 ## 📦 Standalone package (self-hosting)
 
 `npm run build:standalone` builds a ready-to-host player page into
@@ -599,6 +627,7 @@ The player renders **PanelWave manifest format 1.17** (the schema lives at `sche
 | 1.19 | Panel descriptions: `Panel.accessibility.alt` as the main image's alt text and the page-view tile's name; the spoken description (`accessibility.audioAssetId`, audio role `description`) before the panel's clock, the Describe-panels toggle (`settings.ui.descriptionsDefault`, `ui.controls.showDescriptionsToggle`) | ✅ |
 | 1.20 | Vertical scroll view (`FormatPreset.scrollView` / `scrollGap` / `startView`, `PanelFormatView.scrollGapBefore`, the `view_change` event); balloon size for low-vision readers (`settings.ui.balloonSizeDefault`, `showBalloonSizeToggle`) | ✅ |
 | 1.21 | Bold and italic marks in balloon text (`**bold**`, `*italic*`, `***bold italic***`, `\*` for an asterisk), lettered in the balloon font's bold and italic cuts | ✅ |
+| 1.22 | Text blocks (`displayText` layers: words by role fitted to their box, `settings.typography.display_style` / `displayStyles`, placeholders, the quiet entrance) and text panels (the box from the view, `stripHeight`); `Chapter.numbered` | ✅ |
 
 ---
 
@@ -1066,7 +1095,7 @@ chore: Build/tooling changes
 
 | Metric | Target | Guarded by | Last measured |
 |--------|--------|------------|---------------|
-| Bundle size (minified + gzipped) | ≤196KB | `size-limit` workflow on every PR (fails above budget) | 196KB entry file (raised from 195KB for panel descriptions, 2026-12-08); plus what is loaded on demand: 7.5KB by works with sound effects, 3KB when a reader opens the sound credits, 1.2KB when a reader turns on Describe panels (2026-12-08) |
+| Bundle size (minified + gzipped) | ≤228KB | `size-limit` workflow on every PR (fails above budget) | 224KB entry file (budget raised from 212KB, 2026-12-18); plus what is loaded on demand: 7.5KB by works with sound effects, 3KB when a reader opens the sound credits, 1.2KB when a reader turns on Describe panels, 33KB for stage mode, 13KB by works with text blocks (2026-12-18) |
 | Lighthouse Performance | >85 | manual run | desktop ✓; mobile 74, accepted for 1.0 (2026-09-26) |
 | Accessibility | no serious/critical axe violations | `e2e/accessibility.spec.ts` (every modal, overlay and view) | ✓ in CI |
 | Test Coverage | >80% statements | coverage report uploaded by CI | 80.4% (2026-09-27); 2154 unit specs (2026-10-28) |

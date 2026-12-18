@@ -198,6 +198,60 @@ export type {
   SfxPaintOp,
   SfxGlyph,
 } from './lib/utils/comic-sfx';
+// Text blocks (format 1.22 `displayText` layers): chapter headings, quotes,
+// intertitles. The layer's host element and the helpers that read text
+// panels are here; the engine and what draws it are a chunk of their own that
+// only works with text blocks download.
+export {
+  DisplayTextLayerComponent,
+  DISPLAY_TEXT_WAITING_CLASS,
+} from './lib/components/layers/display-text-layer/display-text-layer.component';
+export {
+  isDisplayTextLayer,
+  displayTextLayersOf,
+  hasDisplayText,
+  hasLayerBox,
+  textPanelLayer,
+  textPanelLayerOf,
+  isTextPanel,
+  textPanelStripHeight,
+  isChapterHeadingPanel,
+  displayRoleText,
+  displayTextsFor,
+  chapterNumberOf,
+  displayPlaceholderValues,
+  resolveSpokenPlaceholders,
+  textBlockLines,
+  textPanelTileColors,
+  textPanelTile,
+  TEXT_PANEL_STRIP_HEIGHT_MIN,
+  TEXT_PANEL_STRIP_HEIGHT_MAX,
+  TEXT_PANEL_DEFAULT_GROUND,
+  TEXT_PANEL_DEFAULT_INK,
+  type TextPanelTile,
+} from './lib/utils/text-panel';
+export type {
+  DisplayAlign,
+  DisplayVAlign,
+  DisplayEnter,
+  DisplayPlaceholderValues,
+  DisplayTexts,
+  DisplayBlock,
+  ResolvedDisplayStyle,
+  ResolvedDisplayRoleStyle,
+} from './lib/utils/display-text';
+export type { PanelEntranceState } from './lib/directives/panel-animation.directive';
+// The marks of balloon text (format 1.21: `**bold**`, `*italic*`). Exported
+// because the text block chunk and the stage chunk share them with the main
+// bundle: a chunk can import only what the entry point exports.
+export {
+  parseBalloonText,
+  stripBalloonMarkup,
+  emphasisFace,
+  balloonFontSpec,
+  type BalloonRun,
+  type BalloonFace,
+} from './lib/utils/balloon-markup';
 // Seeded noise of the lettering engines (balloons, panel borders, sound
 // effects). Exported because the sound-effect chunk shares it with the main
 // bundle: a chunk can import only what the entry point exports.

@@ -24,6 +24,9 @@
  *   6. So does stage mode (live readings): the host renders `pw-stage` for
  *      `?stage=1`; reading never requests the stage chunk, the stage loads
  *      it once and opens on its start screen.
+ *   7. And the text block engine (format 1.22): a work without text blocks
+ *      never requests it, a work with one loads it once and sets the type,
+ *      with the words for screen readers next to it.
  *
  * The app is set up exactly as the package README describes (providers via
  * provideTranslateService, which ngx-translate 17 and 18 both have, i18n
@@ -238,6 +241,16 @@ export class App {
   const entry = withSfx.chapters[0].panels[withSfx.chapters[0].graph.entry];
   entry.layers.push({ kind: 'sfx', id: 'sfx-smoke', z: 9, text: { 'en-US': 'Boom' }, x: 120, y: 120, width: 640, height: 260 });
   writeJson(join(appDir, 'public', 'sfx-manifest.json'), withSfx);
+  // The same work with a text block (format 1.22) on its first panel.
+  const withText = readJson(sampleManifest);
+  withText.settings = { ...withText.settings, typography: { ...withText.settings?.typography, display_style: { headingFont: 'sans-serif', textFont: 'serif' } } };
+  const textEntry = withText.chapters[0].panels[withText.chapters[0].graph.entry];
+  textEntry.layers.push({
+    kind: 'displayText', id: 'text-smoke', z: 9, purpose: 'chapter',
+    texts: { kicker: { 'en-US': 'Chapter {chapter.number}' }, title: { 'en-US': 'Smoke' } },
+    x: 120, y: 120, width: 900, height: 360,
+  });
+  writeJson(join(appDir, 'public', 'text-manifest.json'), withText);
   // The same work with a sound that names its origin (format 1.18 `attribution`).
   const withCredits = readJson(sampleManifest);
   withCredits.assets = { ...withCredits.assets, catalog: [...(withCredits.assets?.catalog ?? [])] };
@@ -287,10 +300,13 @@ export class App {
   // 5d. And stage mode.
   step('looking for the stage chunk');
   const stageChunk = findLazyChunk(browserDir, STAGE_MARKER, 'stage mode (pw-stage-show)');
+  // 5e. And the text block engine.
+  step('looking for the text block chunk');
+  const displayTextChunk = findLazyChunk(browserDir, DISPLAY_TEXT_ENGINE_MARKER, 'the text block engine');
 
   // 6. Render it.
   step('rendering in headless Chromium');
-  const rendered = await renderCheck(browserDir, sfxChunk.file, creditsChunk.file, stageChunk.file);
+  const rendered = await renderCheck(browserDir, sfxChunk.file, creditsChunk.file, stageChunk.file, displayTextChunk.file);
 
   const summary = {
     angular: versionOf('@angular/core'),
@@ -304,6 +320,7 @@ export class App {
     sfxChunk: `${sfxChunk.file} (${sfxChunk.bytes} B, lazy)`,
     soundCreditsChunk: `${creditsChunk.file} (${creditsChunk.bytes} B, lazy)`,
     stageChunk: `${stageChunk.file} (${stageChunk.bytes} B, lazy)`,
+    displayTextChunk: `${displayTextChunk.file} (${displayTextChunk.bytes} B, lazy)`,
     ...rendered,
     screenshot,
   };
@@ -315,6 +332,9 @@ export class App {
 
 /** A string only the sound-effect lettering engine (utils/comic-sfx.ts) has: the class of its SVG groups. */
 const SFX_ENGINE_MARKER = 'class="pw-sfx-';
+
+/** A string only the text block engine (utils/display-text.ts) has: the class of its SVG paint group. */
+const DISPLAY_TEXT_ENGINE_MARKER = 'class="pw-display-paint"';
 
 /** A string only the "Sound credits" sheet has: the id of its heading. */
 const SOUND_CREDITS_MARKER = 'pw-sound-credits-title';
@@ -357,11 +377,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 /**
  * Serve the built app, drive it with Playwright, and screenshot it.
- * `sfxChunkFile`, `creditsChunkFile`, `stageChunkFile`: the lazy chunks of
- * the build that hold the sound-effect lettering, the "Sound credits" sheet
- * and stage mode.
+ * `sfxChunkFile`, `creditsChunkFile`, `stageChunkFile`, `displayTextChunkFile`:
+ * the lazy chunks of the build that hold the sound-effect lettering, the
+ * "Sound credits" sheet, stage mode and the text block engine.
  */
-async function renderCheck(root, sfxChunkFile, creditsChunkFile, stageChunkFile) {
+async function renderCheck(root, sfxChunkFile, creditsChunkFile, stageChunkFile, displayTextChunkFile) {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.png': 'image/png', '.svg': 'image/svg+xml' };
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -393,8 +413,10 @@ async function renderCheck(root, sfxChunkFile, creditsChunkFile, stageChunkFile)
     let sfxChunkRequests = 0;
     let creditsChunkRequests = 0;
     let stageChunkRequests = 0;
+    let displayTextChunkRequests = 0;
     page.on('request', (request) => {
       const path = new URL(request.url()).pathname;
+      if (path.endsWith(`/${displayTextChunkFile}`)) displayTextChunkRequests++;
       if (path.endsWith(`/${sfxChunkFile}`)) sfxChunkRequests++;
       if (path.endsWith(`/${creditsChunkFile}`)) creditsChunkRequests++;
       if (path.endsWith(`/${stageChunkFile}`)) stageChunkRequests++;
@@ -452,6 +474,19 @@ async function renderCheck(root, sfxChunkFile, creditsChunkFile, stageChunkFile)
     result.sfxLettering = await page.locator('.t-frame pw-sfx-layer svg').getAttribute('aria-label');
     await settle();
     await page.screenshot({ path: screenshot.replace(/\.png$/, '-sfx.png') });
+    await failIfProblems();
+
+    // Neither work has a text block: nobody asked for their chunk. A work with one loads it once and sets the type.
+    if (displayTextChunkRequests) problems.push(`a work without text blocks requested the text block chunk ${displayTextChunkFile}`);
+    await page.goto(`${url}?manifest=text-manifest.json`);
+    await ready();
+    const textBlock = page.locator('.t-frame [data-layer-id="text-smoke"] pw-display-text-layer');
+    await textBlock.locator('svg .pw-display-paint').waitFor({ state: 'attached', timeout: 15_000 });
+    if (displayTextChunkRequests !== 1) problems.push(`a work with a text block requested the text block chunk ${displayTextChunkRequests} times, expected once`);
+    result.textBlock = (await textBlock.locator('.pw-display-copy [role="heading"]').textContent())?.trim();
+    if (result.textBlock !== 'Chapter 1: Smoke') problems.push(`the text block's words for screen readers: "${result.textBlock}"`);
+    await settle();
+    await page.screenshot({ path: screenshot.replace(/\.png$/, '-text.png') });
     await failIfProblems();
 
     // Neither work names the origin of a sound: nobody asked for the "Sound credits" sheet. A work that

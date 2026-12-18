@@ -29,6 +29,8 @@ import { chapterReadingOrder } from '../../../utils/reading-order';
 import { panelThumbnailSrc } from '../../../utils/thumbnail-utils';
 import { isLockedPanel } from '../../../utils/panel-lock';
 import { resolveLocalizedString } from '../../../utils/locale-utils';
+import { isTextPanel, textPanelTile, type TextPanelTile } from '../../../utils/text-panel';
+import { stripBalloonMarkup } from '../../../utils/balloon-markup';
 import type { CatalogLike } from '../../../utils/extras-utils';
 
 /**
@@ -62,6 +64,8 @@ export interface ThumbnailItem {
   /** Panel id; empty for the cover and chapter separators. */
   panelId: string;
   thumbnail?: string;
+  /** A text panel (format 1.22): its ground and words instead of a picture. */
+  tile?: TextPanelTile;
   isLocked: boolean;
   isCurrentChapter: boolean;
   isCurrentPanel: boolean;
@@ -302,6 +306,7 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
             panelId: panel.id,
             // Locked artwork is not shown ahead of the gate.
             thumbnail: locked ? undefined : panel.thumbnail,
+            ...(locked || panel.thumbnail ? {} : this.tileOf(panel, chapter.id)),
             isLocked: locked,
             isCurrentChapter,
             isCurrentPanel: !this.coverCurrent && (!this.currentChapterId || isCurrentChapter) && current.has(panel.id),
@@ -347,6 +352,13 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
    */
   private isPanelLocked(panelId: string, panel?: Panel): boolean {
     return this.lockedPanels.includes(panelId) || isLockedPanel(panel) || this.paywall.isPanelLocked(panelId);
+  }
+
+  /** A text panel's tile (it has no picture); the manifest is read only for text panels. */
+  private tileOf(panel: Panel, chapterId: string): { tile?: TextPanelTile } {
+    if (!isTextPanel(panel)) return {};
+    const tile = textPanelTile(panel, this.manifestService.getManifest(), chapterId, this.locale, stripBalloonMarkup);
+    return tile ? { tile } : {};
   }
 
   /**

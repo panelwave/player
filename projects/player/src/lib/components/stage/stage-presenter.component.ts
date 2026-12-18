@@ -293,7 +293,8 @@ export class StagePresenterComponent implements OnChanges {
   }
 
   speakerOf(line: StageScriptLine): string {
-    if (line.kind === 'caption') return this.t('presenter_caption');
+    // A text block's words read like a caption (no new UI text for them).
+    if (line.kind === 'caption' || line.kind === 'text') return this.t('presenter_caption');
     if (line.kind === 'sfx') return this.t('presenter_sfx');
     return line.speaker || '–';
   }

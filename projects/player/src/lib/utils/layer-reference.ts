@@ -5,8 +5,14 @@
  * background layer (first image at z 0) is pinned to the whole panel; every
  * other layer sits at its rect in this space, so the player places it in
  * percent of the panel box — independent of the size the box is shown at.
+ *
+ * A text panel (format 1.22: no artwork, a text block without a box) has no
+ * artwork aspect: its reference takes the aspect of the box the view gives
+ * the panel (`boxAspect`), so its other layers keep their place and are not
+ * stretched.
  */
 import type { Layer } from '../types';
+import { textPanelLayerOf } from './text-panel';
 
 export const LAYER_REFERENCE_HEIGHT = 1024;
 
@@ -28,9 +34,15 @@ export function backgroundLayerOf(layers: readonly Layer[]): Layer | null {
  * Aspect ratio (w / h) of a panel's artwork: its background image's largest
  * variant, else the first image or video asset with known dimensions, else
  * 16:9 — the same reference the CMS editor sizes its panel-view content
- * rect from.
+ * rect from. A text panel takes `boxAspect`, the aspect of the box the view
+ * gives it, when there is one.
  */
-export function panelArtworkAspect(layers: readonly Layer[], getAsset: (assetId: string) => unknown): number {
+export function panelArtworkAspect(
+  layers: readonly Layer[],
+  getAsset: (assetId: string) => unknown,
+  boxAspect?: number | null,
+): number {
+  if (typeof boxAspect === 'number' && boxAspect > 0 && Number.isFinite(boxAspect) && textPanelLayerOf(layers)) return boxAspect;
   return knownArtworkAspect(layers, getAsset) ?? 16 / 9;
 }
 
@@ -62,9 +74,13 @@ export function knownArtworkAspect(layers: readonly Layer[], getAsset: (assetId:
   return null;
 }
 
-/** Reference space of a panel's layers. */
-export function layerReferenceOf(layers: readonly Layer[], getAsset: (assetId: string) => unknown): LayerReference {
-  const aspect = panelArtworkAspect(layers, getAsset);
+/** Reference space of a panel's layers (`boxAspect`: the box of a text panel, see panelArtworkAspect). */
+export function layerReferenceOf(
+  layers: readonly Layer[],
+  getAsset: (assetId: string) => unknown,
+  boxAspect?: number | null,
+): LayerReference {
+  const aspect = panelArtworkAspect(layers, getAsset, boxAspect);
   return {
     width: LAYER_REFERENCE_HEIGHT * aspect,
     height: LAYER_REFERENCE_HEIGHT,

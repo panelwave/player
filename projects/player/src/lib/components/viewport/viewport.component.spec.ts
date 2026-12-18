@@ -1068,6 +1068,38 @@ describe('ViewportComponent', () => {
       await frames(3);
       expect(component.panelBox).toEqual({ width: 889, height: 500 });
     });
+
+    it('a text panel (format 1.22) takes the whole viewport, whatever its shape', async () => {
+      const host = fixture.nativeElement as HTMLElement;
+      Object.assign(host.style, { display: 'block', width: '390px', height: '700px' });
+      const textPanel = {
+        id: 'tp',
+        layers: [{ id: 'tb', kind: 'displayText', texts: { title: { 'en-US': 'Snow' } } }],
+      } as unknown as Panel;
+      fixture.componentRef.setInput('viewMode', 'panel');
+      fixture.componentRef.setInput('panel', textPanel);
+      fixture.detectChanges();
+      await frames(3);
+      const container = host.querySelector('.viewport-container') as HTMLElement;
+      expect(component.panelBox).toEqual({ width: container.clientWidth, height: container.clientHeight });
+      expect(component.panelAspect).toBeCloseTo(container.clientWidth / container.clientHeight, 4);
+
+      host.style.width = '1000px';
+      host.style.height = '400px';
+      await frames(3);
+      expect(component.panelBox).toEqual({ width: container.clientWidth, height: container.clientHeight });
+    });
+
+    it('a text panel in page view fills its frame: no crop applies, the reference follows the frame', () => {
+      const textPanel = { id: 'tp', layers: [{ id: 'tb', kind: 'displayText', texts: { title: { 'en-US': 'Snow' } } }] } as unknown as Panel;
+      component.panels = { tp: textPanel };
+      const placement = { panelId: 'tp', x: 0.1, y: 0.1, w: 0.8, h: 0.4, vx: 0.25, vy: 0, vw: 0.5, vh: 1 } as never;
+      expect(component.panelBoxStyle(placement)).toEqual({ left: '0%', top: '0%', width: '100%', height: '100%' });
+      expect(component.cropOf(placement)).toEqual({ vx: 0, vy: 0, vw: 1, vh: 1 });
+      const page = { id: 'pg', layout: { placements: [placement], canvasSize: { width: 1000, height: 1000 } } } as never;
+      // The frame is 0.4 × 0.4 of a square page.
+      expect(component.placementAspect(placement, page)).toBeCloseTo(1, 4);
+    });
   });
 
   describe('Panel Dimensions', () => {

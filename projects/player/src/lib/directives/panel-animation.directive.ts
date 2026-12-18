@@ -36,6 +36,14 @@
  * layers carried before (a layer's own opacity) are put back when a property
  * is not animated and when the animation is detached. The frame loop runs
  * outside the Angular zone — it never triggers change detection.
+ *
+ * **Entrances** (format 1.22 text blocks): `entranceState` says whether the
+ * panel has been shown since it became the panel of this key (`'shown'`), not
+ * yet (`'waiting'`: not current in the scroll view, not scrolled into view),
+ * or never moves (`'still'`: static, reduced motion). It works for every
+ * panel, animated or not; the host is observed only while a text block with
+ * an entrance listens (`watchEntrance`), and once shown it stays shown until
+ * the key changes.
  */
 import {
   Directive,
@@ -72,6 +80,9 @@ const ANIMATED_STYLE_PROPS = ['opacity', 'translate', 'rotate', 'scale', 'filter
 
 /** Class of the host's child that the camera move transforms. */
 export const PANEL_CAMERA_CLASS = 'pw-panel-camera';
+
+/** Where a panel's entrances stand (see PanelAnimationDirective, "Entrances"). */
+export type PanelEntranceState = 'still' | 'waiting' | 'shown';
 
 @Directive({
   selector: '[pwPanelAnimation]',
@@ -119,7 +130,64 @@ export class PanelAnimationDirective implements OnChanges, OnDestroy {
   private readonly originals = new Map<HTMLElement, Map<string, string>>();
   private readonly layerElements = new Map<string, HTMLElement>();
 
+  private entranceShown = false;
+  private stopEntranceObserving: (() => void) | null = null;
+  private readonly entranceListeners = new Set<() => void>();
+
+  /** Where the panel's entrances stand: `'still'`, `'waiting'` or `'shown'`. */
+  get entranceState(): PanelEntranceState {
+    if (this.pwPanelAnimationStatic || this.pwPanelAnimationReducedMotion) return 'still';
+    return this.entranceShown ? 'shown' : 'waiting';
+  }
+
+  /**
+   * Be told when `entranceState` may have changed (called outside the Angular
+   * zone). Returns the function that stops listening.
+   */
+  watchEntrance(listener: () => void): () => void {
+    this.entranceListeners.add(listener);
+    this.observeEntrance();
+    return () => {
+      this.entranceListeners.delete(listener);
+      if (!this.entranceListeners.size) this.stopEntrance();
+    };
+  }
+
+  private observeEntrance(): void {
+    if (this.stopEntranceObserving || this.entranceShown || !this.entranceListeners.size) return;
+    if (!this.pwPanelAnimationRunning || this.entranceState === 'still') return;
+    this.zone.runOutsideAngular(() => {
+      this.stopEntranceObserving = observePanelShown(this.host, (shown) => {
+        if (!shown || this.entranceShown) return;
+        this.entranceShown = true;
+        this.stopEntrance();
+        this.notifyEntrance();
+      });
+    });
+  }
+
+  private stopEntrance(): void {
+    this.stopEntranceObserving?.();
+    this.stopEntranceObserving = null;
+  }
+
+  private notifyEntrance(): void {
+    for (const listener of Array.from(this.entranceListeners)) listener();
+  }
+
+  /** A new key is a new panel: its entrances wait for it to be shown again. */
+  private updateEntrance(changes: SimpleChanges | undefined): void {
+    const key = changes?.['pwPanelAnimationKey'];
+    if (key && !key.firstChange && key.previousValue !== key.currentValue) {
+      this.entranceShown = false;
+      this.stopEntrance();
+    }
+    this.observeEntrance();
+    if (this.entranceListeners.size) this.zone.runOutsideAngular(() => this.notifyEntrance());
+  }
+
   ngOnChanges(changes?: SimpleChanges): void {
+    this.updateEntrance(changes);
     const keys = changes ? Object.keys(changes) : [];
     if (keys.length === 1 && keys[0] === 'pwPanelAnimationRunning' && !changes!['pwPanelAnimationRunning'].firstChange) {
       if (this.pwPanelAnimationRunning) this.restart();
@@ -137,6 +205,8 @@ export class PanelAnimationDirective implements OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopEntrance();
+    this.entranceListeners.clear();
     this.teardown();
   }
 

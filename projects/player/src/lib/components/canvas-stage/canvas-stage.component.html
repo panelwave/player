@@ -59,6 +59,7 @@
                   [layer]="layer"
                   [variableContext]="variableContext"
                   [panelLayers]="entry.panel.layers"
+                  [boxAspect]="entry.placement.h > 0 ? entry.placement.w / entry.placement.h : null"
                   [locale]="locale"
                   [altText]="altFor(layer, entry.panel)"
                   viewMode="panel"

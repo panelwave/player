@@ -40,6 +40,7 @@ import {
   type ScrollSimulation,
 } from '../utils/scroll-path';
 import { knownArtworkAspect } from '../utils/layer-reference';
+import { isTextPanel, textPanelStripHeight } from '../utils/text-panel';
 import type { Mutation } from '../types';
 
 /** A panel counts as seen after this long on screen (concept §6.4). */
@@ -576,6 +577,16 @@ export class ScrollViewController {
     const workGap = scrollGapShare(this.context.preset);
     if (item.kind === 'panel' && item.panel) {
       const panel = item.panel;
+      // A text panel (format 1.22) is the strip width × its stripHeight: known at once, never cropped.
+      if (isTextPanel(panel)) {
+        const geometry = scrollPanelGeometry(W, 1 / textPanelStripHeight(panel), null);
+        return {
+          height: geometry.boxHeight,
+          gapBefore: scrollPanelGapShare(panel.formatViews, this.context.homeFormat, workGap) * W,
+          panel: geometry,
+          estimated: false,
+        };
+      }
       const known = knownArtworkAspect(panel.layers ?? [], (id) => this.context.getAsset(id));
       const loaded = item.panelId ? this.loadedAspect.get(item.panelId) : undefined;
       const aspect = known ?? loaded ?? 16 / 9;
