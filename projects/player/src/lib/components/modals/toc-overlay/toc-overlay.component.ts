@@ -26,7 +26,7 @@ import { pagesForFormat } from '../../../utils/page-format-utils';
 import { panelThumbnailSrc } from '../../../utils/thumbnail-utils';
 import { chapterReadingOrder } from '../../../utils/reading-order';
 import { isLockedPanel } from '../../../utils/panel-lock';
-import { isTextPanel, textPanelTile, type TextPanelTile } from '../../../utils/text-panel';
+import { chapterNumberOf, isTextPanel, textPanelTile, type TextPanelTile } from '../../../utils/text-panel';
 import { stripBalloonMarkup } from '../../../utils/balloon-markup';
 import type { CatalogLike } from '../../../utils/extras-utils';
 import type { Chapter, Panel, Page, LocaleCode, LocalizedString, PanelWaveManifest } from '../../../types';
@@ -233,6 +233,11 @@ export class TocOverlayComponent implements OnInit, OnChanges {
    */
   getChapterTitle(chapter: Chapter): string {
     return this.getLocalizedString(chapter.title) || chapter.id;
+  }
+
+  /** The chapter's place among the numbered chapters — of the whole work, also while the list is filtered. */
+  chapterNumber(chapter: Chapter): number | null {
+    return chapterNumberOf(this.chapters, chapter.id) ?? null;
   }
 
   /**

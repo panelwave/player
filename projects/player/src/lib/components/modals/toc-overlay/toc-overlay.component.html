@@ -52,7 +52,8 @@
               
               <!-- Chapter header -->
               <div class="chapter-header" tabindex="0" (click)="navigateToChapter(chapter)" (keydown.enter)="navigateToChapter(chapter)">
-                <span class="chapter-number">{{ i + 1 }}</span>
+                @let number = chapterNumber(chapter);
+                <span class="chapter-number" [style.visibility]="number ? null : 'hidden'">{{ number }}</span>
                 <h3 class="chapter-title">{{ getChapterTitle(chapter) }}</h3>
                 @if (isCurrentChapter(chapter)) {
                   <span class="current-badge">{{ 'toc.current' | translate }}</span>

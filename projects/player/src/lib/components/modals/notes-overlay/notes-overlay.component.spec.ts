@@ -55,6 +55,13 @@ describe('NotesOverlayComponent', () => {
     expect(numbers).toEqual(['1', '2', '3', '1']);
   });
 
+  it('a chapter that is not numbered is headed by its title alone', () => {
+    fixture.componentRef.setInput('overview', { ...OVERVIEW, chapters: [{ ...OVERVIEW.chapters[0], number: null }, OVERVIEW.chapters[1]] });
+    fixture.detectChanges();
+    const headings = Array.from(el().querySelectorAll('.pw-notes-chapter'));
+    expect(headings.map((h) => h.textContent?.trim())).toEqual(['The Keeper', 'Chapter 2']);
+  });
+
   it('lists the source list with links', () => {
     const sources = Array.from(el().querySelectorAll('.pw-notes-source'));
     expect(sources.length).toBe(2);

@@ -63,7 +63,9 @@
                 [attr.aria-label]="getItemLabel(item)"
                 [attr.title]="item.chapterTitle"
                 (click)="onNavigate(item)">
-                <span class="separator-number">{{ item.chapterNumber }}</span>
+                @if (item.chapterNumber) {
+                  <span class="separator-number">{{ item.chapterNumber }}</span>
+                }
                 <span class="separator-title">{{ item.chapterTitle }}</span>
               </button>
             } @else {

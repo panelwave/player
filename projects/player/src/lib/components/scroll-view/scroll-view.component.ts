@@ -56,6 +56,7 @@ import { quantizeTargetWidth, selectImageVariantForWidth } from '../../utils/ima
 import { resolvePanelBorder, type ResolvedPanelBorder } from '../../utils/panel-border';
 import { layerAltTextFor, pickLocalizedText } from '../../utils/panel-body-utils';
 import { mainImageLayerId, panelDescriptionText } from '../../utils/panel-description-utils';
+import { chapterNumberOf } from '../../utils/text-panel';
 import { FootnoteViewCache, type PanelFootnoteView } from '../../utils/footnote-view';
 import { footnoteMarkSize, type ResolvedFootnote } from '../../utils/footnote-marks';
 import { footnoteText } from '../overlays/footnote-marks/footnote-marks.component';
@@ -340,11 +341,10 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
     return pickLocalizedText(chapter?.title, this.locale);
   }
 
-  /** The chapter divider's number line (*Chapter 2*): its place among the work's chapters. */
+  /** The chapter divider's number line (*Chapter 2*): its place among the numbered chapters, '' when it is not one. */
   chapterNumber(item: ScrollPathItem): string {
-    const chapters = this.manifestService.getManifest()?.chapters ?? [];
-    const index = chapters.findIndex((chapter) => chapter.id === item.chapterId);
-    return index < 0 ? '' : uiText(this.translate, 'navigation.chapter_n', 'Chapter {{n}}', { n: index + 1 });
+    const n = chapterNumberOf(this.manifestService.getManifest()?.chapters, item.chapterId);
+    return n ? uiText(this.translate, 'navigation.chapter_n', 'Chapter {{n}}', { n }) : '';
   }
 
   /** A hotspot choice taken in the card below the panel: its hotspot is drawn as chosen. */

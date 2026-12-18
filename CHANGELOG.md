@@ -30,6 +30,12 @@ semver. The reader-facing product changelog lives on the docs site
   the thumbnail strip show a text panel as a tile of its ground and words.
   The engine (`utils/display-text.ts`) is synced from the CMS editor. See the
   README section *Text panels*.
+  - **Chapter numbers skip chapters that are not numbered.** The table of
+    contents, the thumbnail strip, the scroll view's chapter dividers, the
+    notes overview and the presenter count as `{chapter.number}` does: a
+    chapter with `numbered: false` shows its title alone. The table of
+    contents keeps a chapter's number while the list is searched.
+    `NotesOverviewChapter.number` can be `null` now.
   - **Loaded on demand:** the engine and its host are a chunk of their own
     (`fesm2022/panelwave-player-display-text-lettering-<hash>.mjs`, 13.2 KB
     minified + gzipped as the size check measures it, 11.5 KB in an Angular

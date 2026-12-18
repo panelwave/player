@@ -188,6 +188,15 @@ describe('TocOverlayComponent', () => {
     expect(tile.textContent?.trim()).toBe('Chapter 1 The Harbor');
   });
 
+  it('numbers the chapters without the ones that are not numbered, also while the list is filtered', () => {
+    const numbers = () => Array.from(el().querySelectorAll<HTMLElement>('.chapter-number')).map((n) => [n.textContent?.trim(), n.style.visibility]);
+    create({ chapters: [{ ...chapters[0], numbered: false }, chapters[1], chapters[2]], visible: true });
+    expect(numbers()).toEqual([['', 'hidden'], ['1', ''], ['2', '']]);
+    component.filteredChapters = [component.chapters[2]];
+    render();
+    expect(numbers()).toEqual([['2', '']]);
+  });
+
   it('groups panels by page in reading order, skipping unknown ids', () => {
     create({ chapters, visible: true, currentChapterId: 'ch2' });
     const groups = el().querySelectorAll('.page-group');

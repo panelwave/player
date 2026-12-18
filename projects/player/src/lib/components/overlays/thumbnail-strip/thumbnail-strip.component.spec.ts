@@ -153,6 +153,14 @@ describe('ThumbnailStripComponent', () => {
     expect(numbers).toEqual(['1', '2']);
   });
 
+  it('a chapter that is not numbered has only its title, and the others are counted without it', () => {
+    const prologue = { ...chapter('pro', ['p0'], { 'en-US': 'Prologue' }), numbered: false };
+    setup({ chapters: [prologue, ...chapters], visible: true });
+    const separators = Array.from(el().querySelectorAll('.chapter-separator'));
+    expect(separators.map((s) => s.querySelector('.separator-number')?.textContent?.trim())).toEqual([undefined, '1', '2']);
+    expect(separators.map((s) => s.getAttribute('aria-label'))).toEqual(['Prologue', 'Chapter 1: Opening', 'Chapter 2: ch2']);
+  });
+
   it('picks the chapter title of the current locale', () => {
     setup({ chapters: [chapter('l', ['a'], { 'en-US': 'Night', 'de-DE': 'Nacht' })], locale: 'de-DE', visible: true });
     expect(component.thumbnailItems[0].chapterTitle).toBe('Nacht');

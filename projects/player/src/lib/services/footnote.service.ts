@@ -12,6 +12,7 @@ import { Injectable, inject } from '@angular/core';
 
 import type { Chapter, ManifestSource, PanelWaveManifest } from '../types';
 import { ManifestService } from './manifest.service';
+import { chapterNumberOf } from '../utils/text-panel';
 import {
   collectChapterNotes,
   footnoteSourceIndex,
@@ -25,8 +26,8 @@ import {
 /** One chapter of the overview: its footnotes by panel, in number order. */
 export interface NotesOverviewChapter {
   chapterId: string;
-  /** 1-based position among the chapters. */
-  number: number;
+  /** Position among the numbered chapters, from 1; null for a chapter that is not numbered. */
+  number: number | null;
   /** Chapter title in the reader's language ('' when none). */
   title: string;
   panels: { panelId: string; notes: ResolvedFootnote[] }[];
@@ -124,12 +125,12 @@ export class FootnoteService {
     const fallback = this.fallbackLocale;
     const index = this.sourceIndex(manifest);
     const chapters: NotesOverviewChapter[] = [];
-    (manifest?.chapters ?? []).forEach((chapter, i) => {
+    (manifest?.chapters ?? []).forEach((chapter) => {
       const panels = collectChapterNotes(chapter, format, index, locale, fallback);
       if (!panels.length) return;
       chapters.push({
         chapterId: chapter.id,
-        number: i + 1,
+        number: chapterNumberOf(manifest?.chapters, chapter.id) ?? null,
         title: localizedFootnoteText(chapter.title as Record<string, unknown> | undefined, locale, fallback).trim(),
         panels: panels.map((p) => ({ panelId: p.panelKey, notes: p.notes })),
       });

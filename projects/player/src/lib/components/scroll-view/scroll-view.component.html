@@ -55,7 +55,9 @@
           <div pwScrollMeasure [class]="'pw-scroll-card pw-scroll-card-' + m.item.kind">
             @if (m.item.kind === 'chapter') {
               <div class="pw-scroll-chapter">
-                <p class="pw-scroll-chapter-number">{{ chapterNumber(m.item) }}</p>
+                @if (chapterNumber(m.item); as number) {
+                  <p class="pw-scroll-chapter-number">{{ number }}</p>
+                }
                 <h2 class="pw-scroll-chapter-title">{{ chapterTitle(m.item) }}</h2>
               </div>
             } @else if (m.item.kind === 'cover') {

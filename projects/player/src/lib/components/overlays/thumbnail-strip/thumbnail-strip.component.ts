@@ -29,7 +29,7 @@ import { chapterReadingOrder } from '../../../utils/reading-order';
 import { panelThumbnailSrc } from '../../../utils/thumbnail-utils';
 import { isLockedPanel } from '../../../utils/panel-lock';
 import { resolveLocalizedString } from '../../../utils/locale-utils';
-import { isTextPanel, textPanelTile, type TextPanelTile } from '../../../utils/text-panel';
+import { chapterNumberOf, isTextPanel, textPanelTile, type TextPanelTile } from '../../../utils/text-panel';
 import { stripBalloonMarkup } from '../../../utils/balloon-markup';
 import type { CatalogLike } from '../../../utils/extras-utils';
 
@@ -275,7 +275,7 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
     const current = new Set(this.currentPanelIds);
     if (this.currentPanelId) current.add(this.currentPanelId);
 
-    this.chapters.forEach((chapter, chapterIndex) => {
+    this.chapters.forEach((chapter) => {
       const panels = this.getPanels(chapter);
       if (panels.length === 0) return;
       const isCurrentChapter = chapter.id === this.currentChapterId;
@@ -291,7 +291,7 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
           isCurrentPanel: false,
           chapterStart: false,
           chapterTitle: this.getChapterTitle(chapter),
-          chapterNumber: chapterIndex + 1,
+          chapterNumber: chapterNumberOf(this.chapters, chapter.id) ?? undefined,
         },
         this.separatorWidth
       );
@@ -373,7 +373,7 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
    */
   getItemLabel(item: ThumbnailItem): string {
     if (item.kind === 'cover') return 'Cover';
-    if (item.kind === 'chapter') return `Chapter ${item.chapterNumber}: ${item.chapterTitle}`;
+    if (item.kind === 'chapter') return item.chapterNumber ? `Chapter ${item.chapterNumber}: ${item.chapterTitle}` : (item.chapterTitle ?? '');
     return 'Panel ' + item.panelId;
   }
 
