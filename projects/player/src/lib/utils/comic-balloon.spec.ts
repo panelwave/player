@@ -141,7 +141,7 @@ describe('ComicBalloon', () => {
 
     it('centres the text inside the balloon by layout and cleans up the measuring div', () => {
       const before = document.body.children.length;
-      const res = make({ fontSize: 14, textAlign: 'left' }).render('Some <b>bold</b> words');
+      const res = make({ fontSize: 14, textAlign: 'left' }).render('Some bold words');
       expect(document.body.children.length).toBe(before);
 
       // The foreignObject spans the balloon body; a flex box centres the text.
@@ -160,7 +160,9 @@ describe('ComicBalloon', () => {
       const div = center.firstElementChild as HTMLElement;
       expect(parseFloat(div.style.width)).toBeGreaterThan(0);
       expect(parseFloat(div.style.width)).toBeLessThanOrEqual(W - 28);
-      expect(div.innerHTML).toBe('Some <b>bold</b> words');
+      // Lettered as text (manifest text is never parsed as HTML).
+      expect(div.textContent).toBe('Some bold words');
+      expect(div.children.length).toBe(0);
       expect(div.style.fontSize).toBe('14px');
       expect(div.style.textAlign).toBe('left');
       expect(div.style.textTransform).toBe('uppercase');

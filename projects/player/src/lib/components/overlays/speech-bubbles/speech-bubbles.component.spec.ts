@@ -69,6 +69,23 @@ describe('SpeechBubblesComponent', () => {
     }));
   });
 
+  describe('manifest text is untrusted', () => {
+    it('letters markup in a balloon as text: no element is created from it', () => {
+      component.containerWidth = 400;
+      component.containerHeight = 300;
+      (component as unknown as { initialized: boolean }).initialized = true;
+      const raw = '<img src=x onerror="window.__pwBalloon=1"><b>Luft</b> & Tusche';
+      component.bubbles = [asBubble({ id: 'b1', text: { 'en-US': raw }, shape: { x: 0.3, y: 0.3, w: 0.4, h: 0.3 }, balloonConfig: {} })];
+
+      component.renderAllBalloons();
+
+      const lettering = renderedWrappers()[0].querySelector('foreignObject div div') as HTMLElement;
+      expect(lettering.children.length).toBe(0);
+      expect(lettering.textContent).toBe(raw);
+      expect(fixture.nativeElement.querySelector('.speech-bubble-wrapper img, .speech-bubble-wrapper b')).toBeNull();
+    });
+  });
+
   describe('per-screen lettering (reading scale)', () => {
     beforeEach(() => {
       component.containerWidth = 400;

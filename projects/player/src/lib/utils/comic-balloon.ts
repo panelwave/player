@@ -292,7 +292,9 @@ export class ComicBalloon {
       width: ${availableWidthFor(this.options.maxWidth)}px;
       ${textStyle}
     `;
-    tempDiv.innerHTML = text;
+    // Text, never HTML: balloon text comes from the manifest (any author, any
+    // translation) and must not create elements or run script in the page.
+    tempDiv.textContent = text;
     document.body.appendChild(tempDiv);
 
     let extraPad = 0;
@@ -472,7 +474,7 @@ export class ComicBalloon {
       ${textStyle}
       color: ${this.options.textColor};
     `;
-    textDiv.innerHTML = text;
+    textDiv.textContent = text;
 
     centerDiv.appendChild(textDiv);
     foreignObject.appendChild(centerDiv);
