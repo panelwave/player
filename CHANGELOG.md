@@ -7,6 +7,21 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Added
+
+- **Bold and italic in balloon text (format 1.21).** `**bold**`, `*italic*`
+  and `***bold italic***` letter in the bold and italic cuts of the balloon
+  font; `\*` is a literal asterisk. On Ames Italic, bold letters in Ames Bold
+  Italic and italic changes nothing; on Ames Regular, bold letters in Ames
+  Bold Italic and italic in Ames Italic; other families get
+  `font-weight: bold` / `font-style: italic`. The marks never show. Asterisks
+  inside a word (`f*ck`) or between symbols (`#@*!`) and marks without a
+  partner letter as typed. `pw-speech-bubbles` loads the emphasis faces
+  before measuring, so balloons size for the wider bold letters; the
+  stage-mode script shows the words without marks. The rules live in the
+  synced engine module `balloon-markup.ts` (CMS master copy). See the README
+  section *Bold and italic*.
+
 ### Security
 
 - **Balloon text is lettered as text, never as HTML.** The balloon engine

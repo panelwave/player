@@ -115,6 +115,7 @@ All configuration is passed as individual inputs on the shell component (see [Co
 - **Content Widgets** (format 1.10) - `download`, `audioPlayer` (waveform + seeking), `videoPlayer` (modal), `scrollText` (safe Markdown) and `iframe` (sandboxed) layers, styled work-wide by `ui.theme` through `--pw-theme-*` custom properties (override them on `pw-player-shell` from host CSS, or use the `themeOverride` input). See [docs/CONTENT_WIDGETS.md](docs/CONTENT_WIDGETS.md)
 - **Video Panels** - Sequenced multi-video playback (`VideoSequencerService`) with per-work/per-panel playback defaults (play mode, start mode, muted; format 1.1)
 - **Speech Bubbles** - Comic-book balloon rendering (normal, thought, shout, whisper, connector, cut-top variants) with configurable tails, hide-border effects, and per-character/per-bubble style overrides
+- **Bold and Italic** (format 1.21) - `**bold**` and `*italic*` in balloon text letter in the balloon font's bold and italic cuts (Ames Bold Italic for bold on Ames Italic); each language carries its own marks ([details](#bold-and-italic-format-121))
 - **Style Presets** - Work-level `settings.typography.textStyles` / `balloonPresets` referenced via `styleRef` on text layers and speech bubbles (format 1.3)
 - **Hotspots** - Interactive areas (rect, circle, polygon; normalized panel-relative geometry) with all five manifest actions: `goTo` (mutations + transition), `setVariables`, `openExtras` (opens the viewer at the item), `openModal` (localized title/content dialog), `pluginEvent`. Conditional visibility via `visibleIf` (JSON Logic), localized labels/ariaLabels, keyboard activation (Tab + Enter/Space at the shape centroid). A reader who returns to a panel sees the option they picked: the selected hotspot gets a blue outline and a check badge plus `aria-pressed` / `aria-current`, derived from the variables its mutations still hold (or, for a plain `goTo`, from the path the reader took; `isHotspotSelected`). Hosts change the colour with `--pw-hotspot-selected` / `--pw-hotspot-on-selected` on `pw-player-shell`. Every click is tracked as `hotspot_click {panelId, chapterId, hotspotId?, x, y, hit}` — clicks that miss all hotspots are recorded with `hit: false` (dead clicks) for the CMS click heatmap. Rendered in panel and page views; render-only in canvas view (taps keep edge navigation)
 - **Focus Rects** - In panel view a panel larger than the screen (a landscape panel on a phone) is cropped around its `formatViews[format].minimalFocusRect` instead of its middle; the panel shrinks only when the rect itself does not fit. The rect of the format whose frame is closest to the screen's shape applies
@@ -597,6 +598,7 @@ The player renders **PanelWave manifest format 1.17** (the schema lives at `sche
 | 1.18 | Sound effects (`sfx` layers: lettering fitted to its box from the work's SFX style sheet, `showAtMs` on the panel clock, a sound on the SFX bus) and static `rotation` for every layer kind; asset `attribution` on audio catalog items, shown in the "Sound credits" sheet (`showSoundCredits`) | ✅ |
 | 1.19 | Panel descriptions: `Panel.accessibility.alt` as the main image's alt text and the page-view tile's name; the spoken description (`accessibility.audioAssetId`, audio role `description`) before the panel's clock, the Describe-panels toggle (`settings.ui.descriptionsDefault`, `ui.controls.showDescriptionsToggle`) | ✅ |
 | 1.20 | Vertical scroll view (`FormatPreset.scrollView` / `scrollGap` / `startView`, `PanelFormatView.scrollGapBefore`, the `view_change` event); balloon size for low-vision readers (`settings.ui.balloonSizeDefault`, `showBalloonSizeToggle`) | ✅ |
+| 1.21 | Bold and italic marks in balloon text (`**bold**`, `*italic*`, `***bold italic***`, `\*` for an asterisk), lettered in the balloon font's bold and italic cuts | ✅ |
 
 ---
 
@@ -868,6 +870,23 @@ A balloon has a **type** (normal, rectangle, narrator, Panel Top, thought, shout
 - The demo work **Balloon Styles** shows every type in every look.
 
 Players before 2.6 ignore the three fields and draw a solid line.
+
+#### Bold and italic (format 1.21)
+
+Balloon text can stress words with `**bold**`, `*italic*` and `***bold italic***`. `\*` is a literal asterisk, `\\` a literal backslash. Nothing else is markup: balloon text is always lettered as text, never as HTML.
+
+```json
+"speechBubbles": [
+  { "id": "b1", "text": { "en-US": "I said **no**. *Twice.*", "de-DE": "Ich sagte **nein**. *Zweimal.*" } }
+]
+```
+
+- Bold letters in the bold cut of the balloon font, italic in its italic cut. On Ames Italic, bold letters in Ames Bold Italic and italic changes nothing (the font is italic already). On Ames Regular, bold letters in Ames Bold Italic and italic in Ames Italic. Other families get `font-weight: bold` / `font-style: italic`; the browser synthesizes a cut the family lacks.
+- An opening mark is followed by a non-space, a closing mark is preceded by one. A mark without a partner letters as an asterisk. Asterisks inside a word (`f*ck`, `5*3`) or between symbols (`#@*!`) are never marks, so censored words and grawlixes letter as typed.
+- Each language carries its own marks.
+- `pw-speech-bubbles` loads the faces a balloon's marks use before it measures, so a balloon is sized for the wider bold letters. The stage-mode script shows the words without marks.
+
+Players before 2.13 letter the asterisks as typed.
 
 #### Timed balloons (format 1.10)
 
