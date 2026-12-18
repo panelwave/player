@@ -7,6 +7,8 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.13.0] — 2026-12-18
+
 ### Added
 
 - **Bold and italic in balloon text (format 1.21).** `**bold**`, `*italic*`
@@ -30,7 +32,7 @@ semver. The reader-facing product changelog lives on the docs site
   could run script in the reader. Both elements now get the text through
   `textContent`: `<`, `>` and `&` letter as typed. A balloon that used `<b>`
   or `<i>` for emphasis now shows the tags; the `**bold**` / `*italic*` marks
-  of format 1.21 (next minor release) take their place.
+  of format 1.21 (this release) take their place.
 
 ## [2.12.0] — 2026-12-16
 
@@ -1566,7 +1568,15 @@ helpers.
   overlay and view; heap-stability and frame-rate guards; E2E for speech,
   audio/SFX toggles, thumbnails, table of contents and persisted settings.
 
-[Unreleased]: https://github.com/panelwave/player/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/panelwave/player/compare/v2.13.0...HEAD
+[2.13.0]: https://github.com/panelwave/player/compare/v2.12.0...v2.13.0
+[2.12.0]: https://github.com/panelwave/player/compare/v2.11.0...v2.12.0
+[2.11.0]: https://github.com/panelwave/player/compare/v2.10.0...v2.11.0
+[2.10.0]: https://github.com/panelwave/player/compare/v2.9.0...v2.10.0
+[2.9.0]: https://github.com/panelwave/player/compare/v2.8.0...v2.9.0
+[2.8.0]: https://github.com/panelwave/player/compare/v2.7.0...v2.8.0
+[2.7.0]: https://github.com/panelwave/player/compare/v2.6.0...v2.7.0
+[2.6.0]: https://github.com/panelwave/player/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/panelwave/player/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/panelwave/player/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/panelwave/player/compare/v2.2.0...v2.3.0
