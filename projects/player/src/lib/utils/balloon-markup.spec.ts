@@ -4,6 +4,7 @@
 import {
   BalloonRun,
   balloonFontSpecs,
+  balloonMarkPairs,
   emphasisFace,
   fillBalloonText,
   hasBalloonMarks,
@@ -86,6 +87,26 @@ describe('balloon-markup', () => {
 
     it('keeps text that looks like HTML as text', () => {
       expect(parseBalloonText('**<b>x</b>**')).toEqual([bold('<b>x</b>')]);
+    });
+  });
+
+  describe('balloonMarkPairs', () => {
+    it('gives the source positions of matched pairs, the inner asterisks bold', () => {
+      expect(balloonMarkPairs('Ha **ha** *so*')).toEqual([
+        { kind: 'bold', open: 3, close: 7, size: 2 },
+        { kind: 'italic', open: 10, close: 13, size: 1 },
+      ]);
+      expect(balloonMarkPairs('***x***')).toEqual([
+        { kind: 'bold', open: 1, close: 4, size: 2 },
+        { kind: 'italic', open: 0, close: 6, size: 1 },
+      ]);
+      expect(balloonMarkPairs('**x*')).toEqual([{ kind: 'italic', open: 1, close: 3, size: 1 }]);
+    });
+
+    it('skips escaped and literal asterisks', () => {
+      expect(balloonMarkPairs('\\*a\\* f*ck *b*')).toEqual([{ kind: 'italic', open: 11, close: 13, size: 1 }]);
+      expect(balloonMarkPairs('plain')).toEqual([]);
+      expect(balloonMarkPairs(null)).toEqual([]);
     });
   });
 

@@ -58,8 +58,12 @@ interface TextToken {
 
 interface MarkToken {
   kind: 'mark';
+  /** Source index of the run's first asterisk. */
+  start: number;
   /** Asterisks of this run not (yet) used by a pair; left over they letter as `*`. */
   count: number;
+  /** Asterisks used from the left by closing pairs (the unused ones follow them). */
+  usedLeft: number;
   canOpen: boolean;
   canClose: boolean;
   bold: number;
@@ -68,15 +72,18 @@ interface MarkToken {
 
 type Token = TextToken | MarkToken;
 
-/**
- * Split balloon text into runs by face. Pure; text without marks comes back
- * as one plain run. The runs' texts joined are the text as lettered (marks
- * removed, escapes resolved).
- */
-export function parseBalloonText(text: string | null | undefined): BalloonRun[] {
-  const source = text ?? '';
-  if (!MAY_HAVE_MARKS.test(source)) return source ? [{ text: source, bold: false, italic: false }] : [];
+/** A matched pair of marks: source indices of its asterisks (`size` each). */
+export interface BalloonMarkPair {
+  kind: 'bold' | 'italic';
+  /** Index of the opening mark's first asterisk. */
+  open: number;
+  /** Index of the closing mark's first asterisk. */
+  close: number;
+  size: 1 | 2;
+}
 
+/** Tokens and matched pairs of a text that may have marks. */
+function analyze(source: string): { tokens: Token[]; pairs: BalloonMarkPair[] } {
   // 1. Tokens: text (escapes resolved) and runs of unescaped asterisks.
   const tokens: Token[] = [];
   let buffer = '';
@@ -108,7 +115,9 @@ export function parseBalloonText(text: string | null | undefined): BalloonRun[] 
     flush();
     tokens.push({
       kind: 'mark',
+      start: i,
       count: end - i,
+      usedLeft: 0,
       canOpen: !literal && after !== 'space',
       canClose: !literal && before !== 'space',
       bold: 0,
@@ -122,6 +131,7 @@ export function parseBalloonText(text: string | null | undefined): BalloonRun[] 
   // on both sides makes bold, otherwise italic. The asterisks nearest the
   // words are used first, so `***x***` is bold and italic.
   const openers: number[] = [];
+  const pairs: BalloonMarkPair[] = [];
   tokens.forEach((token, index) => {
     if (token.kind !== 'mark') return;
     if (token.canClose) {
@@ -129,8 +139,17 @@ export function parseBalloonText(text: string | null | undefined): BalloonRun[] 
         const openerIndex = openers[openers.length - 1];
         const opener = tokens[openerIndex] as MarkToken;
         const use = opener.count >= 2 && token.count >= 2 ? 2 : 1;
+        // An opener gives its asterisks nearest the words (its right end), a
+        // closer its left end.
+        pairs.push({
+          kind: use === 2 ? 'bold' : 'italic',
+          open: opener.start + opener.usedLeft + opener.count - use,
+          close: token.start + token.usedLeft,
+          size: use,
+        });
         opener.count -= use;
         token.count -= use;
+        token.usedLeft += use;
         for (let k = openerIndex + 1; k < index; k++) {
           if (use === 2) tokens[k].bold++;
           else tokens[k].italic++;
@@ -140,6 +159,18 @@ export function parseBalloonText(text: string | null | undefined): BalloonRun[] 
     }
     if (token.count > 0 && token.canOpen) openers.push(index);
   });
+  return { tokens, pairs };
+}
+
+/**
+ * Split balloon text into runs by face. Pure; text without marks comes back
+ * as one plain run. The runs' texts joined are the text as lettered (marks
+ * removed, escapes resolved).
+ */
+export function parseBalloonText(text: string | null | undefined): BalloonRun[] {
+  const source = text ?? '';
+  if (!MAY_HAVE_MARKS.test(source)) return source ? [{ text: source, bold: false, italic: false }] : [];
+  const { tokens } = analyze(source);
 
   // 3. Runs: leftover asterisks letter as typed, in the face around them.
   const runs: BalloonRun[] = [];
@@ -153,6 +184,16 @@ export function parseBalloonText(text: string | null | undefined): BalloonRun[] 
     else runs.push({ text: piece, bold, italic });
   }
   return runs;
+}
+
+/**
+ * The matched mark pairs of a text, by source index (the editor's Ctrl+B /
+ * Ctrl+I find the pair around a selection with it). `***x***` gives a bold
+ * pair (the inner asterisks) and an italic pair (the outer ones).
+ */
+export function balloonMarkPairs(text: string | null | undefined): BalloonMarkPair[] {
+  if (!text || !MAY_HAVE_MARKS.test(text)) return [];
+  return analyze(text).pairs;
 }
 
 /** Whether the text has at least one bold or italic mark pair. */
