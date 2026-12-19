@@ -324,6 +324,27 @@
   background: linear-gradient(135deg, rgba(0, 120, 215, 0.1), rgba(0, 180, 120, 0.1));
 }
 
+/* A text panel (format 1.22): its ground colour and its words in the UI font. */
+.panel-thumbnail.text-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8%;
+  box-sizing: border-box;
+}
+
+.text-tile-words {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .placeholder-icon {
   font-size: 32px;
   opacity: 0.4;

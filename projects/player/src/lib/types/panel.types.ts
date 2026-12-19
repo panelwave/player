@@ -5,8 +5,10 @@
 
 import type { LocalizedString, Transition, AssetRef } from './manifest.types';
 import type { SfxStyle, SfxStyleOverride } from '../utils/comic-sfx';
+import type { DisplayPurpose, DisplayRole, DisplayStyle, DisplayStyleOverride } from '../utils/display-text';
 
 export type { SfxStyle, SfxStyleOverride };
+export type { DisplayPurpose, DisplayRole, DisplayStyle, DisplayStyleOverride };
 
 /**
  * The line around a panel (schema 1.14.0 `PanelBorderStyle`): the work
@@ -442,6 +444,39 @@ export interface SfxLayer extends Layer {
 }
 
 /**
+ * Text block (schema 1.22+): words set as strong typography — a chapter
+ * heading, a quote, an intertitle, a dedication, The End. The words come by
+ * role and are FITTED to the box: there is no font size. Style cascade:
+ * format default -> settings.typography.display_style ->
+ * settings.typography.displayStyles[styleRef] -> `style`.
+ *
+ * Without a box (`x`, `y`, `width` and `height` all absent) on a panel
+ * without image or video layer, the panel is a TEXT PANEL: every view gives
+ * it a box (`utils/text-panel.ts`) and the block is set for that box.
+ */
+export interface DisplayTextLayer extends Layer {
+  kind: 'displayText';
+
+  /** The words by role, per language. Placeholders such as `{chapter.number}` are resolved by the player. */
+  texts: Partial<Record<DisplayRole, LocalizedString>>;
+
+  /** What the panel is: drives the accessible markup and the scroll view's chapter divider. */
+  purpose?: DisplayPurpose;
+
+  /** Key of a design in settings.typography.displayStyles; absent or unknown = the base style. */
+  styleRef?: string;
+
+  /** This text block's own changes, as a diff over the resolved style. */
+  style?: DisplayStyleOverride;
+
+  /** Height in the vertical scroll view as a share of the strip width, 0.2–3 (default 1). Text panels only. */
+  stripHeight?: number;
+
+  /** The narrator's take: an audio item of the catalog with one source per language. */
+  audioAssetId?: string;
+}
+
+/**
  * Audio layer (for ambient/background sounds)
  */
 export interface AudioLayer extends Layer {
@@ -587,7 +622,7 @@ export type WidgetLayer = DownloadLayer | AudioPlayerLayer | VideoPlayerLayer | 
 /**
  * Layer kind discriminator
  */
-export type LayerKind = 'image' | 'video' | 'text' | 'audio' | 'plugin' | 'hotspot' | 'button' | 'svg' | 'shape' | 'group' | 'sfx' | WidgetLayerKind;
+export type LayerKind = 'image' | 'video' | 'text' | 'audio' | 'plugin' | 'hotspot' | 'button' | 'svg' | 'shape' | 'group' | 'sfx' | 'displayText' | WidgetLayerKind;
 
 /**
  * Text styling configuration

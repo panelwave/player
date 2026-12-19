@@ -27,10 +27,12 @@
  * - **Sound effects** (`kind: "sfx"` layers, format 1.18) wait on the same
  *   clock: `showAtMs` like a balloon, and even an untimed one appears — with
  *   its entrance — only once the panel is shown.
- * - **Spoken lines** (`SpeechBubble.audioAssetId`, format 1.12): a panel
- *   with voiced balloons is attached to `BubbleVoiceService` while its clock
- *   runs, so each line plays when its balloon appears.
- * - **Spoken description** (`Panel.accessibility.audioAssetId`, format 1.19):
+ * - **Spoken lines** (`SpeechBubble.audioAssetId`, format 1.12, and text
+ *   blocks, format 1.22): a panel with voiced lines is attached to
+ *   `BubbleVoiceService` while its clock runs, so a text block is read when
+ *   the panel is shown and each balloon's line plays when it appears.
+ * - **Spoken description** (`Panel.accessibility.audioAssetId`, format 1.19;
+ *   a text panel's is the take of its text block):
  *   a shown panel is reported to `PanelDescriptionService`. While the clock
  *   still stands at 0 it waits for the description (Describe-panels on, the
  *   current panel): balloons, lines and sound effects start after it. Hiding

@@ -482,6 +482,87 @@ describe('BubbleVoiceService', () => {
     flush();
   }));
 
+  describe('text blocks (format 1.22)', () => {
+    const textPanel = (audioAssetId = 'v-a'): Panel =>
+      ({
+        layers: [{ id: 'title', kind: 'displayText', z: 0, texts: { title: { 'en-US': 'The Storm' } }, audioAssetId }],
+        speechBubbles: [{ id: 'b', audioAssetId: 'v-b' }],
+      }) as unknown as Panel;
+
+    it('are read first, then the balloons', fakeAsync(() => {
+      const seen: (string | null)[] = [];
+      service.speaking$.subscribe((id) => seen.push(id));
+      const clock = new BubbleClock(() => now);
+      service.attach('p1', textPanel(), clock);
+      clock.start();
+      tick();
+      expect(playedIds()).toEqual(['voice:p1:layer:title']);
+      endCurrent();
+      tick();
+      expect(playedIds()).toEqual(['voice:p1:layer:title', 'voice:p1:b']);
+      expect(seen).toEqual([null, 'layer:title', null, 'b']);
+      flush();
+    }));
+
+    it('a take spoken as the panel\'s description is not spoken again (T23)', fakeAsync(() => {
+      const clock = new BubbleClock(() => now);
+      service.attach('p1', textPanel(), clock);
+      service.setHeld(true);
+      service.setDescribed('p1', 'v-a');
+      service.setHeld(false); // the description ended, the clock starts
+      clock.start();
+      tick();
+      expect(playedIds()).toEqual(['voice:p1:b']);
+      endCurrent();
+      tick();
+
+      // Voices off and on again re-reads the panel, not its description.
+      service.setEnabled(false);
+      service.setEnabled(true);
+      tick();
+      expect(playedIds()).toEqual(['voice:p1:b', 'voice:p1:b']);
+      flush();
+    }));
+
+    it('a description cut short leaves the line to the voices', fakeAsync(() => {
+      const clock = new BubbleClock(() => now);
+      service.attach('p1', textPanel(), clock);
+      clock.start();
+      service.setHeld(true);
+      service.setDescribed('p1', 'v-a');
+      tick();
+      expect(engine.play).not.toHaveBeenCalled();
+      service.setDescribed('p1', '');
+      service.setHeld(false);
+      tick();
+      expect(playedIds()).toEqual(['voice:p1:layer:title']);
+      flush();
+    }));
+
+    it('another language is read by the voices again, unless the description takes it over', fakeAsync(() => {
+      const clock = new BubbleClock(() => now);
+      service.attach('p1', textPanel(), clock);
+      service.setDescribed('p1', 'v-a');
+      clock.start();
+      tick();
+      expect(playedIds()).toEqual(['voice:p1:b']);
+      locale$.next('de-DE');
+      tick();
+      expect(playedIds()).toEqual(['voice:p1:b', 'voice:p1:layer:title']);
+      flush();
+    }));
+
+    it('a description of its own does not silence the text block', fakeAsync(() => {
+      const clock = new BubbleClock(() => now);
+      service.attach('p1', textPanel(), clock);
+      service.setDescribed('p1', 'desc-1');
+      clock.start();
+      tick();
+      expect(playedIds()).toEqual(['voice:p1:layer:title']);
+      flush();
+    }));
+  });
+
   it('exposes the balloon being spoken', fakeAsync(() => {
     const seen: (string | null)[] = [];
     service.speaking$.subscribe((id) => seen.push(id));

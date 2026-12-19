@@ -10,7 +10,7 @@ import { StagePresenterComponent } from './stage-presenter.component';
 import { ManifestService } from '../../services/manifest.service';
 import type { StageCommand, StageLinkState, StageLinkStatus } from '../../utils/stage-link';
 import type { StageStep } from '../../utils/stage-steps';
-import type { PanelWaveManifest } from '../../types';
+import type { Chapter, PanelWaveManifest } from '../../types';
 
 const manifest = (): PanelWaveManifest =>
   ({
@@ -144,6 +144,20 @@ describe('StagePresenterComponent (pw-stage-presenter)', () => {
     expect(host.querySelector<HTMLImageElement>('[data-presenter-still="panel"] img')?.src).toContain('p2.png');
     expect(text('.pw-presenter-then')).toBe('then: sound effect “KRACH”');
     expect(host.querySelector('[data-presenter-description]')).toBeNull(); // inclusive reading is off
+  });
+
+  it('names the chapter when there are several: its title, else its number among the numbered chapters, else nothing', () => {
+    const work = manifest();
+    const [one] = work.chapters;
+    const locationWith = (chapter: Partial<Chapter>): string => {
+      const chapters = [{ ...one, id: 'pro', title: { 'en-US': 'Prologue' }, numbered: false }, { ...one, ...chapter }];
+      TestBed.inject(ManifestService).loadManifestFromObject({ ...work, chapters }).subscribe();
+      show(state());
+      return text('[data-presenter-location]');
+    };
+    expect(locationWith({})).toBe('One · Page 1 · Panel 1');
+    expect(locationWith({ title: undefined })).toBe('Chapter 1 · Page 1 · Panel 1');
+    expect(locationWith({ title: undefined, numbered: false })).toBe('Page 1 · Panel 1');
   });
 
   it('a page step comes as the page drawn from its panels; after the last step the end card follows', () => {

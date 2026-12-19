@@ -466,6 +466,17 @@ describe('ToolbarComponent', () => {
       expect(container.classList).not.toContain('fit-1');
     });
 
+    it('buttons never animate a size: fit() measures right after it changes the classes', () => {
+      const buttons = Array.from(fixture.nativeElement.querySelectorAll('.toolbar-btn, .control-btn')) as HTMLElement[];
+      expect(buttons.length).toBeGreaterThan(0);
+      for (const button of buttons) {
+        const animated = getComputedStyle(button).transitionProperty.split(',').map((p) => p.trim());
+        expect(animated.filter((p) => p === 'all' || /padding|width|height|margin|gap|font/.test(p)))
+          .withContext(button.className)
+          .toEqual([]);
+      }
+    });
+
     it('stops at icons only when even that does not fit (the bar scrolls)', () => {
       fakeBar(3000, 400, 100);
       component.fit();

@@ -10,6 +10,11 @@
  * that is scrolled away or left stops talking, and entering it again reads
  * it from the top.
  *
+ * Text blocks that are read aloud (`DisplayTextLayer.audioAssetId`, format
+ * 1.22) are lines like the balloons', spoken first. A text panel's line that
+ * Describe-panels plays as the panel's description is not spoken here as
+ * well (`setDescribed`).
+ *
  * The clock is the `BubbleClockDirective` on each panel host: it attaches
  * the panel's lines here while the panel is shown and detaches them when
  * the panel changes or is destroyed. The reader's locale picks the take (an
@@ -33,8 +38,8 @@ import { PlayerStateService } from './player-state.service';
 import { UserGestureService } from './user-gesture.service';
 import { BubbleClock } from '../utils/bubble-clock';
 import { resolveAudioAsset } from '../utils/audio-asset-utils';
-import { voiceCuesFor, voiceVariantsFor, type VoiceCue } from '../utils/bubble-voice-utils';
-import type { AssetCatalogItem, Panel, SpeechBubble } from '../types';
+import { voiceCuesFor, voiceVariantsFor, type VoiceCue, type VoicedPanel } from '../utils/bubble-voice-utils';
+import type { AssetCatalogItem, SpeechBubble } from '../types';
 
 /** Fade applied when a line is cut short (panel left, voices turned off, language switched). */
 export const BUBBLE_VOICE_STOP_FADE_MS = 150;
@@ -50,6 +55,8 @@ interface VoiceSession {
   clock: BubbleClock;
   /** Lines already spoken (or started) since the panel was shown. */
   spoken: Set<string>;
+  /** The audio asset Describe-panels speaks for this panel: no line here. */
+  described: string;
   subscription: Subscription;
   /** Timer for the next line that is not due yet. */
   timer: ReturnType<typeof setTimeout> | null;
@@ -103,7 +110,7 @@ export class BubbleVoiceService implements OnDestroy {
 
   private readonly speakingSubject = new BehaviorSubject<string | null>(null);
 
-  /** The id of the balloon being spoken, `null` while silent. */
+  /** The id of the balloon being spoken (`layer:{layerId}`: a text block), `null` while silent. */
   readonly speaking$: Observable<string | null> = this.speakingSubject.asObservable();
 
   private readonly subscriptions = new Subscription();
@@ -119,6 +126,9 @@ export class BubbleVoiceService implements OnDestroy {
         // Re-read the shown panels in the new language (a panel scrolled away
         // is read again in it when it comes back).
         this.stopSpeaking(BUBBLE_VOICE_STOP_FADE_MS);
+        for (const session of this.sessions) {
+          session.described = '';
+        }
         this.restartSessions();
       })
     );
@@ -146,7 +156,7 @@ export class BubbleVoiceService implements OnDestroy {
    * were created in (a page's placements are not always listed in reading
    * order). Without it, panels read in the order they were shown.
    */
-  attach(key: string, panel: Pick<Panel, 'speechBubbles'>, clock: BubbleClock, order?: number): () => void {
+  attach(key: string, panel: VoicedPanel, clock: BubbleClock, order?: number): () => void {
     const cues = voiceCuesFor(panel);
     if (cues.length === 0) {
       return () => undefined;
@@ -158,6 +168,7 @@ export class BubbleVoiceService implements OnDestroy {
       cues,
       clock,
       spoken: new Set<string>(),
+      described: '',
       timer: null,
       subscription: new Subscription(),
     };
@@ -210,6 +221,19 @@ export class BubbleVoiceService implements OnDestroy {
     }
     for (const session of this.sessions) {
       this.clearTimer(session);
+    }
+  }
+
+  /**
+   * Describe-panels speaks `assetId` as the description of the panel under
+   * `key`: a line of that panel with the same take (a text panel's) is not
+   * spoken too. '' — it was cut short: the line is spoken here after all.
+   */
+  setDescribed(key: string, assetId: string): void {
+    for (const session of this.sessions) {
+      if (session.key === key) {
+        session.described = assetId;
+      }
     }
   }
 
@@ -313,7 +337,7 @@ export class BubbleVoiceService implements OnDestroy {
       if (session.clock.state !== 'running') {
         continue;
       }
-      const cue = session.cues.find((candidate) => !session.spoken.has(candidate.bubbleId));
+      const cue = session.cues.find((candidate) => !session.spoken.has(candidate.bubbleId) && candidate.assetId !== session.described);
       if (!cue) {
         continue;
       }

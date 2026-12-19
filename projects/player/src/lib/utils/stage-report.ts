@@ -7,6 +7,7 @@
  * paywall's verdict comes in through `locked`.
  */
 import type { Panel, PanelWaveManifest } from '../types';
+import { panelDescriptionAssetId } from './panel-description-utils';
 import { isLockedPanel } from './panel-lock';
 import { stageSfxCues } from './stage-steps';
 
@@ -53,7 +54,7 @@ export function stageRangeReport(
       report.locked++;
       if (reason === 'age') report.ageLocked.push(id);
     }
-    if (panel.accessibility?.audioAssetId) report.described++;
+    if (panelDescriptionAssetId(panel)) report.described++;
     if (panel.layers?.some((layer) => layer.kind === 'video')) report.videos++;
     for (const warning of panel.contentWarnings ?? []) {
       const text = typeof warning === 'string' ? warning.trim() : '';

@@ -18,6 +18,7 @@
 import type { Chapter, Edge, Hotspot, Mutation, Panel } from '../types';
 import { isChapterEndPanel } from './reading-order';
 import { resolvePanelVariant } from './variant-utils';
+import { isChapterHeadingPanel } from './text-panel';
 
 /** Kinds of strip items. */
 export type ScrollItemKind = 'cover' | 'chapter' | 'panel' | 'decision' | 'lock' | 'gate' | 'end' | 'stop';
@@ -179,7 +180,7 @@ export class ScrollPathWalker {
     if (options.cover) {
       this.items.push({ key: 'cover', kind: 'cover', chapterId });
     } else if (options.divider) {
-      this.pushDivider(chapterId);
+      this.pushDivider(chapterId, options.fromEntry ? firstEntry(this.chapterById(chapterId)) : panelId);
     }
     let onPath = true;
     if (options.fromEntry) {
@@ -262,7 +263,7 @@ export class ScrollPathWalker {
     const sub = new ScrollPathWalker(this.src, readOnly(this.sim));
     sub.dividers = this.dividers;
     for (const [id, n] of this.occurrences) sub.occurrences.set(id, n);
-    sub.pushDivider(chapter.id);
+    sub.pushDivider(chapter.id, entry);
     sub.pushPanel(chapter.id, entry, undefined, undefined);
     for (let i = 0; i < maxSteps && !sub.done; i++) {
       if (sub.cursor && sub.cursor.chapterId !== chapter.id) break;
@@ -313,7 +314,7 @@ export class ScrollPathWalker {
       const nextChapter = index >= 0 ? this.src.chapters[index + 1] : undefined;
       const entry = firstEntry(nextChapter);
       if (nextChapter && entry && this.src.inScope(nextChapter.id)) {
-        this.pushDivider(nextChapter.id);
+        this.pushDivider(nextChapter.id, entry);
         this.pushPanel(nextChapter.id, entry, undefined, undefined);
         return;
       }
@@ -328,7 +329,7 @@ export class ScrollPathWalker {
       this.pushEnd(fromChapter);
       return;
     }
-    if (chapterId !== fromChapter) this.pushDivider(chapterId);
+    if (chapterId !== fromChapter) this.pushDivider(chapterId, panelId);
     this.pushPanel(chapterId, panelId, effects, effects ? fromChapter : undefined);
   }
 
@@ -368,7 +369,19 @@ export class ScrollPathWalker {
     this.cursor = { chapterId, panelId };
   }
 
-  private pushDivider(chapterId: string): void {
+  /**
+   * The divider in front of a chapter, whose first panel on the path is
+   * `firstPanelId`. A chapter heading (format 1.22: a text panel with purpose
+   * `chapter`) shown there is the divider: none is drawn.
+   */
+  private pushDivider(chapterId: string, firstPanelId?: string): void {
+    const first = firstPanelId ? this.chapterById(chapterId)?.panels?.[firstPanelId] : undefined;
+    if (
+      first && firstPanelId && isChapterHeadingPanel(first) &&
+      !this.src.isLocked(chapterId, firstPanelId, first) && !this.src.needsAgeGate(chapterId, firstPanelId, first)
+    ) {
+      return;
+    }
     this.dividers++;
     this.items.push({ key: `chapter:${chapterId}#${this.dividers}`, kind: 'chapter', chapterId });
   }

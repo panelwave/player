@@ -29,6 +29,8 @@ import { chapterReadingOrder } from '../../../utils/reading-order';
 import { panelThumbnailSrc } from '../../../utils/thumbnail-utils';
 import { isLockedPanel } from '../../../utils/panel-lock';
 import { resolveLocalizedString } from '../../../utils/locale-utils';
+import { chapterNumberOf, isTextPanel, textPanelTile, type TextPanelTile } from '../../../utils/text-panel';
+import { stripBalloonMarkup } from '../../../utils/balloon-markup';
 import type { CatalogLike } from '../../../utils/extras-utils';
 
 /**
@@ -62,6 +64,8 @@ export interface ThumbnailItem {
   /** Panel id; empty for the cover and chapter separators. */
   panelId: string;
   thumbnail?: string;
+  /** A text panel (format 1.22): its ground and words instead of a picture. */
+  tile?: TextPanelTile;
   isLocked: boolean;
   isCurrentChapter: boolean;
   isCurrentPanel: boolean;
@@ -271,7 +275,7 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
     const current = new Set(this.currentPanelIds);
     if (this.currentPanelId) current.add(this.currentPanelId);
 
-    this.chapters.forEach((chapter, chapterIndex) => {
+    this.chapters.forEach((chapter) => {
       const panels = this.getPanels(chapter);
       if (panels.length === 0) return;
       const isCurrentChapter = chapter.id === this.currentChapterId;
@@ -287,7 +291,7 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
           isCurrentPanel: false,
           chapterStart: false,
           chapterTitle: this.getChapterTitle(chapter),
-          chapterNumber: chapterIndex + 1,
+          chapterNumber: chapterNumberOf(this.chapters, chapter.id) ?? undefined,
         },
         this.separatorWidth
       );
@@ -302,6 +306,7 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
             panelId: panel.id,
             // Locked artwork is not shown ahead of the gate.
             thumbnail: locked ? undefined : panel.thumbnail,
+            ...(locked || panel.thumbnail ? {} : this.tileOf(panel, chapter.id)),
             isLocked: locked,
             isCurrentChapter,
             isCurrentPanel: !this.coverCurrent && (!this.currentChapterId || isCurrentChapter) && current.has(panel.id),
@@ -349,6 +354,13 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
     return this.lockedPanels.includes(panelId) || isLockedPanel(panel) || this.paywall.isPanelLocked(panelId);
   }
 
+  /** A text panel's tile (it has no picture); the manifest is read only for text panels. */
+  private tileOf(panel: Panel, chapterId: string): { tile?: TextPanelTile } {
+    if (!isTextPanel(panel)) return {};
+    const tile = textPanelTile(panel, this.manifestService.getManifest(), chapterId, this.locale, stripBalloonMarkup);
+    return tile ? { tile } : {};
+  }
+
   /**
    * Thumbnail URL: absolute as-is, relative via the manifest's assets.base / manifest URL.
    */
@@ -361,7 +373,7 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
    */
   getItemLabel(item: ThumbnailItem): string {
     if (item.kind === 'cover') return 'Cover';
-    if (item.kind === 'chapter') return `Chapter ${item.chapterNumber}: ${item.chapterTitle}`;
+    if (item.kind === 'chapter') return item.chapterNumber ? `Chapter ${item.chapterNumber}: ${item.chapterTitle}` : (item.chapterTitle ?? '');
     return 'Panel ' + item.panelId;
   }
 

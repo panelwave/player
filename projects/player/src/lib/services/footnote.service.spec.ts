@@ -82,6 +82,10 @@ describe('FootnoteService', () => {
       ['s2', '', null],
     ]);
     expect(service.overview('a4-portrait', 'de-DE')).toBe(overview);
+    // A prologue in front that is not numbered: the count starts after it.
+    const ch1 = current!.chapters[0];
+    current = { ...manifest(), chapters: [{ ...ch1, id: 'pro', numbered: false }, ch1] };
+    expect(service.overview('a4-portrait', 'de-DE').chapters.map((c) => [c.chapterId, c.number])).toEqual([['pro', null], ['ch1', 1]]);
   });
 
   it('knows whether the work has footnotes or sources', () => {

@@ -14,6 +14,7 @@ import type {
   VideoStartMode,
 } from './panel.types';
 import type { SfxStyle, SfxStyleOverride } from '../utils/comic-sfx';
+import type { DisplayStyle, DisplayStyleOverride } from '../utils/display-text';
 import type { Graph } from './graph.types';
 import type { Assets } from './asset.types';
 import type { Variables } from './variable.types';
@@ -342,6 +343,13 @@ export interface Chapter {
   
   /** Localized chapter title (optional) */
   title?: LocalizedString;
+
+  /**
+   * Whether the chapter counts in the chapter numbering (schema 1.22+;
+   * default true). false for a prologue or an interlude: text blocks'
+   * `{chapter.number}` skips it, and a role naming the number is left out.
+   */
+  numbered?: boolean;
   
   /** Page layouts for multi-panel views (optional) */
   pages?: Page[];
@@ -540,6 +548,14 @@ export interface Settings {
      * SfxLayer.styleRef: format default -> sfx_style -> sfxStyles[styleRef] -> the layer's style.
      */
     sfxStyles?: Record<string, SfxStyleOverride>;
+    /** The work's base style for text blocks (schema 1.22+). */
+    display_style?: DisplayStyle;
+    /**
+     * The work's text panel sheet (schema 1.22+): named designs referenced by
+     * DisplayTextLayer.styleRef: format default -> display_style ->
+     * displayStyles[styleRef] -> the layer's style.
+     */
+    displayStyles?: Record<string, DisplayStyleOverride>;
   };
   
   /** UI defaults (optional) */

@@ -35,14 +35,16 @@ import { VideoPlayerLayerComponent } from '../layers/widgets/video-player-layer/
 import { ScrollTextLayerComponent } from '../layers/widgets/scroll-text-layer/scroll-text-layer.component';
 import { IframeLayerComponent } from '../layers/widgets/iframe-layer/iframe-layer.component';
 import { SfxLayerComponent } from '../layers/sfx-layer/sfx-layer.component';
+import { DisplayTextLayerComponent } from '../layers/display-text-layer/display-text-layer.component';
 import {
   resolvePlayMode,
   resolveStartMode,
   resolveMuted,
 } from '../../utils/video-config-utils';
 import { selectImageVariantForWidth } from '../../utils/image-variant-utils';
-import { backgroundLayerOf, layerBoxPercent, layerReferenceOf, type LayerReference } from '../../utils/layer-reference';
+import { backgroundLayerOf, layerBoxPercent, layerReferenceOf, textBlockBox, type LayerReference } from '../../utils/layer-reference';
 import { isSfxLayer, sfxBoxOf } from '../../utils/sfx-utils';
+import { isDisplayTextLayer, textPanelLayerOf } from '../../utils/text-panel';
 import { isWidgetLayer } from '../../types/panel.types';
 import type { VariableContext } from '../../types/variable.types';
 import { isLayerVisible, isPrintRender } from '../../utils/widget-utils';
@@ -75,6 +77,7 @@ export const WIDGET_FONT_MAX_PX = 20;
       ScrollTextLayerComponent,
       IframeLayerComponent,
       SfxLayerComponent,
+      DisplayTextLayerComponent,
       PrintFitDirective,
     ],
     templateUrl: './layer-renderer.component.html',
@@ -108,7 +111,15 @@ export class LayerRendererComponent {
    * the panel box. Without it, x/y are raw px offsets (legacy hosts).
    */
   @Input() panelLayers: readonly Layer[] | null | undefined = null;
-  private referenceCache: { layers: readonly Layer[]; reference: LayerReference } | null = null;
+  private referenceCache: { layers: readonly Layer[]; boxAspect: number | null; reference: LayerReference } | null = null;
+
+  /**
+   * Aspect (w / h) of the box the view gives the panel (format 1.22). A text
+   * panel's layer reference takes this aspect, so its other layers are not
+   * stretched; a text block on artwork keeps its place on it (textBlockBox).
+   * Null: 16:9 and the artwork's shape.
+   */
+  @Input() boxAspect: number | null = null;
 
   /**
    * Current locale for localized content
@@ -193,7 +204,7 @@ export class LayerRendererComponent {
     const reference = this.layerReference();
 
     if (reference) {
-      const box = layerBoxPercent(this.layer, reference);
+      const box = this.isDisplayText() ? textBlockBox(this.layer, reference, this.boxAspect) : layerBoxPercent(this.layer, reference);
       styles['left'] = `${box.left}%`;
       styles['top'] = `${box.top}%`;
       styles['width'] = `${box.width}%`;
@@ -249,8 +260,8 @@ export class LayerRendererComponent {
    * older kinds keep their behaviour (always rendered).
    */
   isVisible(): boolean {
-    // Sound effects (schema 1.18) honour `visibleIf` like widgets do.
-    if (isSfxLayer(this.layer)) return isLayerVisible(this.layer, this.variableContext);
+    // Sound effects (schema 1.18) and text blocks (1.22) honour `visibleIf` like widgets do.
+    if (isSfxLayer(this.layer) || isDisplayTextLayer(this.layer)) return isLayerVisible(this.layer, this.variableContext);
     if (!this.isWidget()) return true;
     // Stage mode (live readings): no content widgets on the projector.
     if (this.stage?.hidesWidgets) return false;
@@ -294,10 +305,12 @@ export class LayerRendererComponent {
   private layerReference(): LayerReference | null {
     const layers = this.panelLayers;
     if (!layers || layers.length === 0) return null;
-    if (this.referenceCache?.layers !== layers) {
+    const boxAspect = this.boxAspect && this.boxAspect > 0 ? Math.round(this.boxAspect * 10000) / 10000 : null;
+    if (this.referenceCache?.layers !== layers || this.referenceCache.boxAspect !== boxAspect) {
       this.referenceCache = {
         layers,
-        reference: layerReferenceOf(layers, (id) => this.manifestService.getAsset(id)),
+        boxAspect,
+        reference: layerReferenceOf(layers, (id) => this.manifestService.getAsset(id), boxAspect),
       };
     }
     return this.referenceCache.reference;
@@ -351,17 +364,31 @@ export class LayerRendererComponent {
     return isSfxLayer(this.layer);
   }
 
+  /** Whether the layer is a text block (format 1.22). */
+  isDisplayText(): boolean {
+    return isDisplayTextLayer(this.layer);
+  }
+
   /**
-   * The box of a sound effect in reference units — the space its lettering is
+   * Whether the layer is the block that makes its panel a text panel: it is
+   * set for the box the view gives the panel, not for a reference box.
+   */
+  isTextPanelBlock(): boolean {
+    return !!this.panelLayers && textPanelLayerOf(this.panelLayers) === this.layer;
+  }
+
+  /**
+   * The box of a sound effect (or of a text block with a box of its own) in
+   * reference units — the space its lettering is
    * fitted to. Legacy hosts without `panelLayers` fall back to the layer's own
    * width and height.
    */
   sfxBox(): { width: number; height: number } {
     const reference = this.layerReference();
     if (reference) {
-      const box = layerBoxPercent(this.layer, reference);
-      const width = (box.width / 100) * reference.width;
-      const height = (box.height / 100) * reference.height;
+      const box = textBlockBox(this.layer, reference, this.isDisplayText() ? this.boxAspect : null);
+      const width = box.setWidth;
+      const height = box.setHeight;
       const cached = this.sfxBoxCache;
       if (cached && cached.width === width && cached.height === height) return cached;
       return (this.sfxBoxCache = { width, height });

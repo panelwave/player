@@ -61,6 +61,41 @@ describe('stage script (presenter console)', () => {
     expect(lines.every((line) => line.panelId === 'p1')).toBeTrue();
   });
 
+  it('reads the words of a text block first, one line per role, without the numeral (format 1.22)', () => {
+    const m = manifest();
+    (m.meta as unknown as Record<string, unknown>)['title'] = { 'en-US': 'Night Train' };
+    m.chapters.unshift({ id: 'pro', numbered: false, panels: {}, graph: { entry: '', edges: [] } } as never);
+    const c1 = m.chapters[1] as unknown as { title: unknown; panels: Record<string, unknown> };
+    // A title is inserted literally: its asterisks are not marks.
+    c1.title = { 'en-US': 'The *Storm*', 'de-DE': 'Der Sturm' };
+    c1.panels['h'] = {
+      layers: [{
+        id: 'tb', kind: 'displayText', purpose: 'chapter',
+        texts: {
+          kicker: { 'en-US': 'Chapter {chapter.number:roman}', 'de-DE': 'Kapitel {chapter.number:roman}' },
+          title: { 'en-US': '{chapter.title}' },
+          number: { 'en-US': '{chapter.number}' },
+          attribution: { 'en-US': '*from* {work.title}' },
+        },
+      }],
+      speechBubbles: [{ id: 'x', text: { 'en-US': 'Hush.' } }],
+    };
+    const lines = stagePanelScript(m, c1.panels['h'] as never, 'h', 'en-US');
+    expect(lines.map((line) => [line.kind, line.text])).toEqual([
+      ['text', 'Chapter 1'],
+      ['text', 'The *Storm*'],
+      ['text', 'from Night Train'],
+      ['speech', 'Hush.'],
+    ]);
+    // German: the title falls back to the chapter's German title; the attribution to English.
+    expect(stagePanelScript(m, c1.panels['h'] as never, 'h', 'de-DE').filter((l) => l.kind === 'text').map((l) => l.text))
+      .toEqual(['Kapitel 1', 'Der Sturm', 'from Night Train']);
+    // In a chapter that is not numbered, the kicker naming the number is left out whole.
+    (m.chapters[1] as unknown as Record<string, unknown>)['numbered'] = false;
+    expect(stagePanelScript(m, c1.panels['h'] as never, 'h', 'en-US').filter((l) => l.kind === 'text').map((l) => l.text))
+      .toEqual(['The *Storm*', 'from Night Train']);
+  });
+
   it('the balloon type follows the cascade: the bubble, its preset, its character, the work', () => {
     const m = manifest();
     const bubble = (patch: object) => ({ id: 'x', text: {}, shape: { x: 0, y: 0, w: 0, h: 0 }, ...patch });

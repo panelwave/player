@@ -5,8 +5,14 @@
  * background layer (first image at z 0) is pinned to the whole panel; every
  * other layer sits at its rect in this space, so the player places it in
  * percent of the panel box — independent of the size the box is shown at.
+ *
+ * A text panel (format 1.22: no artwork, a text block without a box) has no
+ * artwork aspect: its reference takes the aspect of the box the view gives
+ * the panel (`boxAspect`), so its other layers keep their place and are not
+ * stretched.
  */
 import type { Layer } from '../types';
+import { textPanelLayerOf } from './text-panel';
 
 export const LAYER_REFERENCE_HEIGHT = 1024;
 
@@ -28,9 +34,15 @@ export function backgroundLayerOf(layers: readonly Layer[]): Layer | null {
  * Aspect ratio (w / h) of a panel's artwork: its background image's largest
  * variant, else the first image or video asset with known dimensions, else
  * 16:9 — the same reference the CMS editor sizes its panel-view content
- * rect from.
+ * rect from. A text panel takes `boxAspect`, the aspect of the box the view
+ * gives it, when there is one.
  */
-export function panelArtworkAspect(layers: readonly Layer[], getAsset: (assetId: string) => unknown): number {
+export function panelArtworkAspect(
+  layers: readonly Layer[],
+  getAsset: (assetId: string) => unknown,
+  boxAspect?: number | null,
+): number {
+  if (typeof boxAspect === 'number' && boxAspect > 0 && Number.isFinite(boxAspect) && textPanelLayerOf(layers)) return boxAspect;
   return knownArtworkAspect(layers, getAsset) ?? 16 / 9;
 }
 
@@ -62,9 +74,13 @@ export function knownArtworkAspect(layers: readonly Layer[], getAsset: (assetId:
   return null;
 }
 
-/** Reference space of a panel's layers. */
-export function layerReferenceOf(layers: readonly Layer[], getAsset: (assetId: string) => unknown): LayerReference {
-  const aspect = panelArtworkAspect(layers, getAsset);
+/** Reference space of a panel's layers (`boxAspect`: the box of a text panel, see panelArtworkAspect). */
+export function layerReferenceOf(
+  layers: readonly Layer[],
+  getAsset: (assetId: string) => unknown,
+  boxAspect?: number | null,
+): LayerReference {
+  const aspect = panelArtworkAspect(layers, getAsset, boxAspect);
   return {
     width: LAYER_REFERENCE_HEIGHT * aspect,
     height: LAYER_REFERENCE_HEIGHT,
@@ -97,4 +113,37 @@ export function layerBoxPercent(
     width: (width / reference.width) * 100,
     height: (height / reference.height) * 100,
   };
+}
+
+/**
+ * Box of a text block (format 1.22) with a box of its own, in percent of the
+ * panel box, and the size in reference units its type is set for.
+ *
+ * A page frame need not have the shape of the artwork (`boxAspect`): the
+ * artwork then stands in the middle of it, whole. The block keeps its place
+ * and size on the artwork, as in the CMS editor. Without artwork the block
+ * takes its share of the frame and its type is set for that box. Either way
+ * the letters keep their proportions.
+ */
+export function textBlockBox(
+  layer: Layer,
+  reference: LayerReference,
+  boxAspect?: number | null,
+): { left: number; top: number; width: number; height: number; setWidth: number; setHeight: number } {
+  const box = layerBoxPercent(layer, reference);
+  let setWidth = (box.width / 100) * reference.width;
+  const setHeight = (box.height / 100) * reference.height;
+  const stretch = boxAspect && boxAspect > 0 ? (boxAspect * reference.height) / reference.width : 1;
+  if (Math.abs(stretch - 1) > 0.005) {
+    if (!reference.background) {
+      setWidth *= stretch;
+    } else if (stretch > 1) {
+      box.left = 50 + (box.left - 50) / stretch;
+      box.width /= stretch;
+    } else {
+      box.top = 50 + (box.top - 50) * stretch;
+      box.height *= stretch;
+    }
+  }
+  return { ...box, setWidth, setHeight };
 }

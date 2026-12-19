@@ -23,6 +23,7 @@
           [layer]="layer"
           [variableContext]="variableContext"
           [panelLayers]="panel.layers"
+          [boxAspect]="boxHeight > 0 ? boxWidth / boxHeight : null"
           [locale]="locale"
           [altText]="altText(layer)"
           [viewMode]="'panel'"

@@ -1,0 +1,469 @@
+{
+  "panelwave": {
+    "version": "1.22.0",
+    "schema": "https://panelwave.org/schema/1.0/panelwave.schema.json",
+    "generator": "panelwave-sample-gen/1.0"
+  },
+  "meta": {
+    "id": "work-text-panels",
+    "title": {
+      "en-US": "The Night Train",
+      "de-DE": "Der Nachtzug"
+    },
+    "description": {
+      "en-US": "Text panels (format 1.22.0): a dedication in a chapter that is not numbered, chapter headings whose number and title come from placeholders, a quote and an intertitle with a quiet entrance. The type is fitted to the box each view gives the panel: the screen in panel view, the frame in page view, the strip in the vertical scroll view. All names are fictional.",
+      "de-DE": "Textpanels (Format 1.22.0): eine Widmung in einem Kapitel ohne Nummer, Kapitelüberschriften, deren Nummer und Titel aus Platzhaltern kommen, ein Zitat und ein Zwischentitel mit leisem Auftritt. Die Schrift wird in den Kasten gesetzt, den jede Ansicht dem Panel gibt: den Bildschirm in der Panelansicht, den Rahmen in der Seitenansicht, den Streifen in der vertikalen Scrollansicht. Alle Namen sind erfunden."
+    },
+    "creators": [
+      {
+        "role": "writer",
+        "name": "Test Author"
+      }
+    ],
+    "tags": [
+      "test",
+      "text-panels",
+      "format-1.22"
+    ],
+    "locales": [
+      "en-US",
+      "de-DE"
+    ],
+    "default_locale": "en-US"
+  },
+  "assets": {
+    "catalog": [
+      {
+        "id": "img-platform",
+        "category": "image",
+        "alt": {
+          "en-US": "An empty railway platform under a lamp at night",
+          "de-DE": "Ein leerer Bahnsteig unter einer Lampe bei Nacht"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1026/1200/800",
+            "w": 1200,
+            "h": 800,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-snow",
+        "category": "image",
+        "alt": {
+          "en-US": "Snow over a forest seen from a train window",
+          "de-DE": "Schnee über einem Wald, vom Zugfenster aus gesehen"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1036/1200/800",
+            "w": 1200,
+            "h": 800,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "font-barlow-semibold",
+        "category": "font",
+        "family": "Barlow SemiBold",
+        "variants": [
+          {
+            "src": "fonts/barlow/barlow-latin-600-normal.woff2",
+            "format": "woff2"
+          }
+        ]
+      }
+    ]
+  },
+  "settings": {
+    "typography": {
+      "display_style": {
+        "headingFont": "'Barlow SemiBold', 'Arial Narrow', sans-serif",
+        "textFont": "Georgia, 'Times New Roman', serif",
+        "ink": "#1B1B1F",
+        "ground": "#F7F4EE",
+        "accent": "#B3261E",
+        "rule": "kicker"
+      },
+      "displayStyles": {
+        "quote": {
+          "ground": "#1F2A36",
+          "ink": "#F2EDE4",
+          "accent": "#E8B04B",
+          "rule": "none",
+          "quoteMarks": "hang",
+          "align": "start",
+          "roles": {
+            "attribution": {
+              "color": "accent"
+            }
+          }
+        },
+        "intertitle": {
+          "ground": "#111111",
+          "ink": "#FFFFFF",
+          "rule": "none",
+          "frameWeight": 0.012,
+          "enter": "fade",
+          "enterMs": 700,
+          "roles": {
+            "title": {
+              "font": "text"
+            }
+          }
+        },
+        "night": {
+          "ground": "#0E1220",
+          "ink": "#E9ECF5",
+          "accent": "#7FA7FF",
+          "rule": "none",
+          "numberPlace": "behind",
+          "numberOpacity": 0.18
+        }
+      }
+    }
+  },
+  "chapters": [
+    {
+      "id": "ch-before",
+      "numbered": false,
+      "title": {
+        "en-US": "Before",
+        "de-DE": "Vorher"
+      },
+      "panels": {
+        "p0-dedication": {
+          "title": {
+            "en-US": "Dedication",
+            "de-DE": "Widmung"
+          },
+          "layers": [
+            {
+              "kind": "displayText",
+              "id": "ly-p0-dedication-text",
+              "z": 0,
+              "purpose": "dedication",
+              "style": {
+                "rule": "none"
+              },
+              "texts": {
+                "kicker": {
+                  "en-US": "Chapter {chapter.number}",
+                  "de-DE": "Kapitel {chapter.number}"
+                },
+                "body": {
+                  "en-US": "For everyone who ever missed the *last* train.",
+                  "de-DE": "Für alle, die je den *letzten* Zug verpasst haben."
+                }
+              }
+            }
+          ]
+        }
+      },
+      "pages": [
+        {
+          "id": "pg0-mobile",
+          "layout": {
+            "format": "mobile-portrait",
+            "canvasSize": { "width": 375, "height": 667 },
+            "placements": [{ "panelId": "p0-dedication", "x": 0.06, "y": 0.3, "w": 0.88, "h": 0.4, "z": 0 }]
+          },
+          "readingOrder": ["p0-dedication"]
+        },
+        {
+          "id": "pg0-desktop",
+          "layout": {
+            "format": "desktop-landscape",
+            "canvasSize": { "width": 1920, "height": 1080 },
+            "placements": [{ "panelId": "p0-dedication", "x": 0.25, "y": 0.25, "w": 0.5, "h": 0.5, "z": 0 }]
+          },
+          "readingOrder": ["p0-dedication"]
+        },
+        {
+          "id": "pg0-a4",
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": { "width": 794, "height": 1123 },
+            "placements": [{ "panelId": "p0-dedication", "x": 0.1, "y": 0.3, "w": 0.8, "h": 0.3, "z": 0 }]
+          },
+          "readingOrder": ["p0-dedication"]
+        }
+      ],
+      "graph": {
+        "entry": "p0-dedication",
+        "edges": []
+      }
+    },
+    {
+      "id": "ch-departure",
+      "title": {
+        "en-US": "Departure",
+        "de-DE": "Abfahrt"
+      },
+      "panels": {
+        "p1-head": {
+          "title": {
+            "en-US": "Chapter heading",
+            "de-DE": "Kapitelüberschrift"
+          },
+          "layers": [
+            {
+              "kind": "displayText",
+              "id": "ly-p1-head-text",
+              "z": 0,
+              "purpose": "chapter",
+              "texts": {
+                "kicker": {
+                  "en-US": "Chapter {chapter.number}",
+                  "de-DE": "Kapitel {chapter.number}"
+                },
+                "title": {
+                  "en-US": "{chapter.title}"
+                },
+                "subtitle": {
+                  "en-US": "Munich Central, winter 1987",
+                  "de-DE": "München Hauptbahnhof, Winter 1987"
+                }
+              }
+            }
+          ]
+        },
+        "p1-platform": {
+          "title": {
+            "en-US": "The platform",
+            "de-DE": "Der Bahnsteig"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-p1-platform-bg",
+              "assetId": "img-platform",
+              "z": 0
+            }
+          ]
+        },
+        "p1-quote": {
+          "title": {
+            "en-US": "Quote",
+            "de-DE": "Zitat"
+          },
+          "layers": [
+            {
+              "kind": "displayText",
+              "id": "ly-p1-quote-text",
+              "z": 0,
+              "purpose": "quote",
+              "styleRef": "quote",
+              "texts": {
+                "body": {
+                  "en-US": "No one ever steps into the same river twice.",
+                  "de-DE": "Niemand steigt zweimal in denselben Fluss."
+                },
+                "attribution": {
+                  "en-US": "Heraclitus",
+                  "de-DE": "Heraklit"
+                }
+              }
+            }
+          ]
+        },
+        "p1-meanwhile": {
+          "title": {
+            "en-US": "Intertitle",
+            "de-DE": "Zwischentitel"
+          },
+          "layers": [
+            {
+              "kind": "displayText",
+              "id": "ly-p1-meanwhile-text",
+              "z": 0,
+              "purpose": "intertitle",
+              "styleRef": "intertitle",
+              "stripHeight": 0.6,
+              "texts": {
+                "title": {
+                  "en-US": "Meanwhile, three stops later …",
+                  "de-DE": "Unterdessen, drei Halte später …"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "pages": [
+        {
+          "id": "pg1-mobile-1",
+          "layout": {
+            "format": "mobile-portrait",
+            "canvasSize": { "width": 375, "height": 667 },
+            "placements": [
+              { "panelId": "p1-head", "x": 0.03, "y": 0.02, "w": 0.94, "h": 0.55, "z": 0 },
+              { "panelId": "p1-platform", "x": 0.03, "y": 0.59, "w": 0.94, "h": 0.39, "z": 0 }
+            ]
+          },
+          "readingOrder": ["p1-head", "p1-platform"]
+        },
+        {
+          "id": "pg1-mobile-2",
+          "layout": {
+            "format": "mobile-portrait",
+            "canvasSize": { "width": 375, "height": 667 },
+            "placements": [
+              { "panelId": "p1-quote", "x": 0.03, "y": 0.02, "w": 0.94, "h": 0.6, "z": 0 },
+              { "panelId": "p1-meanwhile", "x": 0.03, "y": 0.64, "w": 0.94, "h": 0.34, "z": 0 }
+            ]
+          },
+          "readingOrder": ["p1-quote", "p1-meanwhile"]
+        },
+        {
+          "id": "pg1-desktop",
+          "layout": {
+            "format": "desktop-landscape",
+            "canvasSize": { "width": 1920, "height": 1080 },
+            "placements": [
+              { "panelId": "p1-head", "x": 0.03, "y": 0.04, "w": 0.3, "h": 0.92, "z": 0 },
+              { "panelId": "p1-platform", "x": 0.35, "y": 0.04, "w": 0.62, "h": 0.55, "z": 0 },
+              { "panelId": "p1-quote", "x": 0.35, "y": 0.62, "w": 0.4, "h": 0.34, "z": 0 },
+              { "panelId": "p1-meanwhile", "x": 0.77, "y": 0.62, "w": 0.2, "h": 0.34, "z": 0 }
+            ]
+          },
+          "readingOrder": ["p1-head", "p1-platform", "p1-quote", "p1-meanwhile"]
+        },
+        {
+          "id": "pg1-a4",
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": { "width": 794, "height": 1123 },
+            "placements": [
+              { "panelId": "p1-head", "x": 0.05, "y": 0.04, "w": 0.9, "h": 0.3, "z": 0 },
+              { "panelId": "p1-platform", "x": 0.05, "y": 0.36, "w": 0.9, "h": 0.34, "z": 0 },
+              { "panelId": "p1-quote", "x": 0.05, "y": 0.72, "w": 0.55, "h": 0.24, "z": 0 },
+              { "panelId": "p1-meanwhile", "x": 0.62, "y": 0.72, "w": 0.33, "h": 0.24, "z": 0 }
+            ]
+          },
+          "readingOrder": ["p1-head", "p1-platform", "p1-quote", "p1-meanwhile"]
+        }
+      ],
+      "graph": {
+        "entry": "p1-head",
+        "edges": [
+          { "from": "p1-head", "to": "p1-platform" },
+          { "from": "p1-platform", "to": "p1-quote" },
+          { "from": "p1-quote", "to": "p1-meanwhile" }
+        ]
+      }
+    },
+    {
+      "id": "ch-snow",
+      "title": {
+        "en-US": "Snow",
+        "de-DE": "Schnee"
+      },
+      "panels": {
+        "p2-head": {
+          "title": {
+            "en-US": "Chapter heading",
+            "de-DE": "Kapitelüberschrift"
+          },
+          "layers": [
+            {
+              "kind": "displayText",
+              "id": "ly-p2-head-text",
+              "z": 0,
+              "purpose": "chapter",
+              "styleRef": "night",
+              "texts": {
+                "number": {
+                  "en-US": "{chapter.number:00}"
+                },
+                "title": {
+                  "en-US": "{chapter.title}"
+                }
+              }
+            }
+          ]
+        },
+        "p2-snow": {
+          "title": {
+            "en-US": "Snow",
+            "de-DE": "Schnee"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-p2-snow-bg",
+              "assetId": "img-snow",
+              "z": 0
+            },
+            {
+              "kind": "displayText",
+              "id": "ly-p2-snow-end",
+              "purpose": "end",
+              "texts": {
+                "title": { "en-US": "The End", "de-DE": "Ende" }
+              },
+              "style": {
+                "ink": "#FFFFFF",
+                "rule": "none",
+                "roles": { "title": { "case": "upper", "strokeColor": "#111111", "strokeWidth": 0.1 } }
+              },
+              "x": 500,
+              "y": 680,
+              "width": 520,
+              "height": 230,
+              "z": 1
+            }
+          ],
+          "formatViews": {
+            "mobile-portrait": { "minimalFocusRect": { "x": 0.3, "y": 0.1, "w": 0.375, "h": 0.85 } }
+          }
+        }
+      },
+      "pages": [
+        {
+          "id": "pg2-mobile",
+          "layout": {
+            "format": "mobile-portrait",
+            "canvasSize": { "width": 375, "height": 667 },
+            "placements": [
+              { "panelId": "p2-head", "x": 0.03, "y": 0.02, "w": 0.94, "h": 0.4, "z": 0 },
+              { "panelId": "p2-snow", "x": 0.03, "y": 0.44, "w": 0.94, "h": 0.54, "z": 0 }
+            ]
+          },
+          "readingOrder": ["p2-head", "p2-snow"]
+        },
+        {
+          "id": "pg2-desktop",
+          "layout": {
+            "format": "desktop-landscape",
+            "canvasSize": { "width": 1920, "height": 1080 },
+            "placements": [
+              { "panelId": "p2-head", "x": 0.03, "y": 0.04, "w": 0.94, "h": 0.3, "z": 0 },
+              { "panelId": "p2-snow", "x": 0.03, "y": 0.37, "w": 0.94, "h": 0.59, "z": 0 }
+            ]
+          },
+          "readingOrder": ["p2-head", "p2-snow"]
+        },
+        {
+          "id": "pg2-a4",
+          "layout": {
+            "format": "a4-portrait",
+            "canvasSize": { "width": 794, "height": 1123 },
+            "placements": [
+              { "panelId": "p2-head", "x": 0.05, "y": 0.04, "w": 0.9, "h": 0.25, "z": 0 },
+              { "panelId": "p2-snow", "x": 0.05, "y": 0.31, "w": 0.9, "h": 0.65, "z": 0 }
+            ]
+          },
+          "readingOrder": ["p2-head", "p2-snow"]
+        }
+      ],
+      "graph": {
+        "entry": "p2-head",
+        "edges": [{ "from": "p2-head", "to": "p2-snow" }]
+      }
+    }
+  ]
+}

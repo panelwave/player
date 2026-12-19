@@ -17,6 +17,8 @@ import type {
 import { localizeVariants } from '../utils/image-variant-utils';
 import { preloadSfxRuntime } from '../utils/sfx-loader';
 import { isSfxLayer } from '../utils/sfx-utils';
+import { preloadDisplayTextRuntime } from '../utils/display-text-loader';
+import { isDisplayTextLayer } from '../utils/text-panel';
 
 /**
  * Manifest indexes for fast lookups
@@ -27,6 +29,8 @@ interface ManifestIndexes {
   assets: Map<string, AssetCatalogItem>;
   /** Whether any panel has a sound effect (a `kind: "sfx"` layer, format 1.18). */
   sfx: boolean;
+  /** Whether any panel has a text block (a `kind: "displayText"` layer, format 1.22). */
+  displayText: boolean;
 }
 
 /**
@@ -93,6 +97,8 @@ export class ManifestService {
     // Sound effects are drawn by a chunk of their own: ask for it now, so it
     // is there before the first one is shown. A work without any never does.
     if (this.indexes.sfx) preloadSfxRuntime();
+    // Text blocks too (format 1.22).
+    if (this.indexes.displayText) preloadDisplayTextRuntime();
   }
 
   /**
@@ -214,6 +220,7 @@ export class ManifestService {
     const chapters = new Map<string, Chapter>();
     const assets = new Map<string, AssetCatalogItem>();
     let sfx = false;
+    let displayText = false;
 
     // Index chapters and panels
     manifest.chapters.forEach((chapter) => {
@@ -222,6 +229,7 @@ export class ManifestService {
       Object.entries(chapter.panels).forEach(([panelId, panel]) => {
         panels.set(panelId, { panel, chapterId: chapter.id });
         sfx ||= !!panel?.layers?.some(isSfxLayer);
+        displayText ||= !!panel?.layers?.some(isDisplayTextLayer);
       });
     });
 
@@ -232,7 +240,7 @@ export class ManifestService {
       });
     }
 
-    return { panels, chapters, assets, sfx };
+    return { panels, chapters, assets, sfx, displayText };
   }
 
   /**

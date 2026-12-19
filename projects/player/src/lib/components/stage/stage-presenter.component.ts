@@ -37,6 +37,7 @@ import { pageReadingOrder, type StageStep } from '../../utils/stage-steps';
 import { panelThumbnailSrc, THUMBNAIL_WIDTH } from '../../utils/thumbnail-utils';
 import { pageAspectRatio } from '../../utils/page-format-utils';
 import { resolveLocalizedString } from '../../utils/locale-utils';
+import { chapterNumberOf } from '../../utils/text-panel';
 import type { AssetLookup } from '../../utils/extras-utils';
 import type { Chapter, LocaleCode, PanelWaveManifest } from '../../types';
 import type { StageToggle } from '../../services/stage-context.service';
@@ -293,7 +294,8 @@ export class StagePresenterComponent implements OnChanges {
   }
 
   speakerOf(line: StageScriptLine): string {
-    if (line.kind === 'caption') return this.t('presenter_caption');
+    // A text block's words read like a caption (no new UI text for them).
+    if (line.kind === 'caption' || line.kind === 'text') return this.t('presenter_caption');
     if (line.kind === 'sfx') return this.t('presenter_sfx');
     return line.speaker || '–';
   }
@@ -482,22 +484,23 @@ export class StagePresenterComponent implements OnChanges {
   /** "Chapter 2 · Page 7 · Panel 3" */
   private locationOf(manifest: PanelWaveManifest | null, steps: readonly StageStep[], position: StageStep): string {
     const chapters = manifest?.chapters ?? [];
-    const chapterIndex = chapters.findIndex((c) => c.id === position.chapterId);
-    const chapter = chapters[chapterIndex];
+    const chapter = chapters.find((c) => c.id === position.chapterId);
     const parts: string[] = [];
-    if (chapter && chapters.length > 1) parts.push(this.chapterTitle(manifest, chapter, chapterIndex));
+    if (chapter && chapters.length > 1) parts.push(this.chapterTitle(manifest, chapter));
     const pageIds = [...new Set(steps.map((step) => step.pageId).filter((id): id is string => !!id))];
     const pageNumber = position.pageId ? pageIds.indexOf(position.pageId) + 1 : 0;
     if (pageNumber > 0) parts.push(this.t('choice_page', { n: pageNumber }));
     const panelNumber = position.kind === 'panel' ? panelOnPage(chapter, position) : 0;
     if (panelNumber > 0) parts.push(this.t('presenter_panel', { n: panelNumber }));
-    return parts.join(' · ');
+    return parts.filter(Boolean).join(' · ');
   }
 
-  private chapterTitle(manifest: PanelWaveManifest | null, chapter: Chapter, index: number): string {
+  /** The chapter's title, else its number ('' for one without a title that is not numbered). */
+  private chapterTitle(manifest: PanelWaveManifest | null, chapter: Chapter): string {
     const fallback = manifest?.meta?.default_locale ?? this.locale;
     const title = chapter.title ? resolveLocalizedString(chapter.title, this.locale, fallback) : '';
-    return title || this.t('presenter_chapter', { n: index + 1 });
+    const n = title ? null : chapterNumberOf(manifest?.chapters, chapter.id);
+    return title || (n ? this.t('presenter_chapter', { n }) : '');
   }
 
   /** The steps as a list to jump in, grouped by chapter when there are several. */
@@ -506,8 +509,7 @@ export class StagePresenterComponent implements OnChanges {
     const several = new Set(steps.map((step) => step.chapterId)).size > 1;
     const pageIds = [...new Set(steps.map((step) => step.pageId).filter((id): id is string => !!id))];
     return steps.map((step, index) => {
-      const chapterIndex = chapters.findIndex((c) => c.id === step.chapterId);
-      const chapter = chapters[chapterIndex];
+      const chapter = chapters.find((c) => c.id === step.chapterId);
       const page = step.pageId ? pageIds.indexOf(step.pageId) + 1 : 0;
       const panel = step.kind === 'panel' ? panelOnPage(chapter, step) : 0;
       const label = [
@@ -516,7 +518,7 @@ export class StagePresenterComponent implements OnChanges {
       ]
         .filter(Boolean)
         .join(' · ');
-      const group = several && chapter ? this.chapterTitle(manifest, chapter, chapterIndex) : '';
+      const group = several && chapter ? this.chapterTitle(manifest, chapter) : '';
       return { index, label: label || String(index + 1), group };
     });
   }

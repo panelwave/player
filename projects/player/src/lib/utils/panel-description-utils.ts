@@ -6,10 +6,26 @@
  * language, falling back to the image asset's own alt text.
  */
 import type { Layer, LocalizedString, Panel } from '../types';
+import { textPanelLayer } from './text-panel';
 
-/** The catalog id of the panel's spoken description ('' when it has none). */
-export function panelDescriptionAssetId(panel: Pick<Panel, 'accessibility'> | null | undefined): string {
+/** A panel as the description rules read it; `layers` tells a text panel. */
+export type DescribablePanel = Pick<Panel, 'accessibility'> & Partial<Pick<Panel, 'layers'>>;
+
+/** The catalog id of the panel's own spoken description ('' when it has none). */
+export function ownDescriptionAssetId(panel: DescribablePanel | null | undefined): string {
   const id = panel?.accessibility?.audioAssetId;
+  return typeof id === 'string' ? id.trim() : '';
+}
+
+/**
+ * The catalog id of the panel's spoken description ('' when it has none). A
+ * text panel without one (format 1.22) is described by its own words: the
+ * take of its text block.
+ */
+export function panelDescriptionAssetId(panel: DescribablePanel | null | undefined): string {
+  const own = ownDescriptionAssetId(panel);
+  if (own || !panel?.layers) return own;
+  const id = textPanelLayer({ layers: panel.layers })?.audioAssetId;
   return typeof id === 'string' ? id.trim() : '';
 }
 

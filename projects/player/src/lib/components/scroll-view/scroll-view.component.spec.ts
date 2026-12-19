@@ -279,6 +279,16 @@ describe('ScrollViewComponent', () => {
     expect(item.getAttribute('aria-label')).toBe('Chapter 2: Chapter c2');
   });
 
+  it('the divider of a chapter that is not numbered shows its title alone', async () => {
+    setup([linear('c1', 'p', 1), { ...linear('c2', 'q', 20), numbered: false }], ['c1', 'p1']);
+    await frame();
+    fixture.detectChanges();
+    const card = host().querySelector<HTMLElement>('.pw-scroll-card-chapter')!;
+    expect(card.querySelector('.pw-scroll-chapter-number')).toBeNull();
+    expect(card.querySelector('.pw-scroll-chapter-title')?.textContent?.trim()).toBe('Chapter c2');
+    expect(card.closest('.pw-scroll-item')!.getAttribute('aria-label')).toBe('Chapter c2');
+  });
+
   describe('feed pattern (§12)', () => {
     it('is a feed of focusable articles numbered in reading order; the set size is unknown until the end', async () => {
       setup([linear('c1', 'p', 30)], ['c1', 'p1']);

@@ -2,9 +2,10 @@
  * Panel Description Service
  *
  * Speaks a panel's description (`Panel.accessibility.audioAssetId`, schema
- * 1.19) when the reader's Describe-panels toggle is on: entering a panel plays
- * its description first, and the panel's clock — timed balloons, their
- * spoken lines, sound effects — starts when it ends.
+ * 1.19; a text panel without one is described by its text block's take) when
+ * the reader's Describe-panels toggle is on: entering a panel plays its
+ * description first, and the panel's clock — timed balloons, their spoken
+ * lines, sound effects — starts when it ends.
  *
  * - **Who asks:** `BubbleClockDirective` calls `shown()` when its panel is
  *   shown instead of starting the clock right away. While the clock still
@@ -28,8 +29,8 @@ import { PlayerStateService } from './player-state.service';
 import { UserGestureService } from './user-gesture.service';
 import { resolveAudioAsset } from '../utils/audio-asset-utils';
 import { voiceVariantsFor } from '../utils/bubble-voice-utils';
-import { panelDescriptionAssetId } from '../utils/panel-description-utils';
-import type { AssetCatalogItem, Panel } from '../types';
+import { ownDescriptionAssetId, panelDescriptionAssetId, type DescribablePanel } from '../utils/panel-description-utils';
+import type { AssetCatalogItem } from '../types';
 import type { DescribedPanel, DescriptionHost, DescriptionPlayer } from './panel-description-player';
 
 @Injectable({
@@ -58,6 +59,7 @@ export class PanelDescriptionService implements OnDestroy {
     playerState: inject(PlayerStateService),
     gesture: inject(UserGestureService),
     urlFor: (panel, locale) => this.urlFor(panel, locale),
+    assetId: panelDescriptionAssetId,
     durationMs: (panel) => {
       const ms = Number((this.manifestService.getAsset(panelDescriptionAssetId(panel)) as { durationMs?: number } | null)?.durationMs);
       return ms > 0 ? ms : 0;
@@ -102,7 +104,7 @@ export class PanelDescriptionService implements OnDestroy {
    * clock already runs). Returns the function to call when the panel is no
    * longer shown.
    */
-  shown(key: string, panel: Pick<Panel, 'accessibility'>, release: (() => void) | null): () => void {
+  shown(key: string, panel: DescribablePanel, release: (() => void) | null): () => void {
     if (this.player) return this.player.shown(key, panel, release);
     const entry: DescribedPanel = { key, panel, release };
     if (!this.enabled || !panelDescriptionAssetId(panel)) {
@@ -129,10 +131,12 @@ export class PanelDescriptionService implements OnDestroy {
 
   /**
    * How long the panel's description takes (ms; 0 when none would play):
-   * the item's `durationMs`. Autoplay adds it to the panel's time.
+   * the item's `durationMs`. Autoplay adds it to the panel's time. A text
+   * panel described by its own take adds nothing: the panel's time is the
+   * time it takes to read it.
    */
-  descriptionMs(panel: Pick<Panel, 'accessibility'> | null | undefined): number {
-    return panel && this.player ? this.player.descriptionMs(panel) : 0;
+  descriptionMs(panel: DescribablePanel | null | undefined): number {
+    return this.player && panel && ownDescriptionAssetId(panel) ? this.player.descriptionMs(panel) : 0;
   }
 
   /** Stop and forget every panel (shell teardown). */
@@ -166,7 +170,7 @@ export class PanelDescriptionService implements OnDestroy {
   }
 
   /** The URL of the panel's description in the reader's language, or null. */
-  private urlFor(panel: Pick<Panel, 'accessibility'>, locale: string | undefined): string | null {
+  private urlFor(panel: DescribablePanel, locale: string | undefined): string | null {
     const assetId = panelDescriptionAssetId(panel);
     if (!assetId) return null;
     const raw = this.manifestService.getAsset(assetId);

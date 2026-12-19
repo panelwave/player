@@ -83,7 +83,7 @@ export class NotesOverlayComponent implements OnChanges {
     const overview = this.overview ?? { chapters: [], sources: [] };
     this.chapters = overview.chapters.map((c) => ({
       chapterId: c.chapterId,
-      heading: c.title ? `${this.t('chapter_n', { n: c.number })} · ${c.title}` : this.t('chapter_n', { n: c.number }),
+      heading: [c.number ? this.t('chapter_n', { n: c.number }) : '', c.title].filter(Boolean).join(' · '),
       isCurrent: c.chapterId === this.currentChapterId,
       rows: c.panels.flatMap((p) => footnoteSheetItems(p.notes).map((item) => ({ ...item, panelId: p.panelId }))),
     }));

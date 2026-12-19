@@ -5,10 +5,12 @@ import {
   BalloonRun,
   balloonFontSpecs,
   balloonMarkPairs,
+  clearRegisteredFontFamilies,
   emphasisFace,
   fillBalloonText,
   hasBalloonMarks,
   parseBalloonText,
+  registerFontFamilies,
   stripBalloonMarkup,
 } from './balloon-markup';
 
@@ -159,6 +161,39 @@ describe('balloon-markup', () => {
     it('matches the Ames names without quotes and in any case', () => {
       expect(emphasisFace('ames italic', true, false).family).toBe("'Ames Bold Italic'");
       expect(emphasisFace('"Ames Regular"', false, true).family).toBe("'Ames Italic'");
+    });
+
+    describe('sibling cuts (registerFontFamilies)', () => {
+      const CRIMSON = "'Crimson Text', Georgia, serif";
+      afterEach(() => clearRegisteredFontFamilies());
+
+      it('uses a registered cut family instead of synthesizing it, keeping the fallbacks', () => {
+        registerFontFamilies(['Crimson Text', "'Crimson Text Italic', serif", 'Crimson Text Bold']);
+        expect(emphasisFace(CRIMSON, false, true)).toEqual({ family: "'Crimson Text Italic', Georgia, serif", weight: 'normal', style: 'normal' });
+        expect(emphasisFace(CRIMSON, true, false)).toEqual({ family: "'Crimson Text Bold', Georgia, serif", weight: 'normal', style: 'normal' });
+      });
+
+      it('bold italic: the exact cut, else the bold cut slanted, else the italic cut emboldened', () => {
+        registerFontFamilies(['Crimson Text Bold']);
+        expect(emphasisFace(CRIMSON, true, true)).toEqual({ family: "'Crimson Text Bold', Georgia, serif", weight: 'normal', style: 'italic' });
+        registerFontFamilies(['Crimson Text Bold Italic']);
+        expect(emphasisFace(CRIMSON, true, true).family).toBe("'Crimson Text Bold Italic', Georgia, serif");
+        clearRegisteredFontFamilies();
+        registerFontFamilies(['crimson text italic']);
+        expect(emphasisFace(CRIMSON, true, true)).toEqual({ family: "'Crimson Text Italic', Georgia, serif", weight: 'bold', style: 'normal' });
+      });
+
+      it('starts from a cut: bold in an italic family takes the bold italic cut', () => {
+        registerFontFamilies(['EB Garamond Bold Italic']);
+        expect(emphasisFace("'EB Garamond Italic', serif", true, false)).toEqual({ family: "'EB Garamond Bold Italic', serif", weight: 'normal', style: 'normal' });
+        expect(emphasisFace("'EB Garamond Regular'", true, true).family).toBe("'EB Garamond Bold Italic'");
+      });
+
+      it('without a registered sibling: synthesized as before; the Ames rules come first', () => {
+        registerFontFamilies(['Comic Neue Light', 'Ames Italic Bold']);
+        expect(emphasisFace("'Comic Neue', sans-serif", true, false)).toEqual({ family: "'Comic Neue', sans-serif", weight: 'bold', style: 'normal' });
+        expect(emphasisFace(AMES, true, false).family).toBe("'Ames Bold Italic', 'Comic Neue', sans-serif");
+      });
     });
   });
 
