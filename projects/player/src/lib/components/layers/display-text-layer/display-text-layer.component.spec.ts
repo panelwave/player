@@ -90,7 +90,10 @@ describe('DisplayTextLayerComponent', () => {
     fixture = TestBed.createComponent(Host);
   });
 
-  it('sets a block with a box in its reference box, hidden from screen readers, with the ground', () => {
+  it('sets a block with a box in its reference box, hidden from screen readers, with a ground only where its style names one', () => {
+    fixture.detectChanges();
+    expect(svg()?.querySelector('.pw-display-ground')).toBeNull();
+    fixture.componentInstance.layer = heading({ style: { groundOpacity: 0.8 } });
     fixture.detectChanges();
     const root = svg() as SVGSVGElement;
     expect(root.getAttribute('viewBox')).toBe('0 0 900 300');
@@ -149,7 +152,7 @@ describe('DisplayTextLayerComponent', () => {
     });
 
     it('with an entrance the words wait for the panel to be shown and come in with it; the ground is drawn', async () => {
-      fixture.componentInstance.layer = heading({ styleRef: 'fades' });
+      fixture.componentInstance.layer = heading({ styleRef: 'fades', style: { groundOpacity: 1 } });
       fixture.componentInstance.running = false;
       fixture.detectChanges();
       expect(el().classList.contains(DISPLAY_TEXT_WAITING_CLASS)).toBeTrue();

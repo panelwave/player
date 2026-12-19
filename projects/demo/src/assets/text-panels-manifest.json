@@ -397,8 +397,29 @@
               "id": "ly-p2-snow-bg",
               "assetId": "img-snow",
               "z": 0
+            },
+            {
+              "kind": "displayText",
+              "id": "ly-p2-snow-end",
+              "purpose": "end",
+              "texts": {
+                "title": { "en-US": "The End", "de-DE": "Ende" }
+              },
+              "style": {
+                "ink": "#FFFFFF",
+                "rule": "none",
+                "roles": { "title": { "case": "upper", "strokeColor": "#111111", "strokeWidth": 0.1 } }
+              },
+              "x": 500,
+              "y": 680,
+              "width": 520,
+              "height": 230,
+              "z": 1
             }
-          ]
+          ],
+          "formatViews": {
+            "mobile-portrait": { "minimalFocusRect": { "x": 0.3, "y": 0.1, "w": 0.375, "h": 0.85 } }
+          }
         }
       },
       "pages": [

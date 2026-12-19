@@ -7,6 +7,7 @@ import {
   copyOf,
   expectEntrance,
   expectLaidOutFor,
+  expectOnArtwork,
   expectPageView,
   expectPanelView,
   expectScrollView,
@@ -40,6 +41,10 @@ test.describe('text panels on a desktop screen (format 1.22)', () => {
 
   test('scroll view: strip height and no divider before a chapter heading', async ({ page }) => {
     await expectScrollView(page);
+  });
+
+  test('a title over a picture keeps its place on it', async ({ page }) => {
+    await expectOnArtwork(page, false);
   });
 });
 

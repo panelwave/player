@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { expectEntrance, expectPageView, expectPanelView, expectScrollView } from './helpers/text-panels';
+import { expectEntrance, expectOnArtwork, expectPageView, expectPanelView, expectScrollView } from './helpers/text-panels';
 
 /**
  * Text panels (format 1.22) on a phone — see helpers/text-panels.ts. The
@@ -22,5 +22,9 @@ test.describe('text panels on a phone (format 1.22)', () => {
 
   test('scroll view: strip height and no divider before a chapter heading', async ({ page }) => {
     await expectScrollView(page);
+  });
+
+  test('a title over a picture keeps its place on it, also where the phone crops the picture', async ({ page }) => {
+    await expectOnArtwork(page, true);
   });
 });

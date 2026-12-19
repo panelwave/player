@@ -27,6 +27,7 @@ import {
   isDisplayPlaceholderOnly,
   layoutDisplayText,
   resolveDisplayPlaceholders,
+  resolveDisplayBlockStyle,
   resolveDisplayStyle,
   sanitizeDisplayStyle,
   toRoman,
@@ -138,6 +139,33 @@ describe('display-text engine', () => {
       expect(diff).toEqual({ accent: '#00FF00', roles: { title: { case: 'upper' } } });
       expect(resolveDisplayStyle({ ink: '#111111' }, diff)).toEqual(resolveDisplayStyle({ ink: '#111111' }, edited));
       expect(diffDisplayStyle(base, { order: ['title'] }).order).toEqual(['title', 'kicker', 'subtitle', 'body', 'attribution', 'number']);
+    });
+
+    it('a block with a box has no ground unless a level names its opacity, and its box is the size limit', () => {
+      const base: DisplayStyle = { ground: '#F6F1E7', maxUnit: 0.16 };
+      const panel = resolveDisplayBlockStyle(false, base, { accent: '#00FF00' }, null);
+      expect(panel).toEqual(resolveDisplayStyle(base, { accent: '#00FF00' }));
+      const box = resolveDisplayBlockStyle(true, base, { accent: '#00FF00' }, null);
+      expect(box.groundOpacity).toBe(0);
+      expect(box.maxUnit).toBe(1);
+      expect(box.accent).toBe('#00FF00');
+      // A design (or the block) that names the opacity keeps its ground; the block's own largest size counts.
+      expect(resolveDisplayBlockStyle(true, base, { groundOpacity: 0.75 }, null).groundOpacity).toBe(0.75);
+      expect(resolveDisplayBlockStyle(true, base, null, { maxUnit: 0.3, groundOpacity: 1 })).toEqual(jasmine.objectContaining({ maxUnit: 0.3, groundOpacity: 1 }));
+      // An edit of another field stores neither of the two.
+      expect(diffDisplayStyle(box, { ...box, ink: '#FFFFFF' })).toEqual({ ink: '#FFFFFF' });
+      expect(diffDisplayStyle(box, { ...box, groundOpacity: 1 })).toEqual({ groundOpacity: 1 });
+    });
+
+    it('the title of a block with a box grows with the box: no ground in the paint, larger type than the design allows on a panel', () => {
+      const own: DisplayStyle = { headingFont: 'sans-serif' };
+      const at = (hasBox: boolean) => {
+        const style = resolveDisplayBlockStyle(hasBox, { ground: '#000000' }, null, own);
+        return layoutDisplayText({ blocks: displayBlocks({ title: 'Oh' }, style), style, width: 600, height: 250, locale: 'en-US', measure: fakeMeasure });
+      };
+      expect(at(false).ground).toBeTruthy();
+      expect(at(true).ground).toBeNull();
+      expect(at(true).report.sizes.title!).toBeGreaterThan(at(false).report.sizes.title! * 2);
     });
 
     it('the stack leaves out a number that stands behind', () => {

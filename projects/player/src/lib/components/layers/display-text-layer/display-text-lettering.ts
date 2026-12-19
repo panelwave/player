@@ -26,7 +26,7 @@ import type { DisplayTextLayer, LocaleCode, PanelWaveManifest } from '../../../t
 import type { PanelEntranceState } from '../../../directives/panel-animation.directive';
 import {
   canvasDisplayMeasure, clearDisplayMeasureCache, displayBlocks, displayFontSpecs, displayPaintToSvgElement, displayPlainText,
-  layoutDisplayText, resolveDisplayStyle,
+  layoutDisplayText, resolveDisplayBlockStyle,
   type DisplayBlock, type DisplayEnter, type DisplayPaint, type DisplayPurpose, type ResolvedDisplayStyle,
 } from '../../../utils/display-text';
 import { parseBalloonText } from '../../../utils/balloon-markup';
@@ -62,13 +62,19 @@ export interface DisplayTextInput {
 
 type Typography = NonNullable<NonNullable<PanelWaveManifest['settings']>['typography']>;
 
-/** The resolved style of a block: format default → work base → named design → the block's own. */
+/**
+ * The resolved style of a block: format default → work base → named design →
+ * the block's own. `hasBox`: not a text panel's block — its ground is
+ * transparent unless a level names `groundOpacity`, and its box is the size
+ * limit instead of the design's `maxUnit`.
+ */
 export function displayStyleOf(
   layer: Pick<DisplayTextLayer, 'styleRef' | 'style'>,
   typography: Typography | null | undefined,
+  hasBox = false,
 ): ResolvedDisplayStyle {
   const named = layer.styleRef ? typography?.displayStyles?.[layer.styleRef] : undefined;
-  return resolveDisplayStyle(typography?.display_style, named, layer.style);
+  return resolveDisplayBlockStyle(hasBox, typography?.display_style, named, layer.style);
 }
 
 // ── The accessible copy (concept §18) ─────────────────────────────────────
@@ -366,7 +372,7 @@ export class DisplayTextLettering {
   private resolve(): void {
     const input = this.input as DisplayTextInput;
     const manifest = this.env.manifest();
-    const style = displayStyleOf(input.layer, manifest?.settings?.typography);
+    const style = displayStyleOf(input.layer, manifest?.settings?.typography, !input.fill);
     const texts = displayTextsFor(input.layer, input.locale, manifest?.meta?.default_locale);
     const values = displayPlaceholderValues(manifest, this.env.chapterId(), input.locale);
     const blocks = displayBlocks(texts, style, values);

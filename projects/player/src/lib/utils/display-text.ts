@@ -411,6 +411,28 @@ export function resolveDisplayStyle(...levels: readonly (DisplayStyle | null | u
   return out;
 }
 
+/**
+ * The style one text block is set in (the levels of `resolveDisplayStyle`).
+ *
+ * A block that fills its panel takes the design as it is. A block with a box
+ * of its own — on artwork, or a second block on a text panel — differs in two
+ * fields, because a design is made for a whole panel:
+ * - the ground is transparent unless a level names `groundOpacity`;
+ * - the box the author draws is the size limit: the design's `maxUnit` (a
+ *   share of a panel's short side) is not used, only the block's own.
+ */
+export function resolveDisplayBlockStyle(
+  hasBox: boolean,
+  base: DisplayStyle | null | undefined,
+  design: DisplayStyle | null | undefined,
+  own: DisplayStyle | null | undefined,
+): ResolvedDisplayStyle {
+  if (!hasBox) return resolveDisplayStyle(base, design, own);
+  const style = resolveDisplayStyle({ groundOpacity: 0 }, base, design, own);
+  style.maxUnit = sanitizeDisplayStyle(own).maxUnit ?? 1;
+  return style;
+}
+
 function sameValue(a: unknown, b: unknown): boolean {
   if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-9;
   if (typeof a === 'string' && typeof b === 'string' && a.startsWith('#')) return a.toLowerCase() === b.toLowerCase();
@@ -421,8 +443,10 @@ function sameValue(a: unknown, b: unknown): boolean {
 export function diffDisplayStyle(base: ResolvedDisplayStyle, edited: DisplayStyle): DisplayStyleOverride {
   const { roles, order, ...rest } = sanitizeDisplayStyle(edited);
   const ref = base as unknown as Record<string, unknown>;
+  const given = edited as Record<string, unknown>;
   const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(rest)) if (!sameValue(value, ref[key])) out[key] = value;
+  // Compared as given too: a resolved value may lie outside the stored range (a box's `maxUnit` of 1).
+  for (const [key, value] of Object.entries(rest)) if (!sameValue(value, ref[key]) && !sameValue(given[key], ref[key])) out[key] = value;
   if (order) {
     const full = displayFullOrder(order);
     if (full.some((role, i) => role !== base.order[i])) out['order'] = full;
