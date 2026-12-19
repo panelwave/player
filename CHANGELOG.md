@@ -30,6 +30,16 @@ semver. The reader-facing product changelog lives on the docs site
   the thumbnail strip show a text panel as a tile of its ground and words.
   The engine (`utils/display-text.ts`) is synced from the CMS editor. See the
   README section *Text panels*.
+  - **Lines never touch.** Headings are set with tight lines. Where a comma or
+    a descender would run into the dots of an Ä on the next line, the engine
+    opens the lines of that text as far as needed and fits it again.
+  - **A text block on artwork keeps its place and proportions in every page
+    frame.** In a frame of another shape than the picture, the block stays
+    where it is on the picture, unstretched, as in the CMS editor's page view.
+  - **Read aloud.** With voices on, a text block's take (`audioAssetId`) is
+    the first voice line of its panel, before the balloons. With *Describe
+    panels* on, a text panel without a spoken description of its own is
+    described by that take. It is never heard twice. Stage mode stays silent.
   - **Chapter numbers skip chapters that are not numbered.** The table of
     contents, the thumbnail strip, the scroll view's chapter dividers, the
     notes overview and the presenter count as `{chapter.number}` does: a
