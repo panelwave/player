@@ -67,7 +67,7 @@ function manifest(): Record<string, unknown> {
   return m;
 }
 
-async function openPrinted(page: Page, pageId: string) {
+async function openPrinted(page: Page, pageId: string, pictureLayer = 'ly-p1-platform-bg') {
   const dir = mkdtempSync(join(tmpdir(), 'pw-print-text-panels-'));
   cpSync(skeleton, dir, { recursive: true });
   cpSync(join(demoAssets, 'fonts'), join(dir, 'fonts'), { recursive: true });
@@ -84,7 +84,7 @@ async function openPrinted(page: Page, pageId: string) {
   const origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
   await page.setViewportSize({ width: 794, height: 1123 });
   await page.goto(`${origin}/index.html?page=${pageId}`);
-  await expect(page.locator('.page-canvas [data-layer-id="ly-p1-platform-bg"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(`.page-canvas [data-layer-id="${pictureLayer}"]`)).toBeVisible({ timeout: 30_000 });
   return { close: () => { server.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 
@@ -106,6 +106,28 @@ test.describe('text panels in print renders (format 1.22)', () => {
       await expect(headingOf(pageBlock(page, 'p1-head'))).toHaveText('Chapter 1: Departure');
       await expect(copyOf(pageBlock(page, 'p1-quote')).locator('blockquote footer')).toHaveText('Heraclitus');
       if (SHOTS) await page.screenshot({ path: join(SHOTS, 'print-text-panels.png') });
+    } finally {
+      p.close();
+    }
+  });
+
+  test('A4: a title on artwork keeps its place and its proportions in a frame of another shape', async ({ page }) => {
+    const p = await openPrinted(page, 'pg2-a4', 'ly-p2-snow-bg');
+    try {
+      // The 3:2 picture stands whole in the middle of an almost square frame.
+      const frame = (await pageFrame(page, 'p2-snow').boundingBox())!;
+      const art = { width: frame.width, height: frame.width / 1.5 };
+      const top = frame.y + (frame.height - art.height) / 2;
+      expect(top - frame.y).toBeGreaterThan(50);
+      const block = page.locator('.page-canvas [data-layer-id="ly-p2-snow-end"]');
+      const box = (await block.boundingBox())!;
+      const unit = art.height / 1024;
+      expect(Math.abs(box.x - (frame.x + 500 * unit))).toBeLessThan(2);
+      expect(Math.abs(box.y - (top + 680 * unit))).toBeLessThan(2);
+      expect(Math.abs(box.width - 520 * unit)).toBeLessThan(2);
+      expect(Math.abs(box.height - 230 * unit)).toBeLessThan(2);
+      expect(await block.locator('svg.pw-display').getAttribute('viewBox')).toBe('0 0 520 230');
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, 'print-text-on-artwork.png') });
     } finally {
       p.close();
     }

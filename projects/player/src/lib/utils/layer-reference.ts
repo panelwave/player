@@ -114,3 +114,36 @@ export function layerBoxPercent(
     height: (height / reference.height) * 100,
   };
 }
+
+/**
+ * Box of a text block (format 1.22) with a box of its own, in percent of the
+ * panel box, and the size in reference units its type is set for.
+ *
+ * A page frame need not have the shape of the artwork (`boxAspect`): the
+ * artwork then stands in the middle of it, whole. The block keeps its place
+ * and size on the artwork, as in the CMS editor. Without artwork the block
+ * takes its share of the frame and its type is set for that box. Either way
+ * the letters keep their proportions.
+ */
+export function textBlockBox(
+  layer: Layer,
+  reference: LayerReference,
+  boxAspect?: number | null,
+): { left: number; top: number; width: number; height: number; setWidth: number; setHeight: number } {
+  const box = layerBoxPercent(layer, reference);
+  let setWidth = (box.width / 100) * reference.width;
+  const setHeight = (box.height / 100) * reference.height;
+  const stretch = boxAspect && boxAspect > 0 ? (boxAspect * reference.height) / reference.width : 1;
+  if (Math.abs(stretch - 1) > 0.005) {
+    if (!reference.background) {
+      setWidth *= stretch;
+    } else if (stretch > 1) {
+      box.left = 50 + (box.left - 50) / stretch;
+      box.width /= stretch;
+    } else {
+      box.top = 50 + (box.top - 50) * stretch;
+      box.height *= stretch;
+    }
+  }
+  return { ...box, setWidth, setHeight };
+}

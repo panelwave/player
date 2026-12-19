@@ -746,8 +746,17 @@ const QUOTE_START = /^["'«»‘’‚‛“”„‟‹›「『〝＂]/;
 /** Size words are measured at; widths at any size follow by multiplication. */
 export const DISPLAY_NOMINAL_SIZE = 100;
 
-/** Advance width of `text` in `face` at DISPLAY_NOMINAL_SIZE px, without tracking. */
-export type DisplayMeasure = (text: string, face: DisplayFace) => number;
+/** How far the ink of a text reaches above and below its baseline, in px at DISPLAY_NOMINAL_SIZE. */
+export interface DisplayInk {
+  ascent: number;
+  descent: number;
+}
+
+/**
+ * Advance width of `text` in `face` at DISPLAY_NOMINAL_SIZE px, without
+ * tracking. With `ink` the layout also keeps the letters of two lines apart.
+ */
+export type DisplayMeasure = ((text: string, face: DisplayFace) => number) & { ink?: (text: string, face: DisplayFace) => DisplayInk };
 
 /**
  * Every face the blocks are set in, as CSS `font` shorthands to load before
@@ -1399,8 +1408,89 @@ export interface DisplayLayoutInput {
   measure: DisplayMeasure;
 }
 
-/** Lays a text block out for its box: the largest unit at which the stack fits, the lines, the paint list. */
+/** Free space kept between the letters of two lines, in em. */
+const LINE_CLEARANCE = 0.04;
+/** Lines this far apart never touch: they are not looked at. */
+const SAFE_LINE_HEIGHT = 1.3;
+/** Opened lines stay within this line height. */
+const MAX_OPENED_LINE_HEIGHT = 1.6;
+/** Rounds of opening: wider lines can make the type smaller and break it elsewhere. */
+const OPEN_ROUNDS = 3;
+
+/**
+ * Lays a text block out for its box: the largest unit at which the stack
+ * fits, the lines, the paint list.
+ *
+ * A heading is set tight, for capitals. Where a comma, a descender or the
+ * dots of an Ä would run into the letters of the next line, the lines of that
+ * text are opened as far as needed, all alike, and the stack is fitted again.
+ */
 export function layoutDisplayText(input: DisplayLayoutInput): DisplayPaint {
+  let style = input.style;
+  let paint = layoutOnce(input);
+  for (let pass = 0; pass < OPEN_ROUNDS; pass++) {
+    const opened = openTouchingLines(paint, style, input.measure);
+    if (!opened) break;
+    style = opened;
+    paint = layoutOnce({ ...input, style });
+  }
+  return paint;
+}
+
+interface GlyphBox { x0: number; x1: number; up: number; down: number }
+
+/** The glyph boxes of the words of one line (a word of a right-to-left script is one box). */
+function glyphBoxes(words: readonly DisplayWord[], measure: DisplayMeasure): GlyphBox[] {
+  const ink = measure.ink as NonNullable<DisplayMeasure['ink']>;
+  const boxes: GlyphBox[] = [];
+  for (const word of words) {
+    const k = word.size / DISPLAY_NOMINAL_SIZE;
+    let x = word.x;
+    for (const text of isRtl(word.text) ? [word.text] : graphemes(word.text)) {
+      const width = measure(text, word.face) * k;
+      const { ascent, descent } = ink(text, word.face);
+      boxes.push({ x0: x, x1: x + width, up: ascent * k, down: descent * k });
+      x += width + word.tracking;
+    }
+  }
+  return boxes;
+}
+
+/** The style with the line heights at which no letters touch; null when none do. */
+function openTouchingLines(paint: DisplayPaint, style: ResolvedDisplayStyle, measure: DisplayMeasure): ResolvedDisplayStyle | null {
+  if (!measure.ink || paint.lineCount < 2) return null;
+  const lines: DisplayWord[][] = [];
+  for (const word of paint.words) (lines[word.line] ??= []).push(word);
+  const opened: Partial<Record<DisplayRole, number>> = {};
+  for (let i = 1; i < paint.lineCount; i++) {
+    const [above, below] = [lines[i - 1], lines[i]];
+    if (!above || !below || above[0].role !== below[0].role) continue;
+    const role = below[0].role;
+    const lineHeight = style.roles[role].lineHeight;
+    if (lineHeight >= SAFE_LINE_HEIGHT) continue;
+    const [a, b] = [above[0].size, below[0].size];
+    const clear = LINE_CLEARANCE * Math.min(a, b);
+    const lower = glyphBoxes(below, measure);
+    let reach = 0;
+    for (const g of glyphBoxes(above, measure)) {
+      for (const h of lower) {
+        if (g.x0 - clear < h.x1 && h.x0 < g.x1 + clear) reach = Math.max(reach, g.down + h.up);
+      }
+    }
+    if (reach <= 0 || below[0].y - above[0].y >= reach + clear - 0.01) continue;
+    const needed = 1 + (2 * (reach + clear - (1 - DISPLAY_ASCENT) * a - DISPLAY_ASCENT * b)) / (a + b);
+    const next = Math.min(needed + 0.001, MAX_OPENED_LINE_HEIGHT);
+    if (next > Math.max(lineHeight, opened[role] ?? 0)) opened[role] = next;
+  }
+  const roles = Object.keys(opened) as DisplayRole[];
+  if (!roles.length) return null;
+  const next = { ...style, roles: { ...style.roles } };
+  for (const role of roles) next.roles[role] = { ...style.roles[role], lineHeight: opened[role] as number };
+  return next;
+}
+
+/** One layout with the line heights as given. */
+function layoutOnce(input: DisplayLayoutInput): DisplayPaint {
   const style = input.style;
   const W = Math.max(0, input.width || 0);
   const H = Math.max(0, input.height || 0);
@@ -1822,15 +1912,10 @@ export function displayPaintToSvgElement(paint: DisplayPaint, idPrefix: string, 
 // ── Measuring in a browser ────────────────────────────────────────────────
 
 let measureContext: CanvasRenderingContext2D | null | undefined;
-const measureCache = new Map<string, number>();
+const measureCache = new Map<string, DisplayInk & { width: number }>();
 const MEASURE_CACHE_LIMIT = 8000;
 
-/**
- * The measure for browsers: a canvas 2D context, cached per face and text.
- * Call `clearDisplayMeasureCache()` when a web font arrives — the numbers of
- * the fallback face are in the cache until then.
- */
-export const canvasDisplayMeasure: DisplayMeasure = (text, face) => {
+function canvasMetrics(text: string, face: DisplayFace): DisplayInk & { width: number } {
   const spec = balloonFontSpec(face, DISPLAY_NOMINAL_SIZE);
   const key = `${spec}\u0000${text}`;
   const cached = measureCache.get(key);
@@ -1839,15 +1924,26 @@ export const canvasDisplayMeasure: DisplayMeasure = (text, face) => {
     measureContext = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
   }
   const ctx = measureContext;
-  if (!ctx) return 0;
+  if (!ctx) return { width: 0, ascent: 0, descent: 0 };
   ctx.font = spec;
   const spacing = ctx as unknown as { letterSpacing?: string };
   if (typeof spacing.letterSpacing === 'string') spacing.letterSpacing = '0px';
-  const width = ctx.measureText(text).width;
+  const metrics = ctx.measureText(text);
+  const measured = { width: metrics.width, ascent: metrics.actualBoundingBoxAscent || 0, descent: metrics.actualBoundingBoxDescent || 0 };
   if (measureCache.size >= MEASURE_CACHE_LIMIT) measureCache.clear();
-  measureCache.set(key, width);
-  return width;
-};
+  measureCache.set(key, measured);
+  return measured;
+}
+
+/**
+ * The measure for browsers: a canvas 2D context, cached per face and text.
+ * Call `clearDisplayMeasureCache()` when a web font arrives — the numbers of
+ * the fallback face are in the cache until then.
+ */
+export const canvasDisplayMeasure: DisplayMeasure = Object.assign(
+  (text: string, face: DisplayFace) => canvasMetrics(text, face).width,
+  { ink: (text: string, face: DisplayFace): DisplayInk => canvasMetrics(text, face) },
+);
 
 export function clearDisplayMeasureCache(): void {
   measureCache.clear();

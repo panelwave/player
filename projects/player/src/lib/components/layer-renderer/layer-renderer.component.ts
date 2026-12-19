@@ -42,7 +42,7 @@ import {
   resolveMuted,
 } from '../../utils/video-config-utils';
 import { selectImageVariantForWidth } from '../../utils/image-variant-utils';
-import { backgroundLayerOf, layerBoxPercent, layerReferenceOf, type LayerReference } from '../../utils/layer-reference';
+import { backgroundLayerOf, layerBoxPercent, layerReferenceOf, textBlockBox, type LayerReference } from '../../utils/layer-reference';
 import { isSfxLayer, sfxBoxOf } from '../../utils/sfx-utils';
 import { isDisplayTextLayer, textPanelLayerOf } from '../../utils/text-panel';
 import { isWidgetLayer } from '../../types/panel.types';
@@ -114,9 +114,10 @@ export class LayerRendererComponent {
   private referenceCache: { layers: readonly Layer[]; boxAspect: number | null; reference: LayerReference } | null = null;
 
   /**
-   * Aspect (w / h) of the box the view gives the panel. Read on a text panel
-   * only (format 1.22): its layer reference takes this aspect, so its other
-   * layers are not stretched. Null: 16:9, as for a panel without artwork.
+   * Aspect (w / h) of the box the view gives the panel (format 1.22). A text
+   * panel's layer reference takes this aspect, so its other layers are not
+   * stretched; a text block on artwork keeps its place on it (textBlockBox).
+   * Null: 16:9 and the artwork's shape.
    */
   @Input() boxAspect: number | null = null;
 
@@ -203,7 +204,7 @@ export class LayerRendererComponent {
     const reference = this.layerReference();
 
     if (reference) {
-      const box = layerBoxPercent(this.layer, reference);
+      const box = this.isDisplayText() ? textBlockBox(this.layer, reference, this.boxAspect) : layerBoxPercent(this.layer, reference);
       styles['left'] = `${box.left}%`;
       styles['top'] = `${box.top}%`;
       styles['width'] = `${box.width}%`;
@@ -385,9 +386,9 @@ export class LayerRendererComponent {
   sfxBox(): { width: number; height: number } {
     const reference = this.layerReference();
     if (reference) {
-      const box = layerBoxPercent(this.layer, reference);
-      const width = (box.width / 100) * reference.width;
-      const height = (box.height / 100) * reference.height;
+      const box = textBlockBox(this.layer, reference, this.isDisplayText() ? this.boxAspect : null);
+      const width = box.setWidth;
+      const height = box.setHeight;
       const cached = this.sfxBoxCache;
       if (cached && cached.width === width && cached.height === height) return cached;
       return (this.sfxBoxCache = { width, height });

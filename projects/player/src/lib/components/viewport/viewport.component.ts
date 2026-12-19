@@ -533,11 +533,12 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   /**
-   * Aspect (w / h) of a page-view placement's frame on its page, in frame px:
-   * the box a text panel (format 1.22) is set for there.
+   * Aspect (w / h) of a page-view placement's box on its page, in frame px:
+   * the frame a text panel (format 1.22) is set for; any other panel's image
+   * box, which is larger than its frame when the frame shows a part of it.
    */
   placementAspect(placement: PanelPlacement, page: Page | null | undefined): number | null {
-    const frame = placementFrame(placement);
+    const frame = this.isTextPanelPlacement(placement) ? placementFrame(placement) : placement;
     const size = formatFramePx(page?.layout?.format, page?.layout?.canvasSize, pageAspectRatio(page ?? null));
     const width = frame.w * size.width;
     const height = frame.h * size.height;

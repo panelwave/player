@@ -4,6 +4,7 @@
 import { stripBalloonMarkup } from './balloon-markup';
 import {
   DEFAULT_DISPLAY_STYLE,
+  DisplayFace,
   DisplayMeasure,
   DisplayPaint,
   DisplayRole,
@@ -411,6 +412,56 @@ describe('display-text engine', () => {
     });
   });
 
+  describe('lines that would touch', () => {
+    /** Capitals 80 high; a comma hangs 30 below the baseline, the dots of an Ä stand 25 higher. */
+    const inked: DisplayMeasure = Object.assign((text: string, face: DisplayFace) => fakeMeasure(text, face), {
+      ink: (text: string) => ({ ascent: /[ÄÖÜ]/.test(text) ? 105 : /,/.test(text) ? 10 : 80, descent: text.includes(',') ? 30 : 0 }),
+    });
+    const set = (title: string, measure: DisplayMeasure, partial: DisplayStyle = {}) => {
+      const style = resolveDisplayStyle({ align: 'start', maxUnit: 0.1, ...partial });
+      return layoutDisplayText({ blocks: displayBlocks({ title }, style, {}), style, width: 1000, height: 1000, locale: 'de-DE', measure });
+    };
+    /** Line pitches of the title, in em. */
+    const pitches = (paint: DisplayPaint) => {
+      const y = wordsOf(paint, 'title').map((words) => words[0].y);
+      return y.slice(1).map((v, i) => (v - y[i]) / paint.unit);
+    };
+
+    it('opens the lines of a text as far as needed, all alike', () => {
+      // The comma is above the L: 0.30 + 0.80 + 0.04 em apart.
+      const paint = set('AB,CD\nKLMNO\nPQRST', inked);
+      expect(pitches(paint).length).toBe(2);
+      for (const pitch of pitches(paint)) expect(pitch).toBeCloseTo(1.14, 2);
+      // The dots need no comma to reach the line above.
+      expect(pitches(set('ABC\nÄBC', inked))[0]).toBeCloseTo(1.09, 2);
+      expect(paint.report.fits).toBeTrue();
+    });
+
+    it('leaves lines alone that do not touch, and any text without glyph heights', () => {
+      expect(pitches(set('ABC\nDEF', inked))[0]).toBeCloseTo(0.95, 3);
+      // Nothing stands below the comma.
+      expect(pitches(set('ABCDEFGH,\nABC', inked))[0]).toBeCloseTo(0.95, 3);
+      expect(pitches(set('AB,CD\nKLMNO', fakeMeasure))[0]).toBeCloseTo(0.95, 3);
+      expect(set('ABC\nDEF', inked)).toEqual(set('ABC\nDEF', fakeMeasure));
+    });
+
+    it('a tight line height of the design is kept down to the letters', () => {
+      const tight: DisplayStyle = { roles: { title: { lineHeight: 0.7 } } };
+      expect(pitches(set('ABC\nDEF', inked, tight))[0]).toBeCloseTo(0.84, 2);
+      expect(pitches(set('ABC\nDEF', fakeMeasure, tight))[0]).toBeCloseTo(0.7, 3);
+    });
+
+    it('a full box gets smaller type instead of text outside it', () => {
+      const style = resolveDisplayStyle({ maxUnit: 1 });
+      const layout = (measure: DisplayMeasure) =>
+        layoutDisplayText({ blocks: displayBlocks({ title: 'A,A\nAAA\nA,A\nAAA' }, style, {}), style, width: 1000, height: 400, locale: 'en', measure });
+      expect(layout(inked).unit).toBeLessThan(layout(fakeMeasure).unit);
+      expect(layout(inked).report.fits).toBeTrue();
+      const bottom = layout(inked).roles[0];
+      expect(bottom.y + bottom.height).toBeLessThanOrEqual(400 - 0.08 * 400 + 0.1);
+    });
+  });
+
   describe('placement and ornaments', () => {
     const small: DisplayStyle = { maxUnit: 0.05 };
 
@@ -566,6 +617,9 @@ describe('display-text engine', () => {
       expect(width).toBeGreaterThan(0);
       expect(canvasDisplayMeasure('Hello', face)).toBe(width);
       expect(canvasDisplayMeasure('Hello Hello', face)).toBeGreaterThan(width);
+      const ink = canvasDisplayMeasure.ink!;
+      expect(ink('H', face).ascent).toBeGreaterThan(ink('x', face).ascent);
+      expect(ink(',', face).descent).toBeGreaterThan(ink('H', face).descent);
     });
 
     it('a ground picture covers the box around its focus point', () => {

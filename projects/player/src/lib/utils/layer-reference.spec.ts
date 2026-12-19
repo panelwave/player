@@ -1,4 +1,4 @@
-import { backgroundLayerOf, knownArtworkAspect, layerBoxPercent, layerReferenceOf, panelArtworkAspect } from './layer-reference';
+import { backgroundLayerOf, knownArtworkAspect, layerBoxPercent, layerReferenceOf, panelArtworkAspect, textBlockBox } from './layer-reference';
 import type { Layer } from '../types';
 
 describe('layer-reference', () => {
@@ -61,6 +61,26 @@ describe('layer-reference', () => {
     // A text block with a box does not make a text panel.
     const boxed = { ...text, x: 0, y: 0, width: 900, height: 300 } as unknown as Layer;
     expect(panelArtworkAspect([boxed], getAsset, 0.5)).toBeCloseTo(16 / 9, 6);
+  });
+
+  it('a text block keeps its place on the artwork in a frame of another shape, its letters their proportions (format 1.22)', () => {
+    const artwork = { kind: 'image', id: 'a', assetId: 'square', z: 0 } as unknown as Layer;
+    const block = { kind: 'displayText', id: 't', z: 1, x: 256, y: 768, width: 512, height: 256, texts: {} } as unknown as Layer;
+    const reference = layerReferenceOf([artwork, block], getAsset);
+    const set = { setWidth: 512, setHeight: 256 };
+    expect(textBlockBox(block, reference, null)).toEqual({ left: 25, top: 75, width: 50, height: 25, ...set });
+    expect(textBlockBox(block, reference, 1.004)).toEqual({ left: 25, top: 75, width: 50, height: 25, ...set });
+    // A frame twice as wide: the square artwork takes its middle half.
+    expect(textBlockBox(block, reference, 2)).toEqual({ left: 37.5, top: 75, width: 25, height: 25, ...set });
+    // A frame twice as tall: the artwork takes the middle half of its height.
+    expect(textBlockBox(block, reference, 0.5)).toEqual({ left: 25, top: 62.5, width: 50, height: 12.5, ...set });
+  });
+
+  it('without artwork a text block takes its share of the frame and is set for that box (format 1.22)', () => {
+    const video = { kind: 'video', id: 'v', assetId: 'square', z: 0 } as unknown as Layer;
+    const block = { kind: 'displayText', id: 't', z: 1, x: 256, y: 768, width: 512, height: 256, texts: {} } as unknown as Layer;
+    const reference = layerReferenceOf([video, block], getAsset);
+    expect(textBlockBox(block, reference, 2)).toEqual({ left: 25, top: 75, width: 50, height: 25, setWidth: 1024, setHeight: 256 });
   });
 
   it('defaults a missing rect to the full reference extent and accepts legacy w/h', () => {

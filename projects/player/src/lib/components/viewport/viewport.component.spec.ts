@@ -1099,6 +1099,9 @@ describe('ViewportComponent', () => {
       const page = { id: 'pg', layout: { placements: [placement], canvasSize: { width: 1000, height: 1000 } } } as never;
       // The frame is 0.4 × 0.4 of a square page.
       expect(component.placementAspect(placement, page)).toBeCloseTo(1, 4);
+      // A panel with artwork: its image box, 0.8 × 0.4, of which the frame shows a half.
+      component.panels = { tp: { id: 'tp', layers: [{ id: 'bg', kind: 'image', assetId: 'a', z: 0 }] } as unknown as Panel };
+      expect(component.placementAspect(placement, page)).toBeCloseTo(2, 4);
     });
   });
 
