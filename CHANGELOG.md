@@ -7,6 +7,8 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.14.0] — 2026-12-19
+
 ### Added
 
 - **Text panels (format 1.22).** A `displayText` layer is a text block:
@@ -1644,7 +1646,8 @@ helpers.
   overlay and view; heap-stability and frame-rate guards; E2E for speech,
   audio/SFX toggles, thumbnails, table of contents and persisted settings.
 
-[Unreleased]: https://github.com/panelwave/player/compare/v2.13.0...HEAD
+[Unreleased]: https://github.com/panelwave/player/compare/v2.14.0...HEAD
+[2.14.0]: https://github.com/panelwave/player/compare/v2.13.0...v2.14.0
 [2.13.0]: https://github.com/panelwave/player/compare/v2.12.0...v2.13.0
 [2.12.0]: https://github.com/panelwave/player/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/panelwave/player/compare/v2.10.0...v2.11.0
