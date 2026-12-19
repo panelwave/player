@@ -38,6 +38,24 @@ describe('bubble voice utils', () => {
     expect(cues.map((cue) => cue.index)).toEqual([2, 3, 4, 0]);
   });
 
+  it('text blocks with a take come first, from the back to the front (format 1.22)', () => {
+    const withBlocks = {
+      layers: [
+        { id: 'front', kind: 'displayText', z: 4, audioAssetId: 'v-front' },
+        { id: 'art', kind: 'image', audioAssetId: 'v-art' },
+        { id: 'silent', kind: 'displayText', z: 1 },
+        { id: 'back', kind: 'displayText', z: 2, audioAssetId: ' v-back ' },
+      ],
+      speechBubbles: [{ id: 'a', audioAssetId: 'v-a' }],
+    } as never;
+    const cues = voiceCuesFor(withBlocks);
+    expect(cues.map((cue) => [cue.bubbleId, cue.assetId, cue.showAtMs])).toEqual([
+      ['layer:back', 'v-back', 0], ['layer:front', 'v-front', 0], ['a', 'v-a', 0],
+    ]);
+    expect(hasVoicedBubbles({ layers: [{ id: 'back', kind: 'displayText', audioAssetId: 'v' }] } as never)).toBeTrue();
+    expect(hasVoicedBubbles({ layers: [{ id: 'silent', kind: 'displayText' }] } as never)).toBeFalse();
+  });
+
   it('clamps odd appear times like the balloons do', () => {
     const cues = voiceCuesFor(panel([{ id: 'a', audioAssetId: 'v', showAtMs: -5 }, { id: 'b', audioAssetId: 'v', showAtMs: 1e9 }]));
     expect(cues[0].showAtMs).toBe(0);

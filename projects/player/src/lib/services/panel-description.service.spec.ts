@@ -52,7 +52,7 @@ describe('PanelDescriptionService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AudioEngineService, useValue: engine },
-        { provide: BubbleVoiceService, useValue: { setHeld: jasmine.createSpy('setHeld') } },
+        { provide: BubbleVoiceService, useValue: { setHeld: jasmine.createSpy('setHeld'), setDescribed: jasmine.createSpy('setDescribed') } },
         {
           provide: ManifestService,
           useValue: {
@@ -131,6 +131,28 @@ describe('PanelDescriptionService', () => {
     service.shown('p2', described, release);
     expect(played.length).toBe(1);
     expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('describes a text panel by the take of its text block, which adds no time of its own (T22, T23)', async () => {
+    const textPanel = { layers: [{ id: 'title', kind: 'displayText', texts: {}, audioAssetId: 'desc-1' }] } as unknown as Panel;
+    service.setEnabled(true);
+    service.setCurrentPanel('p1');
+    const release = jasmine.createSpy('release');
+    service.shown('p1', textPanel, release);
+    expect(release).not.toHaveBeenCalled(); // waits for the chunk: it has something to say
+    await loaded();
+    expect(played[0].url).toBe('https://cdn.example.com/describe/desc-1.en.mp3');
+    expect(TestBed.inject(BubbleVoiceService).setDescribed).toHaveBeenCalledOnceWith('p1', 'desc-1');
+    expect(service.descriptionMs(textPanel)).toBe(0);
+
+    // The same block on artwork is a voice line, not the panel's description.
+    played[0].onEnded?.();
+    const onArtwork = { layers: [{ id: 'art', kind: 'image' }, ...(textPanel.layers ?? [])] } as unknown as Panel;
+    service.setCurrentPanel('p2');
+    const other = jasmine.createSpy('other');
+    service.shown('p2', onArtwork, other);
+    expect(played.length).toBe(1);
+    expect(other).toHaveBeenCalledTimes(1);
   });
 
   it('reports the speaking panel on speaking$', async () => {

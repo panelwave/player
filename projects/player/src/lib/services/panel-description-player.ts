@@ -17,6 +17,9 @@
  * - **Under it:** music and ambience are lowered by 6 dB (`DESCRIPTION_DUCK`)
  *   and the balloons' lines wait (`BubbleVoiceService.setHeld`); a line cut
  *   short is spoken again after the description.
+ * - **Once:** a text panel's description is the take of its text block, which
+ *   is a voice line too. While it plays, and when it has played, the Voices
+ *   path leaves that line out; a take cut short is left to it again.
  * - **Leaving** the panel stops the description; it plays again when the
  *   panel is shown again. One that ended is not repeated until the panel is
  *   entered anew (`reset`).
@@ -32,7 +35,7 @@ import type { AudioEngineService } from './audio-engine.service';
 import type { BubbleVoiceService } from './bubble-voice.service';
 import type { PlayerStateService } from './player-state.service';
 import type { UserGestureService } from './user-gesture.service';
-import type { Panel } from '../types';
+import type { DescribablePanel } from '../utils/panel-description-utils';
 
 /** Music and ambience under a spoken description: −6 dB. */
 export const DESCRIPTION_DUCK = 0.5;
@@ -46,7 +49,7 @@ const DUCK_SOURCE = 'description';
 /** A shown panel that may be described. */
 export interface DescribedPanel {
   key: string;
-  panel: Pick<Panel, 'accessibility'>;
+  panel: DescribablePanel;
   /** Starts the panel's clock; set while the clock waits for the description. */
   release: (() => void) | null;
 }
@@ -58,9 +61,11 @@ export interface DescriptionHost {
   readonly playerState: PlayerStateService;
   readonly gesture: UserGestureService;
   /** URL of the panel's description in `locale` (its own language or base language only), or null. */
-  urlFor(panel: Pick<Panel, 'accessibility'>, locale: string | undefined): string | null;
+  urlFor(panel: DescribablePanel, locale: string | undefined): string | null;
+  /** The catalog id of the panel's description. */
+  assetId(panel: DescribablePanel): string;
   /** The catalog item's `durationMs` (0 when unknown). */
-  durationMs(panel: Pick<Panel, 'accessibility'>): number;
+  durationMs(panel: DescribablePanel): number;
   /** The key of the panel being described, null while silent. */
   speaking(key: string | null): void;
 }
@@ -150,7 +155,7 @@ export class DescriptionPlayer {
   }
 
   /** A panel is shown (see `PanelDescriptionService.shown`). */
-  shown(key: string, panel: Pick<Panel, 'accessibility'>, release: (() => void) | null): () => void {
+  shown(key: string, panel: DescribablePanel, release: (() => void) | null): () => void {
     const previous = this.shownPanels.get(key);
     if (previous) this.hide(previous);
     const entry: DescribedPanel = { key, panel, release };
@@ -173,7 +178,7 @@ export class DescriptionPlayer {
   }
 
   /** How long the panel's description takes (ms; 0 when none would play). */
-  descriptionMs(panel: Pick<Panel, 'accessibility'>): number {
+  descriptionMs(panel: DescribablePanel): number {
     return this.enabled && this.host.urlFor(panel, this.locale) ? this.host.durationMs(panel) : 0;
   }
 
@@ -214,6 +219,7 @@ export class DescriptionPlayer {
     this.speakingNow = current;
     this.host.speaking(entry.key);
     voices.setHeld(true);
+    voices.setDescribed(entry.key, this.host.assetId(entry.panel));
     this.duck(DESCRIPTION_DUCK);
     engine
       .play({
@@ -225,7 +231,7 @@ export class DescriptionPlayer {
         onEnded: () => {
           if (this.speakingNow !== current) return;
           this.completed.add(entry.key);
-          this.stop(0);
+          this.stop(0, true);
           this.release(entry);
         },
       })
@@ -250,13 +256,14 @@ export class DescriptionPlayer {
       });
   }
 
-  /** Stop the description being spoken (its panel's clock is not started). */
-  private stop(fadeMs: number): void {
+  /** Stop the description being spoken (its panel's clock is not started). `ended`: it was spoken to its end. */
+  private stop(fadeMs: number, ended = false): void {
     const current = this.speakingNow;
     if (!current) return;
     this.speakingNow = null;
     this.host.speaking(null);
     this.duck(1);
+    if (!ended) this.host.voices.setDescribed(current.entry.key, '');
     this.host.voices.setHeld(false);
     if (this.host.engine.isActive(current.trackId)) {
       void this.host.engine.stop(current.trackId, fadeMs);

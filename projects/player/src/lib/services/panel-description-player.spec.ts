@@ -16,7 +16,7 @@ describe('DescriptionPlayer (panel descriptions)', () => {
   let active: Set<string>;
   let refusal: Error | null;
   let engine: { play: jasmine.Spy; stop: jasmine.Spy; isActive: (id: string) => boolean; setRoleDuck: jasmine.Spy };
-  let voices: { setHeld: jasmine.Spy };
+  let voices: { setHeld: jasmine.Spy; setDescribed: jasmine.Spy };
   let locale$: BehaviorSubject<string>;
   let gesture$: BehaviorSubject<boolean>;
   let speaking: (string | null)[];
@@ -54,7 +54,7 @@ describe('DescriptionPlayer (panel descriptions)', () => {
       isActive: (id: string) => active.has(id),
       setRoleDuck: jasmine.createSpy('engine.setRoleDuck'),
     };
-    voices = { setHeld: jasmine.createSpy('voices.setHeld') };
+    voices = { setHeld: jasmine.createSpy('voices.setHeld'), setDescribed: jasmine.createSpy('voices.setDescribed') };
     const host = {
       engine,
       voices,
@@ -64,6 +64,7 @@ describe('DescriptionPlayer (panel descriptions)', () => {
         const id = panel.accessibility?.audioAssetId;
         return id && locale !== 'fr-FR' ? `${id}.${locale}.mp3` : null;
       },
+      assetId: (panel: Pick<Panel, 'accessibility'>) => panel.accessibility?.audioAssetId ?? '',
       durationMs: () => 2500,
       speaking: (key: string | null) => speaking.push(key),
     } as unknown as DescriptionHost;
@@ -207,6 +208,22 @@ describe('DescriptionPlayer (panel descriptions)', () => {
     locale$.next('de-DE');
 
     expect(played.map((track) => track.url)).toEqual(['desc-1.en-US.mp3', 'desc-1.de-DE.mp3']);
+  });
+
+  it('tells the voices which take it speaks, and takes it back only when it was cut short (T23)', () => {
+    player.setEnabled(true);
+    showCurrent('p1');
+    expect(voices.setDescribed.calls.allArgs()).toEqual([['p1', 'desc-1']]);
+    end();
+    expect(voices.setDescribed).toHaveBeenCalledTimes(1);
+
+    const next = showCurrent('p2', described('desc-2'));
+    voices.setDescribed.calls.reset();
+    voices.setHeld.calls.reset();
+    next.hide();
+    // Before the hold ends, so the voices can speak the line.
+    expect(voices.setDescribed).toHaveBeenCalledOnceWith('p2', '');
+    expect(voices.setDescribed).toHaveBeenCalledBefore(voices.setHeld);
   });
 
   it('adopts the panels shown before the chunk arrived: the current one is described, the others go on', () => {

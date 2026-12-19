@@ -12,6 +12,7 @@
  */
 import type { AssetCatalogItem, ImageVariant, Panel, PanelWaveManifest } from '../types';
 import { selectImageVariantForWidth } from './image-variant-utils';
+import { panelDescriptionAssetId } from './panel-description-utils';
 
 /** One file to hold. */
 export interface StagePreloadItem {
@@ -103,7 +104,7 @@ export function stagePreloadPlan(
     }
     if (hasVideo) videos++;
     for (const track of panel.audio ?? []) audio(track.assetId, step);
-    audio(panel.accessibility?.audioAssetId, step);
+    audio(panelDescriptionAssetId(panel), step);
   });
 
   for (const chapter of manifest?.chapters ?? []) {

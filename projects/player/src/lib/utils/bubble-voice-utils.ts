@@ -1,23 +1,29 @@
 /**
- * Spoken lines of speech balloons (`SpeechBubble.audioAssetId`, format 1.12
- * convention): which balloons of a panel have a voice and in which order
- * their lines are spoken.
+ * Spoken lines of a panel: of its speech balloons (`SpeechBubble.audioAssetId`,
+ * format 1.12 convention) and of its text blocks (`DisplayTextLayer.audioAssetId`,
+ * format 1.22) — which have a voice and in which order they are spoken.
  *
- * A line is spoken when its balloon appears — at `showAtMs` on the panel's
- * clock — and lines queue in array order, one after another, so two
- * balloons shown together never talk over each other.
+ * A balloon's line is spoken when the balloon appears — at `showAtMs` on the
+ * panel's clock — and lines queue in array order, one after another, so two
+ * balloons shown together never talk over each other. A text block is there
+ * from the start: its line comes first, before the balloons'.
  */
 import type { Panel, SpeechBubble } from '../types';
 import { bubbleShowAtMs } from './bubble-timing-utils';
+import { displayTextLayersOf } from './text-panel';
 
-/** One balloon's spoken line, in speaking order. */
+/** A panel as the voice rules read it. */
+export type VoicedPanel = Pick<Panel, 'speechBubbles'> & Partial<Pick<Panel, 'layers'>>;
+
+/** One spoken line, in speaking order. */
 export interface VoiceCue {
+  /** The balloon's id; `layer:{layerId}` for a text block. */
   bubbleId: string;
   /** Catalog id of the audio asset (its variants may carry a `locale` each). */
   assetId: string;
   /** When the balloon appears on the panel clock (0 = with the panel). */
   showAtMs: number;
-  /** Position of the balloon in `speechBubbles` (ties on `showAtMs` keep array order). */
+  /** Position of the balloon in `speechBubbles` (ties on `showAtMs` keep array order); text blocks come before them (negative). */
   index: number;
 }
 
@@ -68,17 +74,33 @@ export function voiceVariantsFor<T extends { locale?: string }>(variants: T[] | 
   return neutral;
 }
 
-/** Whether any balloon of the panel has a spoken line. */
-export function hasVoicedBubbles(panel: Pick<Panel, 'speechBubbles'> | null | undefined): boolean {
-  return (panel?.speechBubbles ?? []).some((bubble) => bubbleAudioAssetId(bubble) !== '');
+/** The lines of the panel's text blocks, from the back to the front (`z`, then layer order): spoken at 0 ms, before the balloons'. */
+function textBlockCues(panel: VoicedPanel | null | undefined): VoiceCue[] {
+  if (!panel?.layers) return [];
+  const voiced = displayTextLayersOf({ layers: panel.layers }).filter(
+    (layer) => layer.id && typeof layer.audioAssetId === 'string' && layer.audioAssetId.trim() !== ''
+  );
+  return voiced
+    .sort((a, b) => (a.z ?? 0) - (b.z ?? 0))
+    .map((layer, i) => ({
+      bubbleId: `layer:${layer.id}`,
+      assetId: (layer.audioAssetId as string).trim(),
+      showAtMs: 0,
+      index: i - voiced.length,
+    }));
+}
+
+/** Whether any balloon or text block of the panel has a spoken line. */
+export function hasVoicedBubbles(panel: VoicedPanel | null | undefined): boolean {
+  return (panel?.speechBubbles ?? []).some((bubble) => bubbleAudioAssetId(bubble) !== '') || textBlockCues(panel).length > 0;
 }
 
 /**
- * The panel's spoken lines in speaking order: by appear time, then by
- * array order. Balloons without a line are left out.
+ * The panel's spoken lines in speaking order: its text blocks, then its
+ * balloons by appear time and array order. Those without a line are left out.
  */
-export function voiceCuesFor(panel: Pick<Panel, 'speechBubbles'> | null | undefined): VoiceCue[] {
-  const cues: VoiceCue[] = [];
+export function voiceCuesFor(panel: VoicedPanel | null | undefined): VoiceCue[] {
+  const cues: VoiceCue[] = textBlockCues(panel);
   (panel?.speechBubbles ?? []).forEach((bubble, index) => {
     const assetId = bubbleAudioAssetId(bubble);
     if (!assetId || typeof bubble?.id !== 'string' || !bubble.id) {

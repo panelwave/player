@@ -20,6 +20,15 @@ describe('panel-description-utils (schema 1.19 Panel.accessibility)', () => {
     expect(panelDescriptionAssetId(null)).toBe('');
   });
 
+  it('a text panel without a description of its own is described by its text block\'s take (format 1.22)', () => {
+    const block = { id: 'title', kind: 'displayText', texts: {}, audioAssetId: 'voice-layer:ch1-p001:title' };
+    expect(panelDescriptionAssetId({ layers: [block] } as never)).toBe('voice-layer:ch1-p001:title');
+    expect(panelDescriptionAssetId({ layers: [block], accessibility: { audioAssetId: 'own' } } as never)).toBe('own');
+    // A block on artwork, and one with a box, describe nothing.
+    expect(panelDescriptionAssetId({ layers: [{ id: 'art', kind: 'image' }, block] } as never)).toBe('');
+    expect(panelDescriptionAssetId({ layers: [{ ...block, x: 0, y: 0, width: 100, height: 50 }] } as never)).toBe('');
+  });
+
   it('picks the text of the locale, then the same language, then the first one', () => {
     const text = { 'en-US': 'Hello', 'de-DE': 'Hallo' };
     expect(localizedText(text, 'de-DE')).toBe('Hallo');

@@ -450,6 +450,14 @@ describe('BubbleClockDirective', () => {
       expect(detach).toHaveBeenCalledTimes(2);
     });
 
+    it('a panel whose only line is a text block\'s is attached too (format 1.22)', () => {
+      host.panel = { layers: [{ id: 'title', kind: 'displayText', audioAssetId: 'voice-title' }], speechBubbles: [] } as unknown as Panel;
+      fixture.detectChanges();
+      expect(voices.attach).toHaveBeenCalledTimes(1);
+      setShown(true);
+      expect(clock().state).toBe('running');
+    });
+
     it('attaches nothing for static copies, print renders and silent panels', () => {
       host.panel = voicedUntimedPanel;
       host.isStatic = true;
