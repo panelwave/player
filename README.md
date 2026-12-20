@@ -108,6 +108,7 @@ All configuration is passed as individual inputs on the shell component (see [Co
 - **Balloon Size** (format 1.20) - Low-vision readers on tablets and larger make panel view's balloons Large (18 px lettering) or Extra large (26 px) in Settings or with the toolbar's Aa button; the choice keeps applying. Works set `settings.ui.balloonSizeDefault` / `showBalloonSizeToggle`; input `balloonSize` ([docs/BALLOON_SIZE.md](docs/BALLOON_SIZE.md))
 - **Vertical Scroll View** (format 1.20) - Phones (and tablets) read the work as one column of full-width panels, swiped up and down, pictures loading ahead, where the work's `mobile-portrait` / `tablet-portrait` preset sets `scrollView`. A first-visit sheet asks page or scroll; the choice is remembered. Choices, locks, gates and chapter ends become cards in the strip; sound and motion follow the panel the reader settles on. Inputs `scrollView`, `viewPrompt`, `initialViewMode: 'scroll'`, output `viewChange`; the strip loads as a lazy chunk ([docs/SCROLL_VIEW.md](docs/SCROLL_VIEW.md))
 - **Panel Borders** (format 1.14) - The line around every panel in page, panel and canvas view and in print: the work's `settings.typography.panel_border_style` (default black, 2, solid), overridden per panel by `Panel.border`. Styles `solid`, `dashed`, `dotted`, `double`, `rough` (hand-inked), `wavy` (dream) and `none`, plus a corner `radius`; thickness 0 = no border. Lengths are px of the page's format frame (A4 794 × 1123, …) and scale with the page; the line lies inside the frame (`pw-panel-border`, geometry synced from the CMS editor)
+- **Reading Arrows** (format 1.23) - Arrows from a panel to the next one (`Page.readingArrows`), where the author found the order of a page unclear: in page view, on stage and in print, above the panels and without taking clicks. The target follows from the page's `readingOrder`; on a branching page no arrow shows a path the reader has not chosen. One look per work (`settings.typography.reading_arrow_style`: arrow, chevron or triangle, clean or hand-drawn), at least 14 px long on screen (`pw-reading-arrows`, geometry synced from the CMS editor)
 - **Canvas View** - Infinite-canvas spatial mode (format 1.4): panels placed on a 2D stage, camera pan/zoom via `CanvasCameraService`, panel budget culling; select per work/chapter or force via the `viewModeOverride` input
 
 ### ✅ Content & Media
@@ -242,6 +243,7 @@ panelwave-player/
 │   │           ├── bubble-voice-utils.ts   # Voice cues per panel
 │   │           ├── placement-frame.ts      # Page placement frames (format 1.13)
 │   │           ├── panel-border.ts         # Panel border resolution + shapes (format 1.14, synced from the CMS)
+│   │           ├── reading-arrows.ts       # Reading arrows: target, place, shape (format 1.23, synced from the CMS)
 │   │           ├── page-format-utils.ts    # Output format per screen
 │   │           ├── reading-order.ts
 │   │           ├── branch-visibility.ts    # Page-view placeholders for unchosen branches
@@ -629,6 +631,7 @@ The player renders **PanelWave manifest format 1.17** (the schema lives at `sche
 | 1.20 | Vertical scroll view (`FormatPreset.scrollView` / `scrollGap` / `startView`, `PanelFormatView.scrollGapBefore`, the `view_change` event); balloon size for low-vision readers (`settings.ui.balloonSizeDefault`, `showBalloonSizeToggle`) | ✅ |
 | 1.21 | Bold and italic marks in balloon text (`**bold**`, `*italic*`, `***bold italic***`, `\*` for an asterisk), lettered in the balloon font's bold and italic cuts | ✅ |
 | 1.22 | Text blocks (`displayText` layers: words by role fitted to their box, `settings.typography.display_style` / `displayStyles`, placeholders, the quiet entrance) and text panels (the box from the view, `stripHeight`); `Chapter.numbered` | ✅ |
+| 1.23 | Reading arrows (`Page.readingArrows`, `settings.typography.reading_arrow_style`) in page view, on stage and in print | ✅ |
 
 ---
 

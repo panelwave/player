@@ -279,6 +279,13 @@
                   </pw-panel-border>
                 </div>
               }
+              <pw-reading-arrows
+                [page]="leavingPage"
+                [arrowStyle]="arrowStyle"
+                [hiddenPanelIds]="hiddenPanelIds"
+                [unchosenPanelIds]="unchosenPanelIds"
+                [minLengthPx]="arrowMinLength(leavingPage)">
+              </pw-reading-arrows>
             </div>
           </div>
         }
@@ -446,6 +453,15 @@
             </div>
           }
         }
+
+        <!-- Arrows from panel to panel (schema 1.23): across the frames, above all of them -->
+        <pw-reading-arrows
+          [page]="page"
+          [arrowStyle]="arrowStyle"
+          [hiddenPanelIds]="hiddenPanelIds"
+          [unchosenPanelIds]="unchosenPanelIds"
+          [minLengthPx]="arrowMinLength(page)">
+        </pw-reading-arrows>
       </div>
         </div>
       </div>

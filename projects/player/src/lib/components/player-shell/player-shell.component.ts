@@ -929,7 +929,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** Placeholders in page view (off the path, or behind a choice not made yet). */
   hiddenPanelIds: ReadonlySet<string> = new Set();
   /** Off the chosen path for good (pages of these only are skipped). */
-  private unchosenPanelIds: ReadonlySet<string> = new Set();
+  unchosenPanelIds: ReadonlySet<string> = new Set();
 
   private refreshBranchVisibility(): void {
     this.chosenPaths = new Map(this.madeChoices);

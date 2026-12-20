@@ -51,6 +51,9 @@ import { isTextPanel } from '../../utils/text-panel';
 import { framesBounds, placementBoxStyle, placementCrop, placementFrame, type BoxStyle, type FrameRect } from '../../utils/placement-frame';
 import { artworkLetteringScale, pageLetteringScale, pageMinLetteringPx as minLetteringFor } from '../../utils/balloon-config';
 import { PanelBorderComponent } from '../panel-border/panel-border.component';
+import { ReadingArrowsComponent } from '../overlays/reading-arrows/reading-arrows.component';
+import { READING_ARROW_MIN_SCREEN_PX } from '../../utils/reading-arrows';
+import { isPrintRender } from '../../utils/widget-utils';
 import { readingTextFramePx } from '../../utils/reading-layout';
 import {
   formatFramePx,
@@ -100,7 +103,7 @@ export interface ViewportPreloadTarget {
  */
 @Component({
     selector: 'pw-viewport',
-    imports: [LayerRendererComponent, SpeechBubblesComponent, HotspotsOverlayComponent, PwIconComponent, PanelAnimationDirective, BubbleClockDirective, LockedPanelComponent, PanelBorderComponent, FootnoteMarksComponent],
+    imports: [LayerRendererComponent, SpeechBubblesComponent, HotspotsOverlayComponent, PwIconComponent, PanelAnimationDirective, BubbleClockDirective, LockedPanelComponent, PanelBorderComponent, FootnoteMarksComponent, ReadingArrowsComponent],
     templateUrl: './viewport.component.html',
     styleUrls: ['./viewport.component.css'],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -153,6 +156,9 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
    * path, or behind a choice not made yet (see utils/branch-visibility).
    */
   @Input() hiddenPanelIds: ReadonlySet<string> = new Set();
+
+  /** Page view: the hidden panels the reader decided against (the others wait behind a choice still open). */
+  @Input() unchosenPanelIds: ReadonlySet<string> = new Set();
 
   /**
    * Panels the reader is about to see (the host's reading-order look-ahead:
@@ -1897,6 +1903,25 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
   placementBorderOf(placement: PanelPlacement, leaving = false): ResolvedPanelBorder {
     const panel = leaving ? this.getLeavingPanel(placement.panelId) : this.panels?.[placement.panelId];
     return this.panelBorderOf(panel);
+  }
+
+  /** The look of the work's reading arrows as stored (format 1.23.0). */
+  get arrowStyle(): unknown {
+    return this.manifestService.getManifest()?.settings?.typography?.reading_arrow_style;
+  }
+
+  /**
+   * The shortest a reading arrow of `page` may be, in frame px: 14 CSS px on
+   * this screen (a big-screen page on a phone would shrink it to a speck).
+   * Print keeps the authored size. The page box is the one the stylesheet
+   * fits: the stage aspect inside the screen, scaled up by the shown part.
+   */
+  arrowMinLength(page: Page | null | undefined): number {
+    if (!page?.readingArrows?.length || isPrintRender()) return 0;
+    const host = (this.elementRef.nativeElement as HTMLElement).getBoundingClientRect();
+    const frame = formatFramePx(page.layout?.format, page.layout?.canvasSize, pageAspectRatio(page));
+    const canvasWidth = Math.min(host.width, host.height * this.stageAspect) / this.pageFit.w;
+    return canvasWidth > 0 ? Math.round((READING_ARROW_MIN_SCREEN_PX * frame.width * 10) / canvasWidth) / 10 : 0;
   }
 
   /**

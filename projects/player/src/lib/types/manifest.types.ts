@@ -387,6 +387,12 @@ export interface Page {
   /** Reading order of panels on this page */
   readingOrder: string[];
 
+  /**
+   * Reading arrows (schema 1.23.0): each leads from a panel to the one that
+   * follows it in `readingOrder`. Drawn where a whole page is shown.
+   */
+  readingArrows?: ReadingArrow[];
+
   /** Transition effects for entering and leaving this page (optional) */
   transitions?: {
     /** Transition effect when entering this page */
@@ -398,6 +404,38 @@ export interface Page {
 
   /** Visual properties of the page (optional) */
   visual?: PageVisual;
+}
+
+/**
+ * An arrow from a panel to the next one of the page (schema 1.23.0
+ * `ReadingArrow`). Where it points follows from the page's `readingOrder`.
+ */
+export interface ReadingArrow {
+  /** The panel the arrow leaves. */
+  from: string;
+  /** Moved from its automatic place, as fractions of the page width and height (−1…1). */
+  offset?: [number, number];
+  /** Direction in degrees clockwise from "to the right"; absent = towards the next panel. */
+  angle?: number;
+  /** Factor on the work's arrow size, 0.5–3. */
+  scale?: number;
+}
+
+/**
+ * The look of a work's reading arrows (schema 1.23.0 `ReadingArrowStyle`).
+ * Format defaults: `arrow`, `clean`, size 3.5, `#ffffff` with a `#000000`
+ * outline of 2.
+ */
+export interface ReadingArrowStyle {
+  shape?: 'arrow' | 'chevron' | 'triangle';
+  line?: 'clean' | 'hand-drawn';
+  /** Length as a percentage of the page's shorter side, 1–10. */
+  size?: number;
+  /** CSS hex colours. */
+  color?: string;
+  outlineColor?: string;
+  /** Px of the page's output-format frame, 0–10. */
+  outlineWidth?: number;
 }
 
 /**
@@ -530,6 +568,8 @@ export interface Settings {
      * (#000000, 2, solid, radius 0).
      */
     panel_border_style?: PanelBorderSettings;
+    /** The look of the work's reading arrows (schema 1.23.0). */
+    reading_arrow_style?: ReadingArrowStyle;
     /**
      * Named reusable text style presets (schema 1.3+).
      * Referenced by TextLayer.styleRef; inline `style` fields win over the preset.

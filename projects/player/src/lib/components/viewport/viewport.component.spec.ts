@@ -485,6 +485,73 @@ describe('ViewportComponent', () => {
     });
   });
 
+  describe('reading arrows (schema 1.23)', () => {
+    const pageWithArrows: Page = { ...mockPage, id: 'with-arrows', readingArrows: [{ from: 'p1' }, { from: 'p2' }] };
+    const drawn = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<SVGPathElement>('.pt-frame pw-reading-arrows path'));
+
+    function show(inputs: Record<string, unknown> = {}): void {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = '1280px';
+      host.style.height = '720px';
+      for (const [name, value] of Object.entries({ viewMode: 'page', panels: mockPanels, page: pageWithArrows, ...inputs })) {
+        fixture.componentRef.setInput(name, value);
+      }
+      fixture.detectChanges();
+    }
+
+    it('draws them on the page, in page view only', () => {
+      show();
+      expect(drawn().length).toBe(2);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.page-canvas > pw-reading-arrows')).not.toBeNull();
+
+      show({ viewMode: 'panel', panel: mockPanel, currentPanelId: 'p1' });
+      expect((fixture.nativeElement as HTMLElement).querySelector('pw-reading-arrows')).toBeNull();
+    });
+
+    it("takes the look from the work's typography settings", () => {
+      spyOn(TestBed.inject(ManifestService), 'getManifest').and.returnValue({
+        settings: { typography: { reading_arrow_style: { color: '#ff0000' } } },
+      } as unknown as PanelWaveManifest);
+      show();
+      expect(drawn()[0].getAttribute('fill')).toBe('#ff0000');
+    });
+
+    it("follows the reader's choices", () => {
+      show({ hiddenPanelIds: new Set(['p2']) });
+      expect(drawn().length).toBe(0);
+      show({ hiddenPanelIds: new Set(['p2']), unchosenPanelIds: new Set(['p2']) });
+      expect(drawn().length).toBe(1);
+    });
+
+    it('keeps the arrows on the leaving page', () => {
+      show({ page: { ...pageWithArrows, transitions: { out: { type: 'slide', dir: 'left', durationMs: 300 } } } });
+      show({ page: mockPage });
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('.pt-frame-leave pw-reading-arrows path').length).toBe(2);
+      expect(drawn().length).toBe(0);
+    });
+
+    it('are never shorter than 14 px on screen, and keep their printed size in print', () => {
+      // A big screen page (3840 px) on a 320 px wide phone: 3.5 % of 2160 = 75.6 frame px would be 6.3 px.
+      const host = fixture.nativeElement as HTMLElement;
+      show();
+      host.style.width = '320px';
+      host.style.height = '640px';
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      const scale = host.querySelector('.pt-frame .page-canvas')!.getBoundingClientRect().width / 3840;
+      expect(scale).toBeCloseTo(320 / 3840, 3);
+      expect(component.arrowMinLength(pageWithArrows) * scale).toBeCloseTo(14, 1);
+
+      document.documentElement.classList.add('pw-print');
+      try {
+        expect(component.arrowMinLength(pageWithArrows)).toBe(0);
+      } finally {
+        document.documentElement.classList.remove('pw-print');
+      }
+    });
+  });
+
   describe('Double-click and page-view arrows', () => {
     it('emits the double-clicked panel in page view', () => {
       fixture.componentRef.setInput('viewMode', 'page');

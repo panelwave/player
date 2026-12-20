@@ -19,6 +19,8 @@ export type {
   Page,
   PageLayout,
   PageVisual,
+  ReadingArrow,
+  ReadingArrowStyle,
   PanelPlacement,
   Settings,
   UIDefaults,
