@@ -10,10 +10,11 @@ reader and the CMS preview render balloons exactly like the editor.
 | SVG renderer | `panelwave-cms/apps/cms-frontend/src/app/core/utils/comic-balloon.ts` | `projects/player/src/lib/utils/comic-balloon.ts` |
 | Tail / geometry helpers | `panelwave-cms/apps/cms-frontend/src/app/core/utils/balloon-geometry.ts` | `projects/player/src/lib/utils/balloon-geometry.ts` |
 | Balloon styles: outline sampling, rough / brush lines (+ spec) | `…/core/utils/balloon-outline.ts` | `projects/player/src/lib/utils/balloon-outline.ts` |
-| Seeded noise (balloon styles, rough panel borders) | `…/core/utils/seeded-noise.ts` | `projects/player/src/lib/utils/seeded-noise.ts` |
+| Seeded noise (balloon styles, rough panel borders, hand-drawn reading arrows) | `…/core/utils/seeded-noise.ts` | `projects/player/src/lib/utils/seeded-noise.ts` |
 | Panel borders (+ spec) | `…/core/utils/panel-border.ts` | `projects/player/src/lib/utils/panel-border.ts` |
 | Bold and italic marks in balloon text, format 1.21 (+ spec) | `…/core/utils/balloon-markup.ts` | `projects/player/src/lib/utils/balloon-markup.ts` |
 | Panel footnote numbering and marks (+ spec) | `…/core/utils/footnote-marks.ts` | `projects/player/src/lib/utils/footnote-marks.ts` |
+| Reading arrows, format 1.23 (+ spec) | `…/core/utils/reading-arrows.ts` | `projects/player/src/lib/utils/reading-arrows.ts` |
 | Sound-effect lettering (+ spec) | `…/core/utils/comic-sfx.ts` | `projects/player/src/lib/utils/comic-sfx.ts` |
 
 Every synced file starts with a `SYNCED FROM … — DO NOT EDIT HERE` banner.

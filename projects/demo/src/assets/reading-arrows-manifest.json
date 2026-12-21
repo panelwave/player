@@ -1,0 +1,831 @@
+{
+  "panelwave": {
+    "version": "1.23.0",
+    "schema": "https://panelwave.org/schema/1.0/panelwave.schema.json",
+    "generator": "panelwave-sample-gen/1.23"
+  },
+  "meta": {
+    "id": "work-reading-arrows",
+    "title": {
+      "en-US": "Where Next?",
+      "de-DE": "Wo geht es weiter?"
+    },
+    "description": {
+      "en-US": "Reading arrows (format 1.23.0): arrows that lead from panel to panel where the order of a page is unclear. Page 1 stacks two panels beside a tall one — an arrow down, then one to the right. Page 2 has staggered panels; one arrow is moved, turned and larger. The phone pages of the same panels need no arrows and have none. Chapter 2 branches on one page: the arrow of the choice appears only once the reader has chosen, and leads to the chosen panel. The work's arrows are hand-drawn.",
+      "de-DE": "Lesepfeile (Format 1.23.0): Pfeile, die von Panel zu Panel führen, wo die Reihenfolge einer Seite unklar ist. Seite 1 stapelt zwei Panels neben einem hohen — ein Pfeil nach unten, dann einer nach rechts. Seite 2 hat versetzte Panels; ein Pfeil ist verschoben, gedreht und größer. Die Handyseiten derselben Panels brauchen keine Pfeile und haben keine. Kapitel 2 verzweigt auf einer Seite: Der Pfeil der Entscheidung erscheint erst nach der Wahl und führt zum gewählten Panel. Die Pfeile des Werks sind handgezeichnet."
+    },
+    "creators": [
+      {
+        "role": "writer",
+        "name": "Test Author"
+      }
+    ],
+    "tags": [
+      "test",
+      "layout",
+      "format-1.23"
+    ],
+    "locales": [
+      "en-US",
+      "de-DE"
+    ],
+    "default_locale": "en-US",
+    "characters": []
+  },
+  "assets": {
+    "catalog": [
+      {
+        "id": "img-harbour",
+        "category": "image",
+        "alt": {
+          "en-US": "A boat leaves the harbour",
+          "de-DE": "Ein Boot verlässt den Hafen"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1011/900/900",
+            "w": 900,
+            "h": 900,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-rope",
+        "category": "image",
+        "alt": {
+          "en-US": "A rope runs out over the edge",
+          "de-DE": "Ein Seil läuft über die Kante"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1015/900/900",
+            "w": 900,
+            "h": 900,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-lighthouse",
+        "category": "image",
+        "alt": {
+          "en-US": "The lighthouse, seen from far below",
+          "de-DE": "Der Leuchtturm, von weit unten gesehen"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1016/900/1860",
+            "w": 900,
+            "h": 1860,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-sea",
+        "category": "image",
+        "alt": {
+          "en-US": "Open sea at dusk",
+          "de-DE": "Offene See in der Dämmerung"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1018/1800/600",
+            "w": 1800,
+            "h": 600,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-wave",
+        "category": "image",
+        "alt": {
+          "en-US": "The first high wave",
+          "de-DE": "Die erste hohe Welle"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1019/1000/800",
+            "w": 1000,
+            "h": 800,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-hand",
+        "category": "image",
+        "alt": {
+          "en-US": "A hand at the wheel",
+          "de-DE": "Eine Hand am Steuer"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1020/900/1100",
+            "w": 900,
+            "h": 1100,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-map",
+        "category": "image",
+        "alt": {
+          "en-US": "A map slides off the table",
+          "de-DE": "Eine Karte rutscht vom Tisch"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1021/1100/900",
+            "w": 1100,
+            "h": 900,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-lamp",
+        "category": "image",
+        "alt": {
+          "en-US": "The lamp goes out",
+          "de-DE": "Die Lampe geht aus"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1022/900/900",
+            "w": 900,
+            "h": 900,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-fork",
+        "category": "image",
+        "alt": {
+          "en-US": "Two lights ahead: left or right?",
+          "de-DE": "Zwei Lichter voraus: links oder rechts?"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1024/1800/700",
+            "w": 1800,
+            "h": 700,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-reef",
+        "category": "image",
+        "alt": {
+          "en-US": "Rocks, very close",
+          "de-DE": "Felsen, ganz nah"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1025/900/900",
+            "w": 900,
+            "h": 900,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-bay",
+        "category": "image",
+        "alt": {
+          "en-US": "A quiet bay",
+          "de-DE": "Eine stille Bucht"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1027/900/900",
+            "w": 900,
+            "h": 900,
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "id": "img-morning",
+        "category": "image",
+        "alt": {
+          "en-US": "Morning",
+          "de-DE": "Morgen"
+        },
+        "variants": [
+          {
+            "src": "https://picsum.photos/id/1028/1800/600",
+            "w": 1800,
+            "h": 600,
+            "mime": "image/jpeg"
+          }
+        ]
+      }
+    ]
+  },
+  "settings": {
+    "typography": {
+      "default_page_bg_color": "#FFFFFF",
+      "panel_border_style": {
+        "color": "#111111",
+        "thickness": 3,
+        "style": "solid"
+      },
+      "reading_arrow_style": {
+        "shape": "arrow",
+        "line": "hand-drawn",
+        "size": 4.5,
+        "color": "#ffffff",
+        "outlineColor": "#000000",
+        "outlineWidth": 2
+      }
+    },
+    "ui": {
+      "autoplayDefault": false,
+      "audioDefault": false
+    }
+  },
+  "chapters": [
+    {
+      "id": "ch-1",
+      "title": {
+        "en-US": "The Crossing",
+        "de-DE": "Die Überfahrt"
+      },
+      "pages": [
+        {
+          "id": "ch1-pg-A1",
+          "title": {
+            "en-US": "Two beside one",
+            "de-DE": "Zwei neben einem"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "placements": [
+              {
+                "panelId": "p1",
+                "x": 0.05,
+                "y": 0.04,
+                "w": 0.44,
+                "h": 0.31
+              },
+              {
+                "panelId": "p2",
+                "x": 0.05,
+                "y": 0.365,
+                "w": 0.44,
+                "h": 0.31
+              },
+              {
+                "panelId": "p3",
+                "x": 0.51,
+                "y": 0.04,
+                "w": 0.44,
+                "h": 0.635
+              },
+              {
+                "panelId": "p4",
+                "x": 0.05,
+                "y": 0.69,
+                "w": 0.9,
+                "h": 0.27
+              }
+            ]
+          },
+          "readingOrder": [
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "readingArrows": [
+            {
+              "from": "p1"
+            },
+            {
+              "from": "p2"
+            }
+          ]
+        },
+        {
+          "id": "ch1-pg-A2",
+          "title": {
+            "en-US": "Staggered",
+            "de-DE": "Versetzt"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "placements": [
+              {
+                "panelId": "p5",
+                "x": 0.05,
+                "y": 0.04,
+                "w": 0.5,
+                "h": 0.3
+              },
+              {
+                "panelId": "p6",
+                "x": 0.57,
+                "y": 0.12,
+                "w": 0.38,
+                "h": 0.4
+              },
+              {
+                "panelId": "p7",
+                "x": 0.05,
+                "y": 0.36,
+                "w": 0.5,
+                "h": 0.36
+              },
+              {
+                "panelId": "p8",
+                "x": 0.57,
+                "y": 0.54,
+                "w": 0.38,
+                "h": 0.42
+              }
+            ]
+          },
+          "readingOrder": [
+            "p5",
+            "p6",
+            "p7",
+            "p8"
+          ],
+          "readingArrows": [
+            {
+              "from": "p5"
+            },
+            {
+              "from": "p6",
+              "offset": [
+                -0.02,
+                0.03
+              ],
+              "angle": 160,
+              "scale": 1.4
+            },
+            {
+              "from": "p7"
+            }
+          ]
+        },
+        {
+          "id": "ch1-pg-M1",
+          "title": {
+            "en-US": "Phone 1",
+            "de-DE": "Handy 1"
+          },
+          "layout": {
+            "format": "mobile-portrait",
+            "placements": [
+              {
+                "panelId": "p1",
+                "x": 0,
+                "y": 0,
+                "w": 1,
+                "h": 0.49
+              },
+              {
+                "panelId": "p2",
+                "x": 0,
+                "y": 0.51,
+                "w": 1,
+                "h": 0.49
+              }
+            ]
+          },
+          "readingOrder": [
+            "p1",
+            "p2"
+          ]
+        },
+        {
+          "id": "ch1-pg-M2",
+          "title": {
+            "en-US": "Phone 2",
+            "de-DE": "Handy 2"
+          },
+          "layout": {
+            "format": "mobile-portrait",
+            "placements": [
+              {
+                "panelId": "p3",
+                "x": 0,
+                "y": 0,
+                "w": 1,
+                "h": 0.7
+              },
+              {
+                "panelId": "p4",
+                "x": 0,
+                "y": 0.72,
+                "w": 1,
+                "h": 0.28
+              }
+            ]
+          },
+          "readingOrder": [
+            "p3",
+            "p4"
+          ]
+        },
+        {
+          "id": "ch1-pg-M3",
+          "title": {
+            "en-US": "Phone 3",
+            "de-DE": "Handy 3"
+          },
+          "layout": {
+            "format": "mobile-portrait",
+            "placements": [
+              {
+                "panelId": "p5",
+                "x": 0,
+                "y": 0,
+                "w": 1,
+                "h": 0.45
+              },
+              {
+                "panelId": "p6",
+                "x": 0,
+                "y": 0.47,
+                "w": 1,
+                "h": 0.53
+              }
+            ]
+          },
+          "readingOrder": [
+            "p5",
+            "p6"
+          ]
+        },
+        {
+          "id": "ch1-pg-M4",
+          "title": {
+            "en-US": "Phone 4",
+            "de-DE": "Handy 4"
+          },
+          "layout": {
+            "format": "mobile-portrait",
+            "placements": [
+              {
+                "panelId": "p7",
+                "x": 0,
+                "y": 0,
+                "w": 1,
+                "h": 0.45
+              },
+              {
+                "panelId": "p8",
+                "x": 0,
+                "y": 0.47,
+                "w": 1,
+                "h": 0.53
+              }
+            ]
+          },
+          "readingOrder": [
+            "p7",
+            "p8"
+          ]
+        }
+      ],
+      "panels": {
+        "p1": {
+          "title": {
+            "en-US": "A boat leaves the harbour",
+            "de-DE": "Ein Boot verlässt den Hafen"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-harbour",
+              "assetId": "img-harbour",
+              "z": 0
+            }
+          ]
+        },
+        "p2": {
+          "title": {
+            "en-US": "A rope runs out over the edge",
+            "de-DE": "Ein Seil läuft über die Kante"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-rope",
+              "assetId": "img-rope",
+              "z": 0
+            }
+          ]
+        },
+        "p3": {
+          "title": {
+            "en-US": "The lighthouse, seen from far below",
+            "de-DE": "Der Leuchtturm, von weit unten gesehen"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-lighthouse",
+              "assetId": "img-lighthouse",
+              "z": 0
+            }
+          ]
+        },
+        "p4": {
+          "title": {
+            "en-US": "Open sea at dusk",
+            "de-DE": "Offene See in der Dämmerung"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-sea",
+              "assetId": "img-sea",
+              "z": 0
+            }
+          ]
+        },
+        "p5": {
+          "title": {
+            "en-US": "The first high wave",
+            "de-DE": "Die erste hohe Welle"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-wave",
+              "assetId": "img-wave",
+              "z": 0
+            }
+          ]
+        },
+        "p6": {
+          "title": {
+            "en-US": "A hand at the wheel",
+            "de-DE": "Eine Hand am Steuer"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-hand",
+              "assetId": "img-hand",
+              "z": 0
+            }
+          ]
+        },
+        "p7": {
+          "title": {
+            "en-US": "A map slides off the table",
+            "de-DE": "Eine Karte rutscht vom Tisch"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-map",
+              "assetId": "img-map",
+              "z": 0
+            }
+          ]
+        },
+        "p8": {
+          "title": {
+            "en-US": "The lamp goes out",
+            "de-DE": "Die Lampe geht aus"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-lamp",
+              "assetId": "img-lamp",
+              "z": 0
+            }
+          ]
+        }
+      },
+      "graph": {
+        "entry": "p1",
+        "edges": [
+          {
+            "from": "p1",
+            "to": "p2"
+          },
+          {
+            "from": "p2",
+            "to": "p3"
+          },
+          {
+            "from": "p3",
+            "to": "p4"
+          },
+          {
+            "from": "p4",
+            "to": "p5"
+          },
+          {
+            "from": "p5",
+            "to": "p6"
+          },
+          {
+            "from": "p6",
+            "to": "p7"
+          },
+          {
+            "from": "p7",
+            "to": "p8"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch-2",
+      "title": {
+        "en-US": "Two Lights",
+        "de-DE": "Zwei Lichter"
+      },
+      "pages": [
+        {
+          "id": "ch2-pg-A1",
+          "title": {
+            "en-US": "The choice",
+            "de-DE": "Die Entscheidung"
+          },
+          "layout": {
+            "format": "a4-portrait",
+            "placements": [
+              {
+                "panelId": "c1",
+                "x": 0.05,
+                "y": 0.04,
+                "w": 0.9,
+                "h": 0.27
+              },
+              {
+                "panelId": "c2-left",
+                "x": 0.05,
+                "y": 0.33,
+                "w": 0.44,
+                "h": 0.31
+              },
+              {
+                "panelId": "c2-right",
+                "x": 0.51,
+                "y": 0.33,
+                "w": 0.44,
+                "h": 0.31
+              },
+              {
+                "panelId": "c3",
+                "x": 0.05,
+                "y": 0.66,
+                "w": 0.9,
+                "h": 0.3
+              }
+            ]
+          },
+          "readingOrder": [
+            "c1",
+            "c2-left",
+            "c2-right",
+            "c3"
+          ],
+          "readingArrows": [
+            {
+              "from": "c1"
+            },
+            {
+              "from": "c2-left"
+            },
+            {
+              "from": "c2-right"
+            }
+          ]
+        }
+      ],
+      "panels": {
+        "c1": {
+          "title": {
+            "en-US": "Two lights ahead: left or right?",
+            "de-DE": "Zwei Lichter voraus: links oder rechts?"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-fork",
+              "assetId": "img-fork",
+              "z": 0
+            }
+          ],
+          "hotspots": [
+            {
+              "id": "hs-left",
+              "shape": {
+                "type": "rect",
+                "x": 0.08,
+                "y": 0.3,
+                "w": 0.36,
+                "h": 0.4
+              },
+              "label": {
+                "en-US": "The left light",
+                "de-DE": "Das linke Licht"
+              },
+              "action": {
+                "type": "goTo",
+                "to": "c2-left"
+              }
+            },
+            {
+              "id": "hs-right",
+              "shape": {
+                "type": "rect",
+                "x": 0.56,
+                "y": 0.3,
+                "w": 0.36,
+                "h": 0.4
+              },
+              "label": {
+                "en-US": "The right light",
+                "de-DE": "Das rechte Licht"
+              },
+              "action": {
+                "type": "goTo",
+                "to": "c2-right"
+              }
+            }
+          ]
+        },
+        "c2-left": {
+          "title": {
+            "en-US": "Rocks, very close",
+            "de-DE": "Felsen, ganz nah"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-reef",
+              "assetId": "img-reef",
+              "z": 0
+            }
+          ]
+        },
+        "c2-right": {
+          "title": {
+            "en-US": "A quiet bay",
+            "de-DE": "Eine stille Bucht"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-bay",
+              "assetId": "img-bay",
+              "z": 0
+            }
+          ]
+        },
+        "c3": {
+          "title": {
+            "en-US": "Morning",
+            "de-DE": "Morgen"
+          },
+          "layers": [
+            {
+              "kind": "image",
+              "id": "ly-morning",
+              "assetId": "img-morning",
+              "z": 0
+            }
+          ]
+        }
+      },
+      "graph": {
+        "entry": "c1",
+        "edges": [
+          {
+            "from": "c1",
+            "to": "c2-left"
+          },
+          {
+            "from": "c1",
+            "to": "c2-right"
+          },
+          {
+            "from": "c2-left",
+            "to": "c3"
+          },
+          {
+            "from": "c2-right",
+            "to": "c3"
+          }
+        ]
+      }
+    }
+  ]
+}

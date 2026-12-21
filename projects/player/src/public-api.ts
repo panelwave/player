@@ -253,9 +253,10 @@ export {
   type BalloonFace,
 } from './lib/utils/balloon-markup';
 // Seeded noise of the lettering engines (balloons, panel borders, sound
-// effects). Exported because the sound-effect chunk shares it with the main
-// bundle: a chunk can import only what the entry point exports.
-export { seedHash, seededRandom } from './lib/utils/seeded-noise';
+// effects, reading arrows). Exported because the sound-effect and reading
+// arrow chunks share it with the main bundle: a chunk can import only what
+// the entry point exports.
+export { periodicNoise, seedHash, seededRandom } from './lib/utils/seeded-noise';
 export {
   isSfxLayer,
   sfxLayersOf,

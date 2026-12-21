@@ -211,6 +211,8 @@ describe('PlayerShellComponent behaviour (real services)', () => {
       expect(shell.currentPage?.id).toBe('pg3');
       expect(shell.hiddenPanelIds.has('c1')).toBeFalse();
       expect([...shell.hiddenPanelIds].sort()).toEqual(['b1', 'b2']);
+      // Reading arrows tell the path not taken from a choice still open.
+      expect([...shell.unchosenPanelIds].sort()).toEqual(['b1', 'b2']);
     });
 
     it('hands the chosen path to the views (marks the hotspot taken as selected)', async () => {

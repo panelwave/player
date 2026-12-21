@@ -19,6 +19,7 @@ import { preloadSfxRuntime } from '../utils/sfx-loader';
 import { isSfxLayer } from '../utils/sfx-utils';
 import { preloadDisplayTextRuntime } from '../utils/display-text-loader';
 import { isDisplayTextLayer } from '../utils/text-panel';
+import { preloadReadingArrowsRuntime } from '../utils/reading-arrows-loader';
 
 /**
  * Manifest indexes for fast lookups
@@ -31,6 +32,8 @@ interface ManifestIndexes {
   sfx: boolean;
   /** Whether any panel has a text block (a `kind: "displayText"` layer, format 1.22). */
   displayText: boolean;
+  /** Whether any page has a reading arrow (`Page.readingArrows`, format 1.23). */
+  readingArrows: boolean;
 }
 
 /**
@@ -99,6 +102,8 @@ export class ManifestService {
     if (this.indexes.sfx) preloadSfxRuntime();
     // Text blocks too (format 1.22).
     if (this.indexes.displayText) preloadDisplayTextRuntime();
+    // And reading arrows (format 1.23).
+    if (this.indexes.readingArrows) preloadReadingArrowsRuntime();
   }
 
   /**
@@ -221,10 +226,12 @@ export class ManifestService {
     const assets = new Map<string, AssetCatalogItem>();
     let sfx = false;
     let displayText = false;
+    let readingArrows = false;
 
     // Index chapters and panels
     manifest.chapters.forEach((chapter) => {
       chapters.set(chapter.id, chapter);
+      readingArrows ||= !!chapter.pages?.some((page) => page?.readingArrows?.length);
 
       Object.entries(chapter.panels).forEach(([panelId, panel]) => {
         panels.set(panelId, { panel, chapterId: chapter.id });
@@ -240,7 +247,7 @@ export class ManifestService {
       });
     }
 
-    return { panels, chapters, assets, sfx, displayText };
+    return { panels, chapters, assets, sfx, displayText, readingArrows };
   }
 
   /**

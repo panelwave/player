@@ -7,6 +7,36 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Added
+
+- **Reading arrows (format 1.23).** `Page.readingArrows` draws an arrow from a
+  panel to the next one of the page, where the author found the order unclear:
+  in page view, on stage page steps and in print. Where an arrow points is not
+  stored; it follows the page's `readingOrder`. It sits by itself between the
+  two frames, moved by the author's `offset`, turned by `angle` and sized by
+  `scale`, and never leaves the box of the page's panels, so the phone fit
+  does not cut it. The look is the work's
+  `settings.typography.reading_arrow_style`: `arrow`, `chevron` or `triangle`,
+  `clean` or `hand-drawn`, size, fill and outline (default: white with a black
+  outline). On screen an arrow is at least 14 px long; print keeps the
+  authored size.
+  - **A branching page gives nothing away.** An arrow skips panels the reader
+    decided against and stays away while the next panel waits behind an open
+    choice.
+  - The overlay (`pw-reading-arrows`) lies above the panels, takes no clicks
+    and is hidden from screen readers; keyboard focus already follows the
+    reading order. Panel, scroll and canvas view show no arrows. Pages without
+    arrows render as before.
+  - **Loaded on demand.** The engine is a chunk of its own
+    (`fesm2022/panelwave-player-reading-arrows-<hash>.mjs`, about 2.8 KB
+    minified + gzipped): a work without reading arrows never downloads it.
+    The player asks for it when a manifest with a reading arrow is loaded;
+    print renders wait for it. The entry file measured 226 KB in the size
+    check (227 KB with the engine inside it; budget 228 KB).
+  - `periodicNoise` is exported next to `seedHash` and `seededRandom`:
+    the reading arrow chunk shares it with the main bundle.
+  - New types: `ReadingArrow`, `ReadingArrowStyle`, `Page.readingArrows`.
+
 ## [2.14.0] — 2026-12-19
 
 ### Added

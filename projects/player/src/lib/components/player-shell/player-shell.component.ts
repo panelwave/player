@@ -72,6 +72,7 @@ import { shouldReduceMotion } from '../../utils/animation-utils';
 import { panelAnimationPlayTime } from '../../utils/camera-move';
 import { BUBBLE_READ_MS, lastBubbleShowAtMs } from '../../utils/bubble-timing-utils';
 import { sfxRuntimeSettled } from '../../utils/sfx-loader';
+import { readingArrowsRuntimeSettled } from '../../utils/reading-arrows-loader';
 import { displayTextRuntimeSettled } from '../../utils/display-text-loader';
 import { SFX_READ_MS, lastSfxShowAtMs } from '../../utils/sfx-utils';
 import { loadSoundCredits, manifestHasSoundCredits } from '../../utils/sound-credits';
@@ -929,7 +930,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** Placeholders in page view (off the path, or behind a choice not made yet). */
   hiddenPanelIds: ReadonlySet<string> = new Set();
   /** Off the chosen path for good (pages of these only are skipped). */
-  private unchosenPanelIds: ReadonlySet<string> = new Set();
+  unchosenPanelIds: ReadonlySet<string> = new Set();
 
   private refreshBranchVisibility(): void {
     this.chosenPaths = new Map(this.madeChoices);
@@ -2232,10 +2233,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       } else {
         this.fontLoader.clear();
       }
-      // Sound effects and text blocks (format 1.22) are drawn by chunks of
-      // their own (asked for when the manifest was loaded): a print render is
-      // ready only with them.
-      if (isPrintRender()) await Promise.all([sfxRuntimeSettled(), displayTextRuntimeSettled()]);
+      // Sound effects, text blocks (format 1.22) and reading arrows (1.23)
+      // are drawn by chunks of their own (asked for when the manifest was
+      // loaded): a print render is ready only with them.
+      if (isPrintRender()) await Promise.all([sfxRuntimeSettled(), displayTextRuntimeSettled(), readingArrowsRuntimeSettled()]);
 
       // Register the manifest's variable definitions: initializes defaults
       // and arms type validation + the read-only guard for every later

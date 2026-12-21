@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ManifestService } from './manifest.service';
 import { sfxRuntime, sfxRuntimeSettled } from '../utils/sfx-loader';
+import { readingArrowsRuntime, readingArrowsRuntimeSettled } from '../utils/reading-arrows-loader';
 import type { PanelWaveManifest } from '../types';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
@@ -327,6 +328,18 @@ describe('ManifestService', () => {
       service.loadManifestFromObject(withSfx()).subscribe();
       await sfxRuntimeSettled();
       expect(sfxRuntime()).not.toBeNull();
+    });
+  });
+
+  describe('Reading arrows (format 1.23)', () => {
+    it('asks for the reading arrow chunk when a work with a reading arrow is loaded', async () => {
+      const manifest = JSON.parse(JSON.stringify(validManifest)) as PanelWaveManifest;
+      manifest.chapters[0].pages = [
+        { id: 'pg-1', layout: { format: 'a4-portrait', placements: [] }, readingArrows: [{ from: 'p-1' }] },
+      ] as never;
+      service.loadManifestFromObject(manifest).subscribe();
+      await readingArrowsRuntimeSettled();
+      expect(readingArrowsRuntime()).not.toBeNull();
     });
   });
 

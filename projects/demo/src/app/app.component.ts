@@ -330,6 +330,11 @@ export class AppComponent implements OnInit, OnDestroy {
       label: 'Text Panels',
       url: 'assets/text-panels-manifest.json',
     },
+    {
+      id: 'reading-arrows',
+      label: 'Reading Arrows',
+      url: 'assets/reading-arrows-manifest.json',
+    },
   ];
 
   activeDemo = 'sample';
