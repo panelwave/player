@@ -7,7 +7,7 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
-## [2.15.0] — 2026-12-22
+## [2.15.0] — 2026-12-21
 
 ### Added
 
