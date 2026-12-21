@@ -7,6 +7,8 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.15.0] — 2026-12-22
+
 ### Added
 
 - **Reading arrows (format 1.23).** `Page.readingArrows` draws an arrow from a
@@ -1676,7 +1678,8 @@ helpers.
   overlay and view; heap-stability and frame-rate guards; E2E for speech,
   audio/SFX toggles, thumbnails, table of contents and persisted settings.
 
-[Unreleased]: https://github.com/panelwave/player/compare/v2.14.0...HEAD
+[Unreleased]: https://github.com/panelwave/player/compare/v2.15.0...HEAD
+[2.15.0]: https://github.com/panelwave/player/compare/v2.14.0...v2.15.0
 [2.14.0]: https://github.com/panelwave/player/compare/v2.13.0...v2.14.0
 [2.13.0]: https://github.com/panelwave/player/compare/v2.12.0...v2.13.0
 [2.12.0]: https://github.com/panelwave/player/compare/v2.11.0...v2.12.0
