@@ -206,17 +206,10 @@ export {
   type PanelBorderClip,
 } from './panel-border';
 
-// Reading arrows (format 1.23.0; synced from the CMS editor)
-export {
-  DEFAULT_READING_ARROW_STYLE,
-  READING_ARROW_MIN_SCREEN_PX,
-  layoutReadingArrows,
-  resolveReadingArrowStyle,
-  type ArrowBranch,
-  type ArrowFrame,
-  type ArrowPage,
-  type DrawnReadingArrow,
-} from './reading-arrows';
+// Reading arrows (format 1.23.0; synced from the CMS editor). Types only: the
+// engine is a chunk of its own (`reading-arrows-loader.ts`), and a value
+// exported here would pull it into the main bundle.
+export type { ArrowBranch, ArrowFrame, ArrowPage, DrawnReadingArrow } from './reading-arrows';
 
 // Panel footnotes (schema 1.17): numbering, resolution and mark placement (synced from the CMS)
 export * from './footnote-marks';

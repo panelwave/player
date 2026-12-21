@@ -27,6 +27,14 @@ semver. The reader-facing product changelog lives on the docs site
     and is hidden from screen readers; keyboard focus already follows the
     reading order. Panel, scroll and canvas view show no arrows. Pages without
     arrows render as before.
+  - **Loaded on demand.** The engine is a chunk of its own
+    (`fesm2022/panelwave-player-reading-arrows-<hash>.mjs`, about 2.8 KB
+    minified + gzipped): a work without reading arrows never downloads it.
+    The player asks for it when a manifest with a reading arrow is loaded;
+    print renders wait for it. The entry file measured 226 KB in the size
+    check (227 KB with the engine inside it; budget 228 KB).
+  - `periodicNoise` is exported next to `seedHash` and `seededRandom`:
+    the reading arrow chunk shares it with the main bundle.
   - New types: `ReadingArrow`, `ReadingArrowStyle`, `Page.readingArrows`.
 
 ## [2.14.0] — 2026-12-19

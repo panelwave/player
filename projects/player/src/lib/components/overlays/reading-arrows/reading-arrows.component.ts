@@ -1,15 +1,10 @@
-import { ChangeDetectionStrategy, Component, Input, OnChanges } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, OnDestroy, inject } from '@angular/core';
 import type { Page } from '../../../types';
 import { formatFramePx } from '../../../utils/panel-border';
 import { placementFrame } from '../../../utils/placement-frame';
 import { pageAspectRatio } from '../../../utils/page-format-utils';
-import {
-  DEFAULT_READING_ARROW_STYLE,
-  layoutReadingArrows,
-  resolveReadingArrowStyle,
-  type DrawnReadingArrow,
-  type ReadingArrowStyle,
-} from '../../../utils/reading-arrows';
+import type { DrawnReadingArrow, ReadingArrowStyle } from '../../../utils/reading-arrows';
+import { loadReadingArrowsRuntime, readingArrowsRuntime } from '../../../utils/reading-arrows-loader';
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -20,11 +15,15 @@ const NONE: ReadonlySet<string> = new Set();
  * panel edges, so they cannot live inside a panel. One SVG in frame px (the
  * page's output-format frame) that the viewBox scales with the page. It takes
  * no pointer events: a click on an arrow belongs to the panel under it.
+ *
+ * The engine that lays the arrows out is a chunk of its own
+ * (`utils/reading-arrows-loader.ts`), asked for when the manifest is loaded;
+ * until it is there the page shows no arrows.
  */
 @Component({
   selector: 'pw-reading-arrows',
   template: `
-    @if (arrows.length) {
+    @if (look && arrows.length) {
       <svg class="pw-reading-arrows-svg" [attr.viewBox]="viewBox" focusable="false">
         @for (arrow of arrows; track arrow.from) {
           <path
@@ -62,7 +61,9 @@ const NONE: ReadonlySet<string> = new Set();
   host: { 'aria-hidden': 'true' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ReadingArrowsComponent implements OnChanges {
+export class ReadingArrowsComponent implements OnChanges, OnDestroy {
+  private readonly cdr = inject(ChangeDetectorRef);
+
   @Input() page: Page | null = null;
   /** `settings.typography.reading_arrow_style` as stored. */
   @Input() arrowStyle: unknown;
@@ -74,12 +75,41 @@ export class ReadingArrowsComponent implements OnChanges {
   @Input() minLengthPx = 0;
 
   arrows: DrawnReadingArrow[] = [];
-  look: ReadingArrowStyle = DEFAULT_READING_ARROW_STYLE;
+  /** The resolved look; null until the engine is there. */
+  look: ReadingArrowStyle | null = null;
   viewBox = '0 0 1 1';
+
+  private destroyed = false;
 
   ngOnChanges(): void {
     const page = this.page;
     if (!page?.readingArrows?.length) {
+      this.arrows = [];
+      return;
+    }
+    if (readingArrowsRuntime()) {
+      this.layout();
+      return;
+    }
+    loadReadingArrowsRuntime().then(
+      () => {
+        if (this.destroyed) return;
+        this.layout();
+        this.cdr.markForCheck();
+      },
+      () => undefined,
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+  }
+
+  /** Lay the arrows out with the engine (there by now) for the current inputs. */
+  private layout(): void {
+    const engine = readingArrowsRuntime();
+    const page = this.page;
+    if (!engine || !page?.readingArrows?.length) {
       this.arrows = [];
       return;
     }
@@ -97,9 +127,9 @@ export class ReadingArrowsComponent implements OnChanges {
         originY: placement.origin?.y,
       };
     });
-    this.look = resolveReadingArrowStyle(this.arrowStyle);
+    this.look = engine.resolveReadingArrowStyle(this.arrowStyle);
     this.viewBox = `0 0 ${size.width} ${size.height}`;
-    this.arrows = layoutReadingArrows(
+    this.arrows = engine.layoutReadingArrows(
       { size, frames, readingOrder: page.readingOrder, readingArrows: page.readingArrows },
       this.look,
       { branch: { hidden: this.hiddenPanelIds, unchosen: this.unchosenPanelIds }, minLength: this.minLengthPx },

@@ -14,6 +14,7 @@ import { PreloadService } from '../../services/preload.service';
 import { quantizeTargetWidth, selectImageVariantForWidth } from '../../utils/image-variant-utils';
 import { PaywallService } from '../../services/paywall.service';
 import type { Panel, Page, PanelPlacement, PanelWaveManifest } from '../../types';
+import { loadReadingArrowsRuntime } from '../../utils/reading-arrows-loader';
 
 describe('ViewportComponent', () => {
   let component: ViewportComponent;
@@ -488,6 +489,9 @@ describe('ViewportComponent', () => {
   describe('reading arrows (schema 1.23)', () => {
     const pageWithArrows: Page = { ...mockPage, id: 'with-arrows', readingArrows: [{ from: 'p1' }, { from: 'p2' }] };
     const drawn = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<SVGPathElement>('.pt-frame pw-reading-arrows path'));
+
+    // The engine is a chunk of its own: with it there, arrows are drawn at once.
+    beforeAll(() => loadReadingArrowsRuntime());
 
     function show(inputs: Record<string, unknown> = {}): void {
       const host = fixture.nativeElement as HTMLElement;

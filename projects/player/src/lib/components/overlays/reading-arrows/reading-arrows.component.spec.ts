@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { Page, ReadingArrowStyle } from '../../../types';
+import { loadReadingArrowsRuntime } from '../../../utils/reading-arrows-loader';
 import { ReadingArrowsComponent } from './reading-arrows.component';
 
 /** Two panels side by side, a wide one below (A4 portrait: 794 × 1123 frame px). */
@@ -46,6 +47,9 @@ describe('ReadingArrowsComponent', () => {
   let host: HostComponent;
   const element = (): HTMLElement => fixture.nativeElement.querySelector('pw-reading-arrows');
   const paths = (): SVGPathElement[] => Array.from(fixture.nativeElement.querySelectorAll('pw-reading-arrows path'));
+
+  // The engine is a chunk of its own: with it there, arrows are drawn at once.
+  beforeAll(() => loadReadingArrowsRuntime());
 
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [HostComponent] });

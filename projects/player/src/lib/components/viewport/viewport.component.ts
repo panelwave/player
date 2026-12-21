@@ -52,7 +52,7 @@ import { framesBounds, placementBoxStyle, placementCrop, placementFrame, type Bo
 import { artworkLetteringScale, pageLetteringScale, pageMinLetteringPx as minLetteringFor } from '../../utils/balloon-config';
 import { PanelBorderComponent } from '../panel-border/panel-border.component';
 import { ReadingArrowsComponent } from '../overlays/reading-arrows/reading-arrows.component';
-import { READING_ARROW_MIN_SCREEN_PX } from '../../utils/reading-arrows';
+import { READING_ARROW_MIN_SCREEN_PX } from '../../utils/reading-arrows-loader';
 import { isPrintRender } from '../../utils/widget-utils';
 import { readingTextFramePx } from '../../utils/reading-layout';
 import {
