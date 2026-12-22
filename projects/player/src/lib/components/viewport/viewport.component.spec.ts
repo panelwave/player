@@ -582,6 +582,85 @@ describe('ViewportComponent', () => {
       expect(emitted).toEqual(['p1']);
     });
 
+    describe('double tap (touch)', () => {
+      const touchAt = (el: Element, x: number, y: number) =>
+        new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+      const touchStart = (el: Element, x: number, y: number) => {
+        const t = touchAt(el, x, y);
+        el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t], targetTouches: [t], changedTouches: [t] }));
+      };
+      const touchEnd = (el: Element, x: number, y: number) => {
+        const t = touchAt(el, x, y);
+        el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [t] }));
+      };
+      const tap = (el: Element, x = 40, y = 40) => {
+        touchStart(el, x, y);
+        touchEnd(el, x, y);
+      };
+      let emitted: (string | null)[];
+
+      function pageView(): HTMLElement {
+        fixture.componentRef.setInput('viewMode', 'page');
+        fixture.componentRef.setInput('panels', mockPanels);
+        fixture.componentRef.setInput('page', mockPage);
+        fixture.detectChanges();
+        emitted = [];
+        component.panelDoubleClick.subscribe((id) => emitted.push(id));
+        return fixture.nativeElement.querySelector('[data-panel-id="p2"]') as HTMLElement;
+      }
+
+      it('opens the double-tapped panel in page view', () => {
+        const panel = pageView();
+        tap(panel);
+        expect(emitted).toEqual([]);
+        tap(panel, 44, 38);
+        expect(emitted).toEqual(['p2']);
+      });
+
+      it('ignores the dblclick the browser may send after a handled double tap', () => {
+        const panel = pageView();
+        tap(panel);
+        tap(panel);
+        panel.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        expect(emitted).toEqual(['p2']);
+      });
+
+      it('goes back to the page on a double tap in panel view', () => {
+        fixture.componentRef.setInput('panel', mockPanel);
+        fixture.componentRef.setInput('currentPanelId', 'p1');
+        fixture.detectChanges();
+        emitted = [];
+        component.panelDoubleClick.subscribe((id) => emitted.push(id));
+        const container = fixture.nativeElement.querySelector('.viewport-container') as HTMLElement;
+        tap(container);
+        tap(container);
+        expect(emitted).toEqual(['p1']);
+      });
+
+      it('does not count taps far apart, or a drag, as a double tap', () => {
+        const panel = pageView();
+        tap(panel, 10, 10);
+        tap(panel, 200, 10);
+        expect(emitted).toEqual([]);
+
+        tap(panel);
+        touchStart(panel, 40, 40);
+        touchEnd(panel, 90, 40);
+        expect(emitted).toEqual([]);
+      });
+
+      it('does not count taps after a pinch as a double tap', () => {
+        const panel = pageView();
+        tap(panel);
+        const a = touchAt(panel, 40, 40);
+        const b = touchAt(panel, 120, 40);
+        panel.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [a, b], changedTouches: [b] }));
+        panel.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [a], changedTouches: [b] }));
+        panel.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [a] }));
+        expect(emitted).toEqual([]);
+      });
+    });
+
     it('shows the previous / next arrows at the edges in page view', () => {
       const host = fixture.nativeElement as HTMLElement;
       host.style.display = 'block';

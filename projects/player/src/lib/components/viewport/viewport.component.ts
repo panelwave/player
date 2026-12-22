@@ -426,6 +426,18 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
   maxSwipeTime = 300; // milliseconds
   minSwipeVelocity = 0.3; // pixels per millisecond
 
+  // Double tap (touch). Touch browsers — iPadOS Safari above all — don't
+  // reliably turn a double tap into `dblclick`, so taps are recognized here.
+  private tapCandidate = false;
+  private lastTapTime = 0;
+  private lastTapX = 0;
+  private lastTapY = 0;
+  private lastTouchDoubleTapAt = 0;
+  readonly tapMaxMovement = 10; // px a finger may drift during a tap
+  readonly tapMaxDuration = 400; // ms finger down
+  readonly doubleTapMaxDelay = 350; // ms between the two taps
+  readonly doubleTapMaxDistance = 40; // px between the two taps
+
   // Overflow detection
   hasOverflowLeft = false;
   hasOverflowRight = false;
@@ -1594,7 +1606,8 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
       // Single touch - pan
       this.isTouching = true;
       this.isPinching = false;
-      
+      this.tapCandidate = true;
+
       const touch = event.touches[0];
       this.touchStartX = touch.clientX;
       this.touchStartY = touch.clientY;
@@ -1609,7 +1622,8 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
       // Two touches - pinch zoom
       this.isTouching = false;
       this.isPinching = true;
-      
+      this.tapCandidate = false;
+
       this.initialPinchDistance = this.getPinchDistance(event.touches);
       this.lastPinchZoom = this.zoom;
     }
@@ -1664,7 +1678,12 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
       this.detectSwipe(touch.clientX, touch.clientY);
     }
 
+    if (event.type === 'touchend' && event.touches.length === 0 && this.tapCandidate
+        && event.changedTouches.length === 1) {
+      this.detectDoubleTap(event, event.changedTouches[0]);
+    }
     if (event.touches.length === 0) {
+      this.tapCandidate = false;
       this.isTouching = false;
       this.isPinching = false;
     } else if (event.touches.length === 1 && this.isPinching) {
@@ -2229,11 +2248,42 @@ export class ViewportComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   /** Double-click: open the panel under the pointer (page view) / go back to the page (panel view). */
   onViewportDoubleClick(event: MouseEvent): void {
-    if ((event.target as Element | null)?.closest?.('button, a, input, select, textarea')) {
+    // A double tap already handled by detectDoubleTap — the browser may still
+    // send its own dblclick, which would toggle the view straight back.
+    if (Date.now() - this.lastTouchDoubleTapAt < 1000) {
+      return;
+    }
+    this.toggleViewAt(event.target as Element | null);
+  }
+
+  /** Touch counterpart of `dblclick`: two quick taps close together. */
+  private detectDoubleTap(event: TouchEvent, touch: Touch): void {
+    const now = Date.now();
+    const moved = Math.hypot(touch.clientX - this.touchStartX, touch.clientY - this.touchStartY);
+    if (moved > this.tapMaxMovement || now - this.swipeStartTime > this.tapMaxDuration) {
+      this.lastTapTime = 0;
+      return;
+    }
+    const isSecondTap = this.lastTapTime > 0
+      && now - this.lastTapTime <= this.doubleTapMaxDelay
+      && Math.hypot(touch.clientX - this.lastTapX, touch.clientY - this.lastTapY) <= this.doubleTapMaxDistance;
+    if (!isSecondTap) {
+      this.lastTapTime = now;
+      this.lastTapX = touch.clientX;
+      this.lastTapY = touch.clientY;
+      return;
+    }
+    this.lastTapTime = 0;
+    this.lastTouchDoubleTapAt = now;
+    this.toggleViewAt(event.target as Element | null);
+  }
+
+  private toggleViewAt(target: Element | null): void {
+    if (target?.closest?.('button, a, input, select, textarea')) {
       return;
     }
     if (this.viewMode === 'page') {
-      const host = (event.target as Element | null)?.closest?.('[data-panel-id]');
+      const host = target?.closest?.('[data-panel-id]');
       this.panelDoubleClick.emit(host?.getAttribute('data-panel-id') ?? null);
     } else if (this.viewMode === 'panel') {
       this.panelDoubleClick.emit(this.currentPanelId);

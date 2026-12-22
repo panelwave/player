@@ -7,6 +7,15 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Fixed
+
+- **Double tap switches the view on tablets and phones.** A double tap on a
+  panel in page view opens it in panel view, and a double tap in panel view
+  goes back to the page, as a double click does on a desktop. Touch browsers
+  (iPadOS Safari above all) don't reliably send `dblclick` for a double tap,
+  so the viewport now recognizes two quick taps itself. Drags, swipes and
+  pinches don't count as taps.
+
 ## [2.15.0] — 2026-12-21
 
 ### Added
