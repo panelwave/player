@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { openPlayer, expectPanel, stubExternalImages, stubManifest } from './helpers/player';
+import { closingWork as work } from './fixtures/closing-manifest';
 
 /**
  * Closing page (format 1.24 top-level `closing`): a page from the creator
@@ -13,47 +14,6 @@ import { openPlayer, expectPanel, stubExternalImages, stubManifest } from './hel
  * The page is a chunk of its own: a work without a closing page never
  * downloads it, and a work with one only when the reader gets there.
  */
-const closing = {
-  headline: { 'en-US': 'Thank you for reading NIGHT SHIFT' },
-  body: { 'en-US': 'Part two is in the works.' },
-  support: {
-    mode: 'link',
-    url: 'https://pay.example.org/night-shift',
-    headline: { 'en-US': 'Support the next part' },
-    button: { 'en-US': 'Support NIGHT SHIFT' },
-  },
-  share: { targets: ['copy', 'qr'] },
-  links: [{ label: { 'en-US': 'The making-of' }, url: 'https://example.org/making-of' }],
-};
-
-function work(withClosing: boolean): unknown {
-  return {
-    panelwave: { version: '1.24.0', schema: 'https://panelwave.org/schema/1.0/panelwave.schema.json', generator: 'panelwave-e2e/1.0' },
-    meta: {
-      id: 'work-e2e-closing',
-      title: { 'en-US': 'NIGHT SHIFT' },
-      locales: ['en-US'],
-      default_locale: 'en-US',
-    },
-    distribution: { canonical: 'https://read.example.org/night-shift' },
-    assets: {
-      catalog: [{ id: 'img-bg', category: 'image', alt: { 'en-US': 'bg' }, variants: [{ src: 'https://picsum.photos/id/1060/1280/720', w: 1280, h: 720, mime: 'image/jpeg' }] }],
-    },
-    chapters: [
-      {
-        id: 'ch-e2e-closing',
-        title: { 'en-US': 'Chapter' },
-        panels: {
-          pOne: { title: { 'en-US': 'One' }, layers: [{ kind: 'image', id: 'ly-pOne-bg', assetId: 'img-bg', z: 0 }] },
-          pTwo: { title: { 'en-US': 'Two' }, layers: [{ kind: 'image', id: 'ly-pTwo-bg', assetId: 'img-bg', z: 0 }] },
-        },
-        graph: { entry: 'pOne', edges: [{ from: 'pOne', to: 'pTwo' }] },
-      },
-    ],
-    ...(withClosing ? { closing } : {}),
-  };
-}
-
 /** A string only the closing page's code has (a key of its English texts). */
 const PAGE_MARKER = 'made_with_button';
 
