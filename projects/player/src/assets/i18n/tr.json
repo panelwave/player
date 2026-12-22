@@ -481,5 +481,32 @@
     "page": "Sayfa sayfa",
     "scroll": "Dikey kaydırma",
     "hint": "Menüden istediğiniz zaman değiştirebilirsiniz."
+  },
+  "closing": {
+    "thanks": "Okuduğunuz için teşekkürler",
+    "back": "Hikâyeye dön",
+    "support_title": "Bu eseri destekleyin",
+    "support": "Destekle",
+    "any_amount": "Dilediğiniz tutar",
+    "from_amount": "{{amount}} ve üzeri",
+    "suggested": "Önerilen: {{amount}}",
+    "in_production": "Hazırlanıyor",
+    "share_title": "Paylaş",
+    "share_native": "Paylaş…",
+    "copy_link": "Bağlantıyı kopyala",
+    "copied": "Bağlantı kopyalandı",
+    "qr_show": "QR kodu",
+    "qr_hide": "QR kodunu gizle",
+    "qr_label": "Bu esere giden bağlantının QR kodu",
+    "newsletter_title": "Bülten",
+    "subscribe": "Abone ol",
+    "feedback_title": "Geri bildirim",
+    "write_feedback": "Geri bildirim yazın",
+    "links_title": "Daha fazla",
+    "made_with": "Böyle bir eser mi yapmak istiyorsunuz? panelwave.org'a göz atın.",
+    "made_with_button": "panelwave.org'a git",
+    "new_tab": "(yeni sekmede açılır)",
+    "result_ok": "Teşekkürler!",
+    "result_error": "Bu işe yaramadı. Lütfen tekrar deneyin."
   }
 }

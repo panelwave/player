@@ -374,3 +374,8 @@ pw-scroll-view {
   transform-origin: left center;
   transition: transform 0.2s ease;
 }
+
+/* Closing page in the vertical scroll view (format 1.24): room for the deferred block to come into view. */
+.pw-closing-placeholder {
+  min-height: 160px;
+}

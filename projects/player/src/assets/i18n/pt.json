@@ -481,5 +481,32 @@
     "page": "Página por página",
     "scroll": "Rolagem vertical",
     "hint": "Você pode mudar a qualquer momento no menu."
+  },
+  "closing": {
+    "thanks": "Obrigado pela leitura",
+    "back": "Voltar à história",
+    "support_title": "Apoie esta obra",
+    "support": "Apoiar",
+    "any_amount": "Qualquer valor",
+    "from_amount": "A partir de {{amount}}",
+    "suggested": "Sugestão: {{amount}}",
+    "in_production": "Em produção",
+    "share_title": "Compartilhar",
+    "share_native": "Compartilhar…",
+    "copy_link": "Copiar link",
+    "copied": "Link copiado",
+    "qr_show": "Código QR",
+    "qr_hide": "Ocultar código QR",
+    "qr_label": "Código QR do link para esta obra",
+    "newsletter_title": "Newsletter",
+    "subscribe": "Assinar",
+    "feedback_title": "Feedback",
+    "write_feedback": "Enviar feedback",
+    "links_title": "Mais",
+    "made_with": "Quer criar uma obra como esta? Veja panelwave.org.",
+    "made_with_button": "Ir para panelwave.org",
+    "new_tab": "(abre em uma nova aba)",
+    "result_ok": "Obrigado!",
+    "result_error": "Não deu certo. Tente novamente."
   }
 }

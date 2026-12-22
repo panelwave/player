@@ -481,5 +481,32 @@
     "page": "Oldalanként",
     "scroll": "Függőleges görgetés",
     "hint": "A menüben bármikor válthatsz."
+  },
+  "closing": {
+    "thanks": "Köszönjük, hogy elolvastad",
+    "back": "Vissza a történethez",
+    "support_title": "Támogasd ezt a művet",
+    "support": "Támogatás",
+    "any_amount": "Bármilyen összeg",
+    "from_amount": "{{amount}} összegtől",
+    "suggested": "Javasolt: {{amount}}",
+    "in_production": "Készül",
+    "share_title": "Megosztás",
+    "share_native": "Megosztás…",
+    "copy_link": "Link másolása",
+    "copied": "Link másolva",
+    "qr_show": "QR-kód",
+    "qr_hide": "QR-kód elrejtése",
+    "qr_label": "A műre mutató link QR-kódja",
+    "newsletter_title": "Hírlevél",
+    "subscribe": "Feliratkozás",
+    "feedback_title": "Visszajelzés",
+    "write_feedback": "Visszajelzés írása",
+    "links_title": "Továbbiak",
+    "made_with": "Te is készítenél ilyen művet? Nézd meg a panelwave.org oldalt.",
+    "made_with_button": "Tovább a panelwave.org oldalra",
+    "new_tab": "(új lapon nyílik meg)",
+    "result_ok": "Köszönjük!",
+    "result_error": "Ez nem sikerült. Kérjük, próbáld újra."
   }
 }

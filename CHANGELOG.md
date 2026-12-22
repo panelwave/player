@@ -7,6 +7,62 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Added
+
+- **Closing page (format 1.24).** Top-level `closing` is a page from the
+  creator after the work's last panel: a thank-you and a message, a support
+  section (one payment link or steps from an amount on, with what a supporter
+  gets and what is still in production), share buttons (copy link, QR code,
+  share services, the device's share sheet), a newsletter and a feedback link,
+  further links and a "Made with PanelWave" invitation (`madeWith.show: false`
+  hides it). Sections without content are left out; a block with nothing
+  but the invitation is no closing page.
+  - **Where it shows.** In page, panel and canvas view it lies over the last
+    panel: Next at the end of the work opens it, Back, Esc and its own "Back
+    to the story" button return to the last panel. A jump, another view or
+    the cover closes it. In the vertical scroll view it follows the end card,
+    which then leaves sharing to it. A chapter embed shows it only when its
+    chapter is the work's last; stage mode never does.
+  - **Links are safe.** Only https addresses become links (feedback also
+    `mailto:`); they open in a new tab without opener or referrer. Share
+    links point at the work, not at the panel the reader is on: the host's
+    `shareUrl`, else `distribution.canonical`, else the page's own address
+    without panel, page, chapter and view parameters, each with `?lang=`.
+  - **Analytics.** `closing_view {view}` once per session and
+    `closing_action {action, target?, tierFrom?}` (never an address, an amount
+    or a text) go through the tracking service.
+  - **Hosts.** New output `closingAction` (links have opened already) and
+    `openClosingPage()`, `closeClosingPage()` and `closingResult()` on the
+    shell (the CMS preview shows the page while it is edited). New input
+    `closingHost` says what a host handles itself (checkout, newsletter and
+    feedback forms); until those modes ship every section is a link, and
+    checkout mode falls back to `distribution.checkout.url`, else the
+    section's own address. Embed protocol: outbound `closingAction`, inbound
+    `closingResult` and `showClosing`, option `closingHost` (see
+    docs/EMBED_PROTOCOL.md).
+  - **Loaded on demand.** The page is a chunk of its own
+    (`fesm2022/panelwave-player-closing-page.component-<hash>.mjs`, about
+    6.4 KB minified + gzipped): a work without a closing page never downloads
+    it, and a work with one only when the reader gets there (scroll view:
+    when the end comes near). The entry file grew by 1.0 KB (227 KB of the
+    228 KB budget).
+  - 25 interface texts (`closing.*`) in all 13 languages.
+  - New types: `Closing`, `ClosingSupport`, `ClosingTier`, `ClosingPerk`,
+    `ClosingShare`, `ClosingShareTarget`, `ClosingNewsletter`,
+    `ClosingFeedback`, `ClosingLink`, `ClosingMadeWith`,
+    `PanelWaveManifest.closing`; `ClosingHost`, `ClosingActionEvent`,
+    `ClosingActionKind`, `ClosingResult`, `closingHasContent()`, `manifestClosing()`.
+  - The share buttons and service addresses are shared by the share dialog
+    and the closing page, and exported: `SHARE_PLATFORMS`, `SharePlatform`,
+    `ShareService`, `shareServiceUrl()`, `sharePopupFeatures()`,
+    `openShareService()`, `nativeShareAvailable()`. The share dialog's e-mail
+    without a description now carries just the address in its body.
+- **Reader app.** An embed passes its own address as the share address, so
+  the closing page's share buttons point at the reader, and takes
+  `closingHost` from `setOptions`. Review links drop `closing.share` unless
+  the work has a canonical address (a private review link is not shared).
+- **Standalone app.** Takes `closingHost` from `setOptions`.
+
 ### Fixed
 
 - **Double tap switches the view on tablets and phones.** A double tap on a

@@ -60,6 +60,9 @@ export interface PanelWaveManifest {
   /** The work's source list, cited from `Panel.footnotes` (schema 1.17.0, optional) */
   sources?: ManifestSource[];
 
+  /** The page from the creator after the last panel (schema 1.24.0, optional) */
+  closing?: Closing;
+
   /** Custom extension properties starting with x- */
   [key: `x-${string}`]: unknown;
 }
@@ -190,6 +193,104 @@ export interface Distribution {
   unlock?: { url?: string };
   editions?: { locale: LocaleCode; url: string }[];
   integrity?: { algorithm?: 'sha256'; manifest?: string; signature?: string; keyId?: string };
+  [key: `x-${string}`]: unknown;
+}
+
+/** Share buttons of the closing page: the share dialog's set. `native` = the device's share sheet. */
+export type ClosingShareTarget = 'twitter' | 'facebook' | 'reddit' | 'email' | 'copy' | 'qr' | 'native';
+
+/** Something a supporter gets (schema 1.24.0 `ClosingPerk`). */
+export interface ClosingPerk {
+  text: LocalizedString;
+  state?: 'available' | 'in_production';
+  expected?: LocalizedString;
+  productId?: string;
+  [key: `x-${string}`]: unknown;
+}
+
+/** One support step: what a supporter gets from an amount on (`from` 0 = any amount). */
+export interface ClosingTier {
+  from: number;
+  title?: LocalizedString;
+  /** Link mode: a payment page of its own for this step. */
+  url?: string;
+  perks?: ClosingPerk[];
+  [key: `x-${string}`]: unknown;
+}
+
+/** The support section (schema 1.24.0 `ClosingSupport`). Amounts in major units of `currency`. */
+export interface ClosingSupport {
+  mode?: 'link' | 'checkout';
+  url?: string;
+  headline?: LocalizedString;
+  body?: LocalizedString;
+  button?: LocalizedString;
+  note?: LocalizedString;
+  currency?: string;
+  amounts?: number[];
+  suggested?: number;
+  min?: number;
+  max?: number;
+  tiers?: ClosingTier[];
+  [key: `x-${string}`]: unknown;
+}
+
+export interface ClosingShare {
+  headline?: LocalizedString;
+  text?: LocalizedString;
+  targets?: ClosingShareTarget[];
+  [key: `x-${string}`]: unknown;
+}
+
+export interface ClosingNewsletter {
+  mode?: 'link' | 'form';
+  url?: string;
+  headline?: LocalizedString;
+  body?: LocalizedString;
+  button?: LocalizedString;
+  consent?: LocalizedString;
+  privacyUrl?: string;
+  [key: `x-${string}`]: unknown;
+}
+
+export interface ClosingFeedback {
+  mode?: 'link' | 'form';
+  /** https or mailto. */
+  url?: string;
+  headline?: LocalizedString;
+  body?: LocalizedString;
+  button?: LocalizedString;
+  rating?: 'none' | 'stars';
+  [key: `x-${string}`]: unknown;
+}
+
+export interface ClosingLink {
+  label: LocalizedString;
+  url: string;
+  [key: `x-${string}`]: unknown;
+}
+
+export interface ClosingMadeWith {
+  /** Default true. */
+  show?: boolean;
+  text?: LocalizedString;
+  [key: `x-${string}`]: unknown;
+}
+
+/**
+ * Top-level `closing` (schema 1.24.0): a page from the creator after the last
+ * panel. Not a panel: no graph node, page or page number. Sections in a fixed
+ * order: message → support → share → newsletter → feedback → links → madeWith.
+ */
+export interface Closing {
+  headline?: LocalizedString;
+  body?: LocalizedString;
+  support?: ClosingSupport;
+  share?: ClosingShare;
+  newsletter?: ClosingNewsletter;
+  feedback?: ClosingFeedback;
+  links?: ClosingLink[];
+  madeWith?: ClosingMadeWith;
   [key: `x-${string}`]: unknown;
 }
 

@@ -55,6 +55,7 @@ import type {
   PlayerNavigationAttempt,
   PlayerViewChange,
   VariableStore,
+  Closing,
 } from '../../types';
 import type { Character as RosterCharacter } from '../modals/character-roster/character-roster.component';
 
@@ -77,6 +78,12 @@ import { displayTextRuntimeSettled } from '../../utils/display-text-loader';
 import { SFX_READ_MS, lastSfxShowAtMs } from '../../utils/sfx-utils';
 import { loadSoundCredits, manifestHasSoundCredits } from '../../utils/sound-credits';
 import type { SoundCreditsComponent } from '../modals/sound-credits/sound-credits-sheet';
+import {
+  manifestClosing,
+  type ClosingActionEvent,
+  type ClosingHost,
+  type ClosingResult,
+} from '../../utils/closing-page';
 import { evaluateJsonLogic } from '../../utils/json-logic-utils';
 import { resolvePanelVariant, resolvePanels } from '../../utils/variant-utils';
 import { extrasFromManifest, type CatalogLike } from '../../utils/extras-utils';
@@ -194,6 +201,8 @@ import {
 import { stageSoundTestSource, type StageSoundTestSource } from '../../utils/stage-sound-test';
 import { resolveAudioAsset } from '../../utils/audio-asset-utils';
 import { stageHotspotChoices, stageSkippedInteractions } from '../../utils/stage-interactions';
+// Rendered only inside `@defer` blocks: a lazy chunk (format 1.24, concept T4).
+import { ClosingPageComponent } from '../closing-page/closing-page.component';
 
 /** Stage mode: the mouse pointer hides after this long without movement. */
 export const STAGE_CURSOR_IDLE_MS = 2000;
@@ -283,7 +292,8 @@ export interface EntitlementAdapter {
     ScrollChoiceCardComponent,
     ScrollEndCardComponent,
     ScrollLockedCardComponent,
-    ScrollStopCardComponent
+    ScrollStopCardComponent,
+    ClosingPageComponent
 ],
     templateUrl: './player-shell.component.html',
     styleUrls: ['./player-shell.component.css'],
@@ -417,6 +427,24 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    * reading position (`?page=` / `?panel=`, see `locationUrl`).
    */
   @Input() shareUrl?: string;
+
+  /**
+   * Closing page (format 1.24): what the host handles itself — checkout with
+   * an amount (`support`), the newsletter form, the feedback form. A section
+   * whose action the host does not handle falls back to the manifest's
+   * address or is not shown. The player never talks to a payment provider or
+   * a mail service.
+   */
+  @Input() closingHost: ClosingHost | null = null;
+
+  /**
+   * The reader acted on the closing page: `support`, `share`, `newsletter`,
+   * `feedback`, `link`, `made_with` (tracked as `closing_action` by the page).
+   * Links have opened already; for the actions the host handles
+   * (`closingHost`) it answers with `closingResult()`. Embeds get it as the
+   * `closingAction` event.
+   */
+  @Output() closingAction = new EventEmitter<ClosingActionEvent>();
 
   /**
    * The reading position changed: cover, page, panel or canvas — for hosts
@@ -1708,6 +1736,87 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.cdr.markForCheck();
   }
 
+  // ---------------------------------------------------------------------------
+  // Closing page (format 1.24)
+  // ---------------------------------------------------------------------------
+
+  /** The work's closing block when it ends with a closing page (set on load), else null. */
+  closing: Closing | null = null;
+
+  /**
+   * Where the closing page was opened: it stays open only while the reader is
+   * still there — a jump (contents, thumbnails), another view or the cover
+   * closes it without further bookkeeping.
+   */
+  private closingAt: { view: ViewMode; panel: Panel | null; page: Page | null } | null = null;
+
+  /** Page / panel / canvas view: the closing page lies over the last panel. */
+  get closingOpen(): boolean {
+    const at = this.closingAt;
+    return (
+      !!at &&
+      at.view === this.viewMode &&
+      at.panel === (this.currentPanel ?? null) &&
+      at.page === (this.currentPage ?? null) &&
+      !this.coverVisible &&
+      !this.stageActive
+    );
+  }
+
+  /** The host's last answer to a form or checkout action, shown by the page. */
+  closingResultState: ClosingResult | null = null;
+
+  /** `closing_view` was sent in this session. */
+  private closingViewTracked = false;
+
+  /**
+   * The work ends with a closing page here: it has one, the reader is not on
+   * stage, and a chapter embed shows it only when its chapter is the work's
+   * last.
+   */
+  get closingOffered(): boolean {
+    if (!this.closing || this.stageActive) return false;
+    if (this.scopedChapterId) {
+      const chapters = this.loadedManifest?.chapters ?? [];
+      return chapters[chapters.length - 1]?.id === this.scopedChapterId;
+    }
+    return true;
+  }
+
+  /**
+   * Open the closing page over the last panel (page, panel and canvas view).
+   * Next at the end of the work does this; hosts may call it too (the CMS
+   * preview shows the page while it is edited). Returns whether it opened.
+   */
+  openClosingPage(): boolean {
+    if (!this.closingOffered || this.viewMode === 'scroll' || this.coverVisible) return false;
+    if (!this.closingOpen) {
+      this.closingAt = { view: this.viewMode, panel: this.currentPanel ?? null, page: this.currentPage ?? null };
+      this.cdr.markForCheck();
+    }
+    return true;
+  }
+
+  /** Back to the last panel. */
+  closeClosingPage(): void {
+    if (!this.closingAt) return;
+    this.closingAt = null;
+    this.cdr.markForCheck();
+  }
+
+  /** The closing page was rendered (layer or the scroll view's flow): `closing_view`, once per session. */
+  onClosingShown(): void {
+    if (this.closingViewTracked) return;
+    this.closingViewTracked = true;
+    this.trackingService.track('closing_view', { view: this.viewMode });
+  }
+
+  /** The host's answer to a form or checkout action: the page shows a thank-you or the error. */
+  closingResult(result: ClosingResult): void {
+    this.closingResultState = { ...result };
+    this.cdr.markForCheck();
+  }
+
   /**
    * Snapshot handed to the settings modal's Preferences tab (rebuilt on open).
    */
@@ -1938,6 +2047,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.panelDescription.stopAll();
     this.endAnalyticsSession();
     this.analyticsSessionStarted = this.analyticsSessionEnded = this.workCompleteTracked = false;
+    this.closingViewTracked = false;
     this.pendingSessionStart = null;
     this.initialViewDone = false;
     this.stripDwell = null;
@@ -2308,6 +2418,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
       // Sounds that name their origin (format 1.18): the "Sound credits" entries.
       this.hasSoundCredits = manifestHasSoundCredits(loadedManifest);
+      this.closing = manifestClosing(loadedManifest);
+      this.closingAt = null;
+      this.closingResultState = null;
 
       // Like / bookmark state for this work, from the device.
       this.restoreSocialState();
@@ -3128,6 +3241,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (!this.currentChapter || !this.currentPanel) {
       return;
     }
+    // The closing page is the end: Next has nowhere further to go.
+    if (this.closingOpen) {
+      return;
+    }
     if (this.viewMode === 'scroll') {
       this.navigationAttempt.emit({ direction: 'next' });
       this.stepStrip(1);
@@ -3169,10 +3286,13 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
           result.action
         );
       } else if (isChapterEndPanel(this.currentChapter, currentPanelId)) {
-        // The chapter ends here: reading continues with the next chapter.
+        // The chapter ends here: reading continues with the next chapter;
+        // after the work's last panel comes its closing page (format 1.24).
         const next = this.adjacentChapter(1);
         if (next) {
           await this.navigateToChapter(next.id);
+        } else if (this.atEndOfWork()) {
+          this.openClosingPage();
         }
       }
     } catch (err) {
@@ -3185,6 +3305,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    */
   async navigatePrevious(): Promise<void> {
     if (!this.currentChapter || !this.currentPanel || this.coverVisible) {
+      return;
+    }
+    // Back from the closing page is the last panel.
+    if (this.closingOpen) {
+      this.closeClosingPage();
       return;
     }
     if (this.viewMode === 'scroll') {
@@ -4925,7 +5050,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
       case 'Escape':
         event.preventDefault();
-        if (this.toolbarVisible) {
+        if (this.closingOpen) {
+          this.closeClosingPage();
+        } else if (this.toolbarVisible) {
           this.toolbarVisible = false;
         }
         break;
@@ -5866,7 +5993,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       this.hideCover();
       return;
     }
-    if (!this.currentChapter || !this.currentPage) return;
+    if (!this.currentChapter || !this.currentPage || this.closingOpen) return;
 
     const decision = this.pendingDecisionOnPage();
     if (decision) {
@@ -5882,7 +6009,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       this.showPage(next);
       return;
     }
-    await this.turnToAdjacentChapter(1);
+    if (!(await this.turnToAdjacentChapter(1)) && this.atEndOfWork()) {
+      // After the work's last page comes its closing page (format 1.24).
+      this.openClosingPage();
+    }
   }
 
   /** Make the cover visible (thumbnail strip, TOC, back from the first panel/page). */
@@ -6142,6 +6272,11 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
    */
   async navigateToPreviousPage(): Promise<void> {
     if (this.coverVisible || !this.currentChapter || !this.currentPage) return;
+    // Back from the closing page is the last page.
+    if (this.closingOpen) {
+      this.closeClosingPage();
+      return;
+    }
 
     const pages = this.chapterPages(this.currentChapter);
     const currentIndex = pages.findIndex(p => p.id === this.currentPage!.id);

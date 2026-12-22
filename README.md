@@ -556,6 +556,39 @@ never download it. Hosts with their own chrome use `loadStage()`. The reader
 and the standalone package take `?stage=1`. Options, keys, the two-window
 protocol and the hosts: [docs/STAGE_MODE.md](docs/STAGE_MODE.md).
 
+### Closing page (format 1.24)
+
+A work whose manifest has a `closing` block ends with a page from the
+creator: a thank-you, a call to support the work (steps with perks, a perk
+can be marked *in production*), share buttons, a newsletter invitation, a
+way to send feedback, further links and the invitation to build a work with
+PanelWave (*Made with PanelWave*; the creator may switch it off or word it).
+
+- **Page and panel view:** Next after the work's last panel or page opens the
+  page over the last panel, with a Back button. Back (arrow key, toolbar),
+  `Esc`, a jump or another view return to the last panel; Next does nothing
+  more. Autoplay stops there.
+- **Vertical scroll view:** the sections follow the strip's end card, which
+  then drops its own Share button.
+- **Not shown** on stage (its end card stays), in a chapter embed whose
+  chapter is not the work's last, or when the block holds nothing but
+  `madeWith`.
+- **The player talks to no payment provider and no mail service.** Every
+  button opens an `https:` address in a new tab (`rel="noopener
+  noreferrer"`; feedback also `mailto:`); anything else is not shown. Checkout
+  mode falls back to `distribution.checkout.url`, then to the section's own
+  address. Every action goes out as `closingAction`; a host that handles a
+  section itself sets `closingHost` and answers with `shell.closingResult({
+  action, ok, message? })`. `shell.openClosingPage()` opens it from the host
+  (the CMS preview does, through the embed bridge's `showClosing`).
+- **Analytics:** `closing_view` (once per session) and `closing_action`
+  (the action, a share target, a step — never an address, an amount or a text).
+- **Loaded on demand.** The page is a chunk of its own
+  (`fesm2022/panelwave-player-closing-page.component-<hash>.mjs`): a work
+  without a closing page never downloads it, and scroll view fetches it when
+  the strip's end comes near. Its texts are the `closing.*` keys in all
+  thirteen UI languages, with English built in.
+
 ---
 
 ## 📚 Documentation
@@ -602,7 +635,7 @@ component completion reports under `docs/archive/player/repo-history/`.
 
 ### 📐 Format Support
 
-The player renders **PanelWave manifest format 1.17** (the schema lives at `schema/1.0/` and is versioned via its `title`/`panelwave.version`):
+The player renders **PanelWave manifest format 1.24** (the schema lives at `schema/1.0/` and is versioned via its `title`/`panelwave.version`):
 
 | Format | Feature | Player support |
 |--------|---------|----------------|
@@ -633,6 +666,7 @@ The player renders **PanelWave manifest format 1.17** (the schema lives at `sche
 | 1.21 | Bold and italic marks in balloon text (`**bold**`, `*italic*`, `***bold italic***`, `\*` for an asterisk), lettered in the balloon font's bold and italic cuts | ✅ |
 | 1.22 | Text blocks (`displayText` layers: words by role fitted to their box, `settings.typography.display_style` / `displayStyles`, placeholders, the quiet entrance) and text panels (the box from the view, `stripHeight`); `Chapter.numbered` | ✅ |
 | 1.23 | Reading arrows (`Page.readingArrows`, `settings.typography.reading_arrow_style`) in page view, on stage and in print | ✅ |
+| 1.24 | Closing page (top-level `closing`: thank-you, support with steps and perks, share, newsletter, feedback, links, *Made with PanelWave*) after the work's last panel or page and below the scroll view's end card; the `closing_view` / `closing_action` events. Link mode only: forms and checkout come later | ✅ |
 
 ---
 
@@ -698,6 +732,8 @@ npx ng serve reader            # http://localhost:4300/?manifest=<url>[&embed=1]
 npx ng test reader --watch=false --browsers=ChromeHeadless
 npx ng build reader --base-href /
 ```
+
+**Share address.** In a frame (`embed`) the reader passes the work's public page (the canonical link the server renders) as `shareUrl`, so the share dialog and the closing page never share the frame's own address with its `origin` / `bridge` parameters. The full reader shares its own address (the toolbar with the reading position, the closing page without it). A review link drops the closing page's share section unless the work has a public address (`distribution.canonical`), so a reviewer never posts the review link.
 
 **Sound credits on the reader page.** The page is the player and nothing around it: the app mounts `<pw-player-shell>` full-window, and the HTML the server renders carries the title (work – team) and the link-preview tags, no visible text. It shows a work's creators nowhere, so there is no place of the page's own to print sound credits next to them. A reader finds them in the player's **Sound credits** sheet (Contents → foot, or Settings → Audio), and the reader app leaves `showSoundCredits` at its default — switching the entries off would leave a credit the licence demands with no place a reader can reach (`reader.component.spec.ts` holds this). A page that later prints the work's creators and the sound credits itself can then pass `[showSoundCredits]="false"`.
 
@@ -1020,7 +1056,8 @@ constructor(private playerState: PlayerStateService) {
 | `initialPanelId` | `string` | — | Start at a specific panel (the chapter is looked up when `initialChapterId` is unset); opens in panel view |
 | `initialPageId` | `string` | — | Start at a page (e.g. from a `?page=` link) in page view; on a screen with another page format the page showing the same panels opens. Wins over `initialPanelId` |
 | `initialViewMode` | `'page' \| 'panel' \| 'scroll'` | page view when the work has pages | View to open in; `scroll` where vertical scroll view is offered ([docs/SCROLL_VIEW.md](docs/SCROLL_VIEW.md#which-view-opens)) |
-| `shareUrl` | `string` | current address + position | Link the share dialog offers |
+| `shareUrl` | `string` | current address + position | Link the share dialog offers; also what the closing page's share buttons share (there without a reading position: `distribution.canonical`, else the page's address without it; always with `?lang=`) |
+| `closingHost` | `ClosingHost \| null` | `null` | Closing page (format 1.24): what the host handles itself (`{ support?, newsletter?, feedback? }`); answer each such `closingAction` with `closingResult()`. Every section is a link until the form and checkout modes ship — see [Closing page](#closing-page-format-124) |
 | `autoplay` | `boolean` | `false` | Start auto-advancing (the reader's toolbar toggle takes over afterwards) |
 | `secondsPerPanel` | `number` | `5` | Autoplay time for panels without an authored `durationMs` (and the cover). Autoplay plays each panel for its `durationMs` from the CMS timeline until the reader picks a speed in the toolbar; then this value applies to every panel |
 | `pageFormat` | `'auto' \| OutputFormat` | `'auto'` | Page view shows one page sequence per output format: `'auto'` picks the authored format that suits the screen (phone → `mobile-portrait`, 4K → `bigscreen-landscape`, …) and re-picks on resize; a format id forces that sequence when the work has pages for it |
@@ -1058,6 +1095,7 @@ And emits these outputs:
 | `paywallAction` | `{ action, gate, productId? }` | Reader clicks Buy (`purchase`) / Subscribe (`subscribe`) / Sign in (`login`) / Maybe later (`dismiss`) on the paywall |
 | `ageVerified` | `AgeVerificationResult` | Reader answers an age gate |
 | `likeChange` / `bookmarkChange` | `{ workId, … }` | Like or bookmark toggled (also persisted locally) |
+| `closingAction` | `ClosingActionEvent`: `{ action: 'support' \| 'share' \| 'newsletter' \| 'feedback' \| 'link' \| 'made_with', … }` | Reader acted on the closing page (format 1.24); links have opened already |
 | `error` | `Error` | Loading/runtime error |
 
 ---

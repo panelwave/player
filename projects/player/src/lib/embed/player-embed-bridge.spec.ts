@@ -29,6 +29,7 @@ function fakeShell() {
     bookmarkChange: new EventEmitter<unknown>(),
     widgetEvent: new EventEmitter<unknown>(),
     fullscreenRequest: new EventEmitter<{ fullscreen: boolean }>(),
+    closingAction: new EventEmitter<unknown>(),
     error: new EventEmitter<Error>(),
     currentChapter: { id: 'c2', graph: { entry: 'q1', edges: [] }, panels: {} },
     currentPage: undefined,
@@ -49,6 +50,8 @@ function fakeShell() {
     reload: jasmine.createSpy('reload').and.returnValue(Promise.resolve()),
     setThemeOverride: jasmine.createSpy('setThemeOverride'),
     layoutAspect: jasmine.createSpy('layoutAspect').and.returnValue(0.7071),
+    closingResult: jasmine.createSpy('closingResult'),
+    openClosingPage: jasmine.createSpy('openClosingPage').and.returnValue(true),
   };
 }
 
@@ -246,6 +249,23 @@ describe('PlayerEmbedBridge', () => {
     expect(posted('pw:event')).toContain({ type: 'pw:event', name: 'fullscreenRequest', data: { fullscreen: true } });
     send({ type: 'purchaseHandled', productId: 'p1' });
     expect(handlers.purchaseHandled).toHaveBeenCalledWith('p1');
+  });
+
+  it('closing page (format 1.24): forwards closingAction, hands the host\'s answer to the shell, opens it on showClosing', () => {
+    shell.closingAction.emit({ action: 'share', target: 'copy' });
+    expect(posted('pw:event')).toContain({ type: 'pw:event', name: 'closingAction', data: { action: 'share', target: 'copy' } });
+
+    send({ type: 'closingResult', action: 'newsletter', ok: true });
+    expect(shell.closingResult).toHaveBeenCalledWith({ action: 'newsletter', ok: true, message: undefined });
+    send({ type: 'closingResult', action: 'feedback', ok: false, message: 'Try later' });
+    expect(shell.closingResult).toHaveBeenCalledWith({ action: 'feedback', ok: false, message: 'Try later' });
+    shell.closingResult.calls.reset();
+    send({ type: 'closingResult', action: 'support', ok: 'yes' });
+    expect(shell.closingResult).not.toHaveBeenCalled();
+
+    send({ type: 'showClosing' });
+    expect(shell.hideCover).toHaveBeenCalled();
+    expect(shell.openClosingPage).toHaveBeenCalled();
   });
 
   it('stops talking after disconnect', () => {

@@ -395,6 +395,31 @@ describe('ReaderComponent', () => {
       expect(shellOf(fixture).trackingContext).toEqual({ embedHost: 'https://course.example' });
     });
 
+    it('shares the work\'s public page in a frame, its own address outside one; takes closingHost (format 1.24)', () => {
+      const link = document.createElement('link');
+      link.rel = 'canonical';
+      link.href = 'https://read.panelwave.org/team/work';
+      document.head.appendChild(link);
+      try {
+        const fixture = setup({ manifestUrl: 'https://x/m.json', embed: true, embedOrigin: window.location.origin });
+        http.expectOne('https://x/m.json').flush(validManifest());
+        fixture.detectChanges();
+        expect(shellOf(fixture).shareUrl).toBe('https://read.panelwave.org/team/work');
+        window.dispatchEvent(
+          new MessageEvent('message', { origin: window.location.origin, data: { type: 'setOptions', data: { closingHost: { feedback: true } } } })
+        );
+        fixture.detectChanges();
+        expect(shellOf(fixture).closingHost).toEqual({ feedback: true });
+        TestBed.resetTestingModule();
+        const full = setup({ manifestUrl: 'https://x/m.json', embed: false });
+        http.expectOne('https://x/m.json').flush(validManifest());
+        full.detectChanges();
+        expect(shellOf(full).shareUrl).toBeUndefined();
+      } finally {
+        link.remove();
+      }
+    });
+
     it('sends no tracking context outside an embed', () => {
       const fixture = setup({ manifestUrl: 'https://x/m.json', embed: false });
       http.expectOne('https://x/m.json').flush(validManifest());

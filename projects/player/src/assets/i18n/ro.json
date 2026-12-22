@@ -481,5 +481,32 @@
     "page": "Pagină cu pagină",
     "scroll": "Derulare verticală",
     "hint": "Poți schimba oricând din meniu."
+  },
+  "closing": {
+    "thanks": "Mulțumim că ai citit",
+    "back": "Înapoi la poveste",
+    "support_title": "Susține această lucrare",
+    "support": "Susține",
+    "any_amount": "Orice sumă",
+    "from_amount": "De la {{amount}}",
+    "suggested": "Sugestie: {{amount}}",
+    "in_production": "În producție",
+    "share_title": "Distribuie",
+    "share_native": "Distribuie…",
+    "copy_link": "Copiază linkul",
+    "copied": "Link copiat",
+    "qr_show": "Cod QR",
+    "qr_hide": "Ascunde codul QR",
+    "qr_label": "Codul QR al linkului către această lucrare",
+    "newsletter_title": "Newsletter",
+    "subscribe": "Abonează-te",
+    "feedback_title": "Părerea ta",
+    "write_feedback": "Scrie-ne părerea ta",
+    "links_title": "Mai multe",
+    "made_with": "Vrei să creezi o lucrare ca aceasta? Vezi panelwave.org.",
+    "made_with_button": "Mergi la panelwave.org",
+    "new_tab": "(se deschide într-o filă nouă)",
+    "result_ok": "Mulțumim!",
+    "result_error": "Nu a funcționat. Încearcă din nou."
   }
 }

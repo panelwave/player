@@ -481,5 +481,32 @@
     "page": "Pagina voor pagina",
     "scroll": "Verticaal scrollen",
     "hint": "Je kunt altijd wisselen in het menu."
+  },
+  "closing": {
+    "thanks": "Bedankt voor het lezen",
+    "back": "Terug naar het verhaal",
+    "support_title": "Steun dit werk",
+    "support": "Steunen",
+    "any_amount": "Elk bedrag",
+    "from_amount": "Vanaf {{amount}}",
+    "suggested": "Voorgesteld: {{amount}}",
+    "in_production": "In productie",
+    "share_title": "Delen",
+    "share_native": "Delen…",
+    "copy_link": "Link kopiëren",
+    "copied": "Link gekopieerd",
+    "qr_show": "QR-code",
+    "qr_hide": "QR-code verbergen",
+    "qr_label": "QR-code van de link naar dit werk",
+    "newsletter_title": "Nieuwsbrief",
+    "subscribe": "Abonneren",
+    "feedback_title": "Feedback",
+    "write_feedback": "Feedback geven",
+    "links_title": "Meer",
+    "made_with": "Zelf zo'n werk maken? Kijk op panelwave.org.",
+    "made_with_button": "Naar panelwave.org",
+    "new_tab": "(opent in een nieuw tabblad)",
+    "result_ok": "Bedankt!",
+    "result_error": "Dat is niet gelukt. Probeer het opnieuw."
   }
 }

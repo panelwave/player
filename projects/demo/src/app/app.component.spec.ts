@@ -182,6 +182,8 @@ describe('AppComponent embed bridge (protocol v1)', () => {
     hideCover: jasmine.Spy;
     setAudioEnabled: jasmine.Spy;
     onLocaleChange: jasmine.Spy;
+    openClosingPage: jasmine.Spy;
+    closingResult: jasmine.Spy;
   }
 
   let app: AppComponent;
@@ -233,6 +235,8 @@ describe('AppComponent embed bridge (protocol v1)', () => {
       hideCover: jasmine.createSpy('hideCover'),
       setAudioEnabled: jasmine.createSpy('setAudioEnabled'),
       onLocaleChange: jasmine.createSpy('onLocaleChange'),
+      openClosingPage: jasmine.createSpy('openClosingPage').and.returnValue(true),
+      closingResult: jasmine.createSpy('closingResult'),
     };
     fixture.detectChanges();
   });
@@ -459,6 +463,33 @@ describe('AppComponent embed bridge (protocol v1)', () => {
     expect(app.loadMs).not.toBeNull();
     jasmine.clock().tick(100);
     expect(posted('pw:state')[0].data.loadTimeMs).toBe(app.loadMs);
+  });
+
+  it('closing page (format 1.24): showClosing waits for the (re)created shell; closingResult and closingHost reach it', () => {
+    // The CMS preview posts the edited work and showClosing back to back.
+    post({ type: 'config', data: { manifest: manifest(), closingHost: { newsletter: true } } });
+    post({ type: 'showClosing' });
+    jasmine.clock().tick(1);
+    mountShell();
+    expect(shell.openClosingPage).not.toHaveBeenCalled();
+    expect(app.closingHost).toEqual({ newsletter: true });
+    app.onPlayerReady();
+    expect(shell.hideCover).toHaveBeenCalled();
+    expect(shell.openClosingPage).toHaveBeenCalledTimes(1);
+    app.onPlayerReady(); // a later ready does not open it again
+    expect(shell.openClosingPage).toHaveBeenCalledTimes(1);
+
+    post({ type: 'showClosing' }); // the shell is ready: at once
+    expect(shell.openClosingPage).toHaveBeenCalledTimes(2);
+
+    post({ type: 'closingResult', action: 'newsletter', ok: true });
+    expect(shell.closingResult).toHaveBeenCalledWith({ action: 'newsletter', ok: true, message: undefined });
+    post({ type: 'setOptions', data: { closingHost: 'yes' } });
+    expect(app.closingHost).toBeNull();
+
+    host.postMessage.calls.reset();
+    app.onShellEvent('closingAction', { action: 'share', target: 'copy' });
+    expect(posted('pw:event')).toEqual([{ type: 'pw:event', name: 'closingAction', data: { action: 'share', target: 'copy' } }]);
   });
 
   it('collects errors for the state and forwards them', () => {

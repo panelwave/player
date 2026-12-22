@@ -109,9 +109,11 @@ export class ScrollChoiceCardComponent extends ScrollCardText {
     <section class="pw-card pw-end-card" [attr.aria-labelledby]="cardId">
       <h2 class="pw-card-title" [id]="cardId">{{ scopeEnd ? t('scroll.end_of_chapter') : t('scroll.the_end') }}</h2>
       <div class="pw-card-actions">
+        @if (showShare) {
         <button type="button" class="pw-card-button" data-action="share" (click)="share.emit()">
           <pw-icon name="lucideShare2" /><span>{{ t('toolbar.share') }}</span>
         </button>
+        }
         <button type="button" class="pw-card-button" data-action="like" [class.pw-card-button--on]="liked"
                 [attr.aria-pressed]="liked" (click)="like.emit()">
           <pw-icon name="lucideHeart" /><span>{{ t('toolbar.like') }}</span>
@@ -127,6 +129,8 @@ export class ScrollEndCardComponent extends ScrollCardText {
   /** The end of a chapter embed's scope, not of the work. */
   @Input() scopeEnd = false;
   @Input() liked = false;
+  /** False when the closing page below the card has share buttons of its own (format 1.24). */
+  @Input() showShare = true;
 
   @Output() share = new EventEmitter<void>();
   @Output() like = new EventEmitter<void>();

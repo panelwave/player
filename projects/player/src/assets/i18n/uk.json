@@ -481,5 +481,32 @@
     "page": "Сторінка за сторінкою",
     "scroll": "Вертикальне гортання",
     "hint": "Перемкнути можна будь-коли в меню."
+  },
+  "closing": {
+    "thanks": "Дякуємо, що прочитали",
+    "back": "Назад до історії",
+    "support_title": "Підтримати цей твір",
+    "support": "Підтримати",
+    "any_amount": "Будь-яка сума",
+    "from_amount": "Від {{amount}}",
+    "suggested": "Рекомендовано: {{amount}}",
+    "in_production": "У виробництві",
+    "share_title": "Поділитися",
+    "share_native": "Поділитися…",
+    "copy_link": "Копіювати посилання",
+    "copied": "Посилання скопійовано",
+    "qr_show": "QR-код",
+    "qr_hide": "Сховати QR-код",
+    "qr_label": "QR-код посилання на цей твір",
+    "newsletter_title": "Розсилка",
+    "subscribe": "Підписатися",
+    "feedback_title": "Відгук",
+    "write_feedback": "Написати відгук",
+    "links_title": "Більше",
+    "made_with": "Хочете створити такий твір? Завітайте на panelwave.org.",
+    "made_with_button": "Перейти на panelwave.org",
+    "new_tab": "(відкривається в новій вкладці)",
+    "result_ok": "Дякуємо!",
+    "result_error": "Не вдалося. Спробуйте ще раз."
   }
 }

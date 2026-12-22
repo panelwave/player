@@ -1,14 +1,25 @@
 import { rulesFromManifest, type PanelWaveManifest } from 'player';
 import { forReview } from './review-rules';
 
-const manifestWith = (rules?: unknown[], extra: Record<string, unknown> = {}): PanelWaveManifest =>
+const manifestWith = (rules?: unknown[], extra: Record<string, unknown> = {}, top: Record<string, unknown> = {}): PanelWaveManifest =>
   ({
     meta: { id: 'w' },
     chapters: [{ id: 'c', panels: { a: {} }, graph: { entry: 'a', edges: [] } }],
     ...(rules ? { paywall: { rules, ...extra } } : {}),
+    ...top,
   }) as unknown as PanelWaveManifest;
 
 describe('forReview', () => {
+  it('drops the closing page\'s share section unless the work has a public address (format 1.24)', () => {
+    const closing = { headline: { 'en-US': 'Thanks' }, share: { targets: ['copy'] } };
+    const unpublished = forReview(manifestWith(undefined, {}, { closing }));
+    expect(unpublished.closing).toEqual({ headline: { 'en-US': 'Thanks' } });
+    expect(closing.share).toBeDefined(); // the input is not mutated
+
+    const published = manifestWith(undefined, {}, { closing, distribution: { canonical: 'https://read.panelwave.org/t/w' } });
+    expect(forReview(published)).toBe(published);
+  });
+
   it('drops rules without an age part (purchase, subscription, free)', () => {
     const out = forReview(
       manifestWith([

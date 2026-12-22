@@ -17,6 +17,7 @@ import {
 import { DevToolsComponent, type DevScrollChoice, type DevToolsEvent } from './dev-tools/dev-tools.component';
 import type {
   Chapter,
+  ClosingHost,
   EntitlementSnapshot,
   PanelWaveManifest,
   PlayerLocation,
@@ -111,6 +112,12 @@ export class AppComponent implements OnInit, OnDestroy {
   reducedMotion = false;
   /** Host's `muted`: applied through the shell's master audio toggle once it is ready. */
   muted?: boolean;
+  /** Closing page (format 1.24): what the host handles itself (`config` / `setOptions.closingHost`). */
+  closingHost: ClosingHost | null = null;
+  /** The host asked for the closing page (`showClosing`); shown once the shell is ready. */
+  private closingWanted = false;
+  /** The current shell has sent `ready` (false while a new one loads). */
+  private shellReady = false;
 
   /** View to open in (`?view=panel|page|scroll` or the embed config's `initialViewMode`); default: the shell's. */
   initialViewMode?: 'page' | 'panel' | 'scroll';
@@ -512,6 +519,22 @@ export class AppComponent implements OnInit, OnDestroy {
           this.themeOverride = message.theme;
         }
         break;
+      case 'closingResult':
+        // The host's answer to a closing-page action it handles (format 1.24).
+        if (typeof message.ok === 'boolean') {
+          this.shell()?.closingResult({
+            action: message.action,
+            ok: message.ok,
+            message: typeof message.message === 'string' ? message.message : undefined,
+          });
+        }
+        break;
+      case 'showClosing':
+        // The CMS preview while the closing page is edited: a `config` with the
+        // edited work recreates the shell, so the page opens once it is ready.
+        this.closingWanted = true;
+        this.showClosingWhenReady();
+        break;
     }
   }
 
@@ -570,6 +593,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   /** Destroy and re-create the shell so the work initializes cleanly. */
   private createShell(manifest: PanelWaveManifest): void {
+    this.shellReady = false;
     this.manifest = null;
     this.loading = false;
     this.resetMetrics();
@@ -637,6 +661,21 @@ export class AppComponent implements OnInit, OnDestroy {
     if ('stage' in options) {
       this.applyStage(options.stage);
     }
+    if ('closingHost' in options) {
+      const host = options.closingHost;
+      this.closingHost = host && typeof host === 'object' ? host : null;
+    }
+  }
+
+  /** `showClosing`: the closing page over the current panel (the cover goes), once the shell is ready. */
+  private showClosingWhenReady(): void {
+    const shell = this.shell();
+    if (!this.closingWanted || !shell || !this.shellReady) {
+      return;
+    }
+    this.closingWanted = false;
+    shell.hideCover();
+    shell.openClosingPage();
   }
 
   /**
@@ -963,6 +1002,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   onPlayerReady() {
     this.log('ready', '');
+    this.shellReady = true;
     if (this.embedMode) {
       if (this.loadStartedAt !== null) {
         this.loadMs = Math.round(performance.now() - this.loadStartedAt);
@@ -972,6 +1012,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.postToHost({ type: 'pw:ready' });
       this.emitToHost('ready', {});
       this.scheduleState();
+      this.showClosingWhenReady();
     }
   }
 

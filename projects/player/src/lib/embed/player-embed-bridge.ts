@@ -81,6 +81,7 @@ const FORWARDED_OUTPUTS = [
   'bookmarkChange',
   'widgetEvent',
   'fullscreenRequest',
+  'closingAction',
   'error',
 ] as const;
 
@@ -420,6 +421,21 @@ export class PlayerEmbedBridge {
         // v4: the host took over the purchase (its own checkout). The fallback to
         // PanelWave's hosted checkout comes with reader purchases (doc 05 §5.2).
         handlers.purchaseHandled?.(typeof message.productId === 'string' ? message.productId : undefined);
+        break;
+      case 'closingResult':
+        // The host's answer to a closing-page action it handles (format 1.24).
+        if (typeof message.ok === 'boolean') {
+          shell?.closingResult({
+            action: message.action,
+            ok: message.ok,
+            message: typeof message.message === 'string' ? message.message : undefined,
+          });
+        }
+        break;
+      case 'showClosing':
+        // Open the closing page now (over the current panel; the cover goes).
+        shell?.hideCover();
+        shell?.openClosingPage();
         break;
     }
   }

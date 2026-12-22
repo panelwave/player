@@ -20,6 +20,7 @@ import {
   parseBalloonSizeHostMode,
   parseScrollViewHostMode,
   type BalloonSizeHostMode,
+  type ClosingHost,
   type EmbedOptions,
   type PanelWaveManifest,
   type PlayerLocation,
@@ -122,6 +123,15 @@ export class ReaderComponent implements OnInit, OnDestroy {
   readonly hostFullscreen = signal(false);
   /** `link_out` sends the reader to this work on its reader site. */
   readonly purchaseLinkUrl = `${window.location.origin}${window.location.pathname}`;
+  /**
+   * What the share buttons share in a frame: the work's public page (the
+   * canonical address), not the frame's own address with its `origin` /
+   * `bridge` parameters. The full reader shares its address with the reading
+   * position (toolbar) or without it (closing page). Review links: none.
+   */
+  readonly shareUrl = this.config.embed ? stageEndCardUrl(document, window.location, this.config.mode) : undefined;
+  /** Closing page (format 1.24): what the framing page handles itself (`config` / `setOptions.closingHost`). */
+  readonly closingHost = signal<ClosingHost | null>(null);
   /** Several chapter embeds share the device: each keeps a smaller image cache. */
   readonly imageCacheBudgetMb = this.config.embed && this.chapterScope ? 32 : undefined;
 
@@ -195,6 +205,10 @@ export class ReaderComponent implements OnInit, OnDestroy {
       this.purchaseUi.set(options.purchaseUi);
     }
     if (typeof options.hostFullscreen === 'boolean') this.hostFullscreen.set(options.hostFullscreen);
+    if ('closingHost' in options) {
+      const host = options.closingHost;
+      this.closingHost.set(host && typeof host === 'object' ? host : null);
+    }
     const scrollView = parseScrollViewHostMode(options.scrollView);
     if (scrollView) {
       this.scrollViewSet = true;
