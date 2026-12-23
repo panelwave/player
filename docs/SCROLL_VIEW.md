@@ -138,6 +138,9 @@ options. `parseLocationSearch` / `locationUrl` read and write `view=scroll`.
   - A chapter starts with a divider. The work ends in an end card. A chapter
     embed ends in an *End of the chapter* card, and `chapterComplete` fires
     as in panel view.
+  - A work with a closing page (format 1.24) has it below the end card, in
+    the flow of the strip, without a back button. When it has share
+    buttons, the end card leaves sharing to it.
 - **Not in the strip:** edge and page transitions, the thumbnail strip, the
   side arrows, swipe navigation, double-click zoom. Autoplay is suspended
   while the strip is shown and restored afterwards.

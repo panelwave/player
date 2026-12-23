@@ -411,6 +411,27 @@ export { NotesOverlayComponent } from './lib/components/modals/notes-overlay/not
 export { FootnoteService, type NotesOverview, type NotesOverviewChapter, type OverviewSource } from './lib/services/footnote.service';
 export { qrModules, type QrModules } from './lib/utils/qr';
 export { renderSafeMarkdown, renderPlainText, escapeHtml } from './lib/utils/safe-markdown';
+// Closing page (format 1.24): the page is a lazy chunk the shell renders
+// (`@defer`); hosts get whether a work has one and the types of
+// `closingHost` / `closingAction` / `closingResult()`.
+export {
+  closingHasContent,
+  manifestClosing,
+  type ClosingHost,
+  type ClosingActionEvent,
+  type ClosingActionKind,
+  type ClosingResult,
+} from './lib/utils/closing-page';
+// Share buttons and service addresses: the share dialog's and the closing page's.
+export {
+  SHARE_PLATFORMS,
+  shareServiceUrl,
+  sharePopupFeatures,
+  openShareService,
+  nativeShareAvailable,
+  type SharePlatform,
+  type ShareService,
+} from './lib/utils/share-targets';
 export {
   isLayerVisible,
   fileTypeInfo,

@@ -50,6 +50,11 @@ describe('embed bridge protocol helpers', () => {
     expect(isEmbedInboundMessage({ type: 'setTheme', theme: { mode: 'light' } })).toBeTrue();
   });
 
+  it('knows the closing page messages (format 1.24)', () => {
+    expect(isEmbedInboundMessage({ type: 'closingResult', action: 'newsletter', ok: true })).toBeTrue();
+    expect(isEmbedInboundMessage({ type: 'showClosing' })).toBeTrue();
+  });
+
   it('knows the v2 hostGesture message', () => {
     expect(isEmbedInboundMessage({ type: 'hostGesture' })).toBeTrue();
   });

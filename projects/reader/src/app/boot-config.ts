@@ -144,6 +144,31 @@ export function stageEndCardUrl(doc: Document, location: Pick<Location, 'origin'
 }
 
 /**
+ * Closing page forms the reader runs itself (format 1.24, stage 1b): the POST
+ * address of each form the reader server says the API takes
+ * (`__PW_READER__.closingForms`), next to the work's manifest
+ * (`/api/public/read/{team}/{work}/feedback|newsletter`). Public read pages
+ * only: a review link or a manifest elsewhere has none.
+ */
+export interface ReaderClosingForms {
+  feedback?: string;
+  newsletter?: string;
+}
+
+const READ_MANIFEST_RE = /^\/api\/public\/read\/[a-z0-9-]+\/[a-z0-9-]+\/manifest$/;
+
+export function readClosingForms(win: Window, config: ReaderBootConfig): ReaderClosingForms {
+  if (config.mode !== 'read' || !READ_MANIFEST_RE.test(config.manifestUrl)) return {};
+  const given = (win.__PW_READER__ as Record<string, unknown> | undefined)?.['closingForms'];
+  const flags = given && typeof given === 'object' ? (given as Record<string, unknown>) : {};
+  const base = config.manifestUrl.slice(0, -'manifest'.length);
+  return {
+    ...(flags['feedback'] === true ? { feedback: `${base}feedback` } : {}),
+    ...(flags['newsletter'] === true ? { newsletter: `${base}newsletter` } : {}),
+  };
+}
+
+/**
  * Boot config injected by the reader server as `window.__PW_READER__`.
  * Dev-mode-only fallback (no server): `?manifest=<url>&embed=1&locale=&mode=review`;
  * production builds ignore the query string. Without either the

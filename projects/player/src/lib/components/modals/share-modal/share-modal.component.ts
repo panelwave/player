@@ -20,11 +20,9 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 import { qrModules } from '../../../utils/qr';
 import { PwIconComponent } from '../../icon/pw-icon.component';
+import { nativeShareAvailable, openShareService, type SharePlatform } from '../../../utils/share-targets';
 
-/**
- * Share platform
- */
-export type SharePlatform = 'twitter' | 'facebook' | 'reddit' | 'email' | 'copy' | 'qr' | 'native';
+export type { SharePlatform };
 
 /**
  * Share Modal Component
@@ -184,10 +182,7 @@ export class ShareModalComponent implements OnChanges, OnDestroy {
    * Share on Twitter
    */
   shareOnTwitter(): void {
-    const text = encodeURIComponent(this.shareTitle || this.shareDescription);
-    const url = encodeURIComponent(this.shareUrl);
-    const twitterUrl = `https://twitter.com/intent/tweet?text=${text}&url=${url}`;
-    window.open(twitterUrl, '_blank', 'width=550,height=420');
+    openShareService('twitter', this.shareUrl, this.shareTitle, this.shareDescription);
     this.share.emit('twitter');
   }
 
@@ -195,9 +190,7 @@ export class ShareModalComponent implements OnChanges, OnDestroy {
    * Share on Facebook
    */
   shareOnFacebook(): void {
-    const url = encodeURIComponent(this.shareUrl);
-    const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${url}`;
-    window.open(facebookUrl, '_blank', 'width=550,height=420');
+    openShareService('facebook', this.shareUrl, this.shareTitle);
     this.share.emit('facebook');
   }
 
@@ -205,10 +198,7 @@ export class ShareModalComponent implements OnChanges, OnDestroy {
    * Share on Reddit
    */
   shareOnReddit(): void {
-    const title = encodeURIComponent(this.shareTitle);
-    const url = encodeURIComponent(this.shareUrl);
-    const redditUrl = `https://www.reddit.com/submit?title=${title}&url=${url}`;
-    window.open(redditUrl, '_blank', 'width=550,height=500');
+    openShareService('reddit', this.shareUrl, this.shareTitle);
     this.share.emit('reddit');
   }
 
@@ -216,12 +206,7 @@ export class ShareModalComponent implements OnChanges, OnDestroy {
    * Share via Email
    */
   shareViaEmail(): void {
-    const subject = encodeURIComponent(this.shareTitle);
-    const body = encodeURIComponent(
-      `${this.shareDescription}\n\n${this.shareUrl}`
-    );
-    const mailtoUrl = `mailto:?subject=${subject}&body=${body}`;
-    window.location.href = mailtoUrl;
+    openShareService('email', this.shareUrl, this.shareTitle, this.shareDescription);
     this.share.emit('email');
   }
 
@@ -271,7 +256,7 @@ export class ShareModalComponent implements OnChanges, OnDestroy {
    * Check if native share is supported
    */
   get isNativeShareSupported(): boolean {
-    return !!(navigator.share);
+    return nativeShareAvailable();
   }
 
   /**

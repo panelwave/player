@@ -1,0 +1,147 @@
+@if (view; as v) {
+<section class="page" role="region" [attr.aria-labelledby]="titleId">
+  @if (!inline) {
+  <button class="back" type="button" (click)="back.emit()"><pw-icon name="lucideChevronLeft" /><span>{{ t('back') }}</span></button>
+  }
+  <div class="grid" [class.one]="!v.share && !v.newsletter && !v.feedback && !v.newsletterForm && !v.feedbackForm">
+    <div class="col">
+      <header class="intro">
+        @if (coverUrl && !inline) {<img class="cover" [src]="coverUrl" alt="" />}
+        <h2 [id]="titleId" tabindex="-1">{{ v.headline || t('thanks') }}</h2>
+      </header>
+      @if (v.body) {<p class="body">{{ v.body }}</p>}
+
+      @if (v.support; as s) {
+      <section class="card support" data-section="support" [attr.aria-label]="s.headline || t('support_title')">
+        @if (s.headline) {<h3>{{ s.headline }}</h3>}
+        @if (s.body) {<p class="text">{{ s.body }}</p>}
+        @if (s.tiers.length) {
+        <ul class="tiers">
+          @for (tier of s.tiers; track tier.from) {
+          <li class="tier" [attr.data-from]="tier.from">
+            <p class="tier-title">{{ tierTitle(tier) }}</p>
+            @if (tier.perks.length) {
+            <ul class="perks">
+              @for (perk of tier.perks; track $index) {
+              <li>
+                <span>{{ perk.text }}</span>
+                @if (perk.inProduction) {<span class="chip">{{ t('in_production') }}@if (perk.expected) {&ngsp;· {{ perk.expected }}}</span>}
+              </li>
+              }
+            </ul>
+            }
+            @if (tier.url) {
+            <a class="button" [href]="tier.url" target="_blank" rel="noopener noreferrer" (click)="onSupport(tier.url, tier.from)"><pw-icon name="lucideHeart" /><span>{{ s.button || t('support') }}</span><span class="sr">{{ t('new_tab') }}</span></a>
+            }
+          </li>
+          }
+        </ul>
+        }
+        @if (s.suggested !== null) {<p class="hint">{{ t('suggested', { amount: amount(s.suggested) }) }}</p>}
+        @if (s.url) {
+        <a class="button primary" [href]="s.url" target="_blank" rel="noopener noreferrer" (click)="onSupport(s.url)"><pw-icon name="lucideHeart" /><span>{{ s.button || t('support') }}</span><span class="sr">{{ t('new_tab') }}</span></a>
+        }
+        @if (s.note) {<p class="note">{{ s.note }}</p>}
+        <p class="result" role="status">{{ resultText('support') }}</p>
+      </section>
+      }
+    </div>
+
+    @if (v.share || v.newsletter || v.feedback || v.newsletterForm || v.feedbackForm) {
+    <div class="col">
+      @if (v.share; as sh) {
+      <section class="card share" data-section="share" [attr.aria-label]="sh.headline || t('share_title')">
+        <h3>{{ sh.headline || t('share_title') }}</h3>
+        @if (sh.text) {<p class="text">{{ sh.text }}</p>}
+        <div class="targets">
+          @for (target of sh.targets; track target) {
+          <button class="button small" type="button" [attr.data-target]="target" [attr.aria-pressed]="target === 'qr' ? qrOpen : null" (click)="onShare(target)"><pw-icon [name]="shareIcon(target)" /><span>{{ shareLabel(target) }}</span></button>
+          }
+        </div>
+        @if (qrOpen && qrPath) {
+        <svg class="qr" role="img" [attr.aria-label]="t('qr_label')" [attr.viewBox]="'0 0 ' + qrSize + ' ' + qrSize" shape-rendering="crispEdges"><rect [attr.width]="qrSize" [attr.height]="qrSize" fill="#fff" /><path [attr.d]="qrPath" fill="#000" /></svg>
+        }
+        <p class="sr" aria-live="polite">{{ copied ? t('copied') : '' }}</p>
+      </section>
+      }
+
+      @if (v.newsletter; as n) {
+      <section class="card" data-section="newsletter" [attr.aria-label]="n.headline || t('newsletter_title')">
+        <h3>{{ n.headline || t('newsletter_title') }}</h3>
+        @if (n.body) {<p class="text">{{ n.body }}</p>}
+        <a class="button" [href]="n.url" target="_blank" rel="noopener noreferrer" (click)="onLink('newsletter', n.url)"><pw-icon name="lucideMail" /><span>{{ n.button || t('subscribe') }}</span><span class="sr">{{ t('new_tab') }}</span></a>
+        <p class="result" role="status">{{ resultText('newsletter') }}</p>
+      </section>
+      }
+
+      @if (v.newsletterForm; as n) {
+      <section class="card" data-section="newsletter" data-form="newsletter" [attr.aria-label]="n.headline || t('newsletter_title')">
+        <h3>{{ n.headline || t('newsletter_title') }}</h3>
+        @if (n.body) {<p class="text">{{ n.body }}</p>}
+        @if (nlState !== 'done') {
+        <form class="form" novalidate (submit)="onNewsletterSubmit($event)">
+          <label class="field"><span class="label">{{ t('email_label') }}</span><input type="email" name="email" autocomplete="email" inputmode="email" maxlength="254" required [value]="nlEmail" [disabled]="nlState === 'sending'" (input)="nlEmail = inputValue($event); nlProblem = ''" /></label>
+          <label class="consent"><input type="checkbox" name="consent" [checked]="nlConsent" [disabled]="nlState === 'sending'" (change)="nlConsent = inputChecked($event); nlProblem = ''" /><span>{{ n.consent }}</span></label>
+          <a class="privacy" [href]="n.privacyUrl" target="_blank" rel="noopener noreferrer">{{ t('privacy') }}<span class="sr">{{ t('new_tab') }}</span></a>
+          <label class="trap" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off" [value]="nlTrap" (input)="nlTrap = inputValue($event)" /></label>
+          @if (nlProblem) {<p class="problem" role="alert">{{ nlProblem }}</p>}
+          <button class="button primary" type="submit" [disabled]="nlState === 'sending'"><pw-icon name="lucideMail" /><span>{{ n.button || t('subscribe') }}</span></button>
+        </form>
+        }
+        <p class="result" role="status">{{ formStatus('newsletter') }}</p>
+      </section>
+      }
+
+      @if (v.feedbackForm; as f) {
+      <section class="card" data-section="feedback" data-form="feedback" [attr.aria-label]="f.headline || t('feedback_title')">
+        <h3>{{ f.headline || t('feedback_title') }}</h3>
+        @if (f.body) {<p class="text">{{ f.body }}</p>}
+        @if (fbState !== 'done') {
+        <form class="form" novalidate (submit)="onFeedbackSubmit($event)">
+          @if (f.stars) {
+          <fieldset class="stars" [disabled]="fbState === 'sending'">
+            <legend class="label">{{ t('rating_label') }}</legend>
+            @for (value of starValues; track value) {
+            <label class="star" [class.on]="value <= fbRating"><input type="radio" [name]="ratingName" [value]="value" [checked]="fbRating === value" (change)="setRating(value)" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" /></svg><span class="sr">{{ t('stars', { count: value }) }}</span></label>
+            }
+          </fieldset>
+          }
+          <label class="field"><span class="label">{{ t('message_label') }}</span><textarea name="message" rows="4" [attr.maxlength]="feedbackMax" [value]="fbText" [disabled]="fbState === 'sending'" (input)="fbText = inputValue($event); fbProblem = ''"></textarea></label>
+          <label class="field"><span class="label">{{ t('email_optional') }}</span><input type="email" name="email" autocomplete="email" inputmode="email" maxlength="254" [value]="fbEmail" [disabled]="fbState === 'sending'" (input)="fbEmail = inputValue($event); fbProblem = ''" /></label>
+          <label class="trap" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off" [value]="fbTrap" (input)="fbTrap = inputValue($event)" /></label>
+          @if (fbProblem) {<p class="problem" role="alert">{{ fbProblem }}</p>}
+          <button class="button primary" type="submit" [disabled]="fbState === 'sending'"><pw-icon name="lucideMessageSquare" /><span>{{ f.button || t('send') }}</span></button>
+        </form>
+        }
+        <p class="result" role="status">{{ formStatus('feedback') }}</p>
+      </section>
+      }
+
+      @if (v.feedback; as f) {
+      <section class="card" data-section="feedback" [attr.aria-label]="f.headline || t('feedback_title')">
+        <h3>{{ f.headline || t('feedback_title') }}</h3>
+        @if (f.body) {<p class="text">{{ f.body }}</p>}
+        <a class="button" [href]="f.url" target="_blank" rel="noopener noreferrer" (click)="onLink('feedback', f.url)"><pw-icon name="lucideMessageSquare" /><span>{{ f.button || t('write_feedback') }}</span><span class="sr">{{ t('new_tab') }}</span></a>
+        <p class="result" role="status">{{ resultText('feedback') }}</p>
+      </section>
+      }
+    </div>
+    }
+  </div>
+
+  @if (v.links.length) {
+  <nav class="links" data-section="links" [attr.aria-label]="t('links_title')">
+    @for (link of v.links; track $index) {
+    <a class="button small" [href]="link.url" target="_blank" rel="noopener noreferrer" (click)="onExtraLink(link.url)"><span>{{ link.label }}</span><pw-icon name="lucideExternalLink" /><span class="sr">{{ t('new_tab') }}</span></a>
+    }
+  </nav>
+  }
+
+  @if (v.madeWith; as m) {
+  <footer class="made-with" data-section="made-with">
+    <p>{{ m.text || t('made_with') }}</p>
+    <a class="button small" [href]="m.url" target="_blank" rel="noopener noreferrer" (click)="onMadeWith(m.url)"><pw-icon name="lucideSparkles" /><span>{{ t('made_with_button') }}</span><span class="sr">{{ t('new_tab') }}</span></a>
+  </footer>
+  }
+</section>
+}

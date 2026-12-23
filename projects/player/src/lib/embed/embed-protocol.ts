@@ -20,6 +20,10 @@
  * inbound `setPrivacy` / `restore` / `purchaseHandled`, the events `progress`,
  * `resize`, `fullscreenRequest`, and the purchase UI policy. Reader tokens
  * (`setReaderToken`) follow with reader accounts and are not announced yet.
+ * Closing page (format 1.24, additive, no version step): `closingHost` in
+ * `config` / `setOptions`, the `closingAction` event, inbound `closingResult`
+ * (the host's answer to an action it handles) and `showClosing` (open the
+ * closing page now, e.g. the CMS preview while the page is edited).
  * Stage mode (additive, no version step): `stage` in `config` / `setOptions`
  * and the events `stageStart` / `stageStep` / `stageEnd` / `stageExit`, on
  * pages that announce the `stage` capability (the demo app: the CMS preview
@@ -29,6 +33,7 @@
  * Documented in docs/EMBED_PROTOCOL.md and docs/MULTI_CHAPTER_EMBED.md.
  */
 import type { PanelWaveManifest, StageOptions, UITheme } from '../types';
+import type { ClosingHost, ClosingResult } from '../utils/closing-page';
 
 /** Protocol version announced in `pw:hello`. */
 export const EMBED_PROTOCOL_VERSION = 4;
@@ -104,6 +109,8 @@ export interface EmbedOptions {
    * stood. Live.
    */
   stage?: boolean | StageOptions | null;
+  /** Closing page (format 1.24): what the host handles itself (the shell's `closingHost`). Live. */
+  closingHost?: ClosingHost | null;
 }
 
 /** v4: where to start or continue (`config.resume`, `restore`). */
@@ -168,7 +175,9 @@ export type EmbedInboundMessage =
   | { type: 'setTheme'; theme: UITheme | null }
   | { type: 'setPrivacy'; tracking: boolean }
   | { type: 'restore'; panelId: string; variables?: Record<string, unknown> }
-  | { type: 'purchaseHandled'; productId?: string };
+  | { type: 'purchaseHandled'; productId?: string }
+  | ({ type: 'closingResult' } & ClosingResult)
+  | { type: 'showClosing' };
 
 const INBOUND_TYPES = new Set<EmbedInboundMessage['type']>([
   'config',
@@ -184,6 +193,8 @@ const INBOUND_TYPES = new Set<EmbedInboundMessage['type']>([
   'setPrivacy',
   'restore',
   'purchaseHandled',
+  'closingResult',
+  'showClosing',
 ]);
 
 /** v4: the port handshake message (host → frame, with one MessagePort in the transfer list). */

@@ -12,6 +12,7 @@ import {
   parseBalloonSizeHostMode,
   parseScrollViewHostMode,
   type BalloonSizeHostMode,
+  type ClosingHost,
   type EmbedOptions,
   type LinkedView,
   type PanelWaveManifest,
@@ -89,6 +90,8 @@ export class StandaloneComponent implements OnInit, OnDestroy {
   /** Embed protocol v4: purchase UI policy and host fullscreen. */
   readonly purchaseUi = signal<PurchaseUiPolicy>('in_place');
   readonly hostFullscreen = signal(false);
+  /** Closing page (format 1.24): what the framing page handles itself (`config` / `setOptions.closingHost`). */
+  readonly closingHost = signal<ClosingHost | null>(null);
   /** Vertical scroll view: the view to open in, the host mode, the first-visit sheet, `setOptions.viewMode`. */
   readonly initialViewMode = signal<LinkedView | undefined>(undefined);
   readonly scrollView = signal<ScrollViewHostMode>('auto');
@@ -156,6 +159,10 @@ export class StandaloneComponent implements OnInit, OnDestroy {
       this.purchaseUi.set(options.purchaseUi);
     }
     if (typeof options.hostFullscreen === 'boolean') this.hostFullscreen.set(options.hostFullscreen);
+    if ('closingHost' in options) {
+      const host = options.closingHost;
+      this.closingHost.set(host && typeof host === 'object' ? host : null);
+    }
     const scrollView = parseScrollViewHostMode(options.scrollView);
     if (scrollView) {
       this.scrollViewSet = true;

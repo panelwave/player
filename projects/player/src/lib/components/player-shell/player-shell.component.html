@@ -107,6 +107,12 @@
         </pw-canvas-stage>
       }
 
+      @if (closingOpen && closing) {
+        @defer (on immediate) {
+        <pw-closing-page [manifest]="loadedManifest" [locale]="locale" [shareUrl]="shareUrl" [host]="closingHost" [result]="closingResultState" [reducedMotion]="motionReduced" (shown)="onClosingShown()" (action)="closingAction.emit($event)" [coverUrl]="coverUrl" (back)="closeClosingPage()" />
+        }
+      }
+
       <!-- Vertical scroll view (format 1.20) -->
       @if (!stageWaiting && viewMode === 'scroll' && scrollController) {
         <!-- The strip and its cards come from a lazy chunk (concept T7), fetched once scroll view is offered. -->
@@ -172,9 +178,17 @@
                 <pw-scroll-end-card
                   [scopeEnd]="!!scopedChapterId"
                   [liked]="liked"
+                  [showShare]="!(closingOffered && closing?.share)"
                   (share)="onShare()"
                   (like)="onLike()"
                   (top)="onStripTop()" />
+                @if (closingOffered && closing) {
+                  @defer (on viewport; prefetch on idle) {
+                  <pw-closing-page [manifest]="loadedManifest" [locale]="locale" [shareUrl]="shareUrl" [host]="closingHost" [result]="closingResultState" [reducedMotion]="motionReduced" (shown)="onClosingShown()" (action)="closingAction.emit($event)" [inline]="true" />
+                  } @placeholder {
+                  <div class="pw-closing-placeholder"></div>
+                  }
+                }
               }
               @case ('stop') {
                 <pw-scroll-stop-card (continueInPanelView)="onStripStop(item)" />

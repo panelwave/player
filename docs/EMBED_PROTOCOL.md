@@ -25,7 +25,11 @@ on, the `capabilities` the page offers; read them rather than the number. The
 demo app (CMS preview) announces `capabilities: ['stage']`: it speaks the v3
 set plus **stage mode** (live readings, additive, no version step) — `stage`
 in `config` / `setOptions` and the `stageStart` / `stageStep` / `stageEnd` /
-`stageExit` events; see [Stage mode](#stage-mode-live-readings).
+`stageExit` events; see [Stage mode](#stage-mode-live-readings). The
+**closing page** (format 1.24, additive, no version step) adds `closingHost`
+in `config` / `setOptions`, the `closingAction` event and the inbound
+`closingResult` and `showClosing`; every page speaks them, see
+[Closing page](#closing-page-format-124).
 
 Source (library, exported from `@panelwave/player`):
 `projects/player/src/lib/embed/` — `embed-protocol.ts` (types, helpers),
@@ -66,7 +70,7 @@ standalone page speaks the bridge only over http(s), never from `file://`.
 |---------|------|
 | `{ type: 'pw:hello', protocol: 4, channel, listing, capabilities }` | On load, before any config (and again over the port after `pw:connect`). `channel` / `listing` are the v4 channel context or `null`; `capabilities` (v4) lists what the page offers: `port`, `progress`, `restore`, `resize`, `privacy`, `purchaseUi`, `fullscreenRequest`. A v1–v3 page sends `{ type, protocol }` only. |
 | `{ type: 'pw:ready' }` | The shell's `ready` output: the work is loaded and positioned. |
-| `{ type: 'pw:event', name, data }` | Every shell output: `ready`, `panelChange`, `chapterChange`, `chapterComplete` (v2), `autoplayChange` (v2), `widgetEvent` (v3), `fullscreenRequest` (v4), `locationChange`, `variableChange`, `localeChange`, `navigationAttempt`, `cameraChange`, `paywallAction`, `ageVerified`, `likeChange`, `bookmarkChange`, `error`; and from the bridge `progress` and `resize` (v4); on stage (capability `stage`) `stageStart`, `stageStep`, `stageEnd`, `stageExit`. |
+| `{ type: 'pw:event', name, data }` | Every shell output: `ready`, `panelChange`, `chapterChange`, `chapterComplete` (v2), `autoplayChange` (v2), `widgetEvent` (v3), `fullscreenRequest` (v4), `closingAction` (format 1.24), `locationChange`, `variableChange`, `localeChange`, `navigationAttempt`, `cameraChange`, `paywallAction`, `ageVerified`, `likeChange`, `bookmarkChange`, `error`; and from the bridge `progress` and `resize` (v4); on stage (capability `stage`) `stageStart`, `stageStep`, `stageEnd`, `stageExit`. |
 | `{ type: 'pw:state', data }` | In reply to `getState`, and ~100 ms (debounced) after `ready`, every navigation/event above (except `cameraChange`), every inbound change and every error. |
 
 Event payloads are the shell's, except where the shell emits whole manifest
@@ -117,6 +121,8 @@ unused copy) and `preloadStatus` from `PreloadService.getQueueStatus()`.
 | `{ type: 'setPrivacy', tracking }` | v4: analytics on (`true`) or off (`false`) in this frame, e.g. after the host's own consent step. See privacy mode. |
 | `{ type: 'restore', panelId, variables? }` | v4: continue where the host says — variables are seeded first, then the player jumps; waits for `ready` when sent earlier. Same as `config.resume`. |
 | `{ type: 'purchaseHandled', productId? }` | v4: the host took over a purchase after `paywallAction` (its own checkout). The fallback to PanelWave's hosted checkout follows with reader purchases; until then the message is only handed to the app. |
+| `{ type: 'closingResult', action, ok, message?, confirm? }` | Format 1.24: the host's answer to a closing-page action it handles (`action`: `support` / `newsletter` / `feedback`). The section shows `message`, else the player's thanks (`ok: true`; with `confirm: true` the newsletter asks to confirm the e-mail) or error text. Ignored without a boolean `ok`. |
+| `{ type: 'showClosing' }` | Format 1.24: open the closing page now, over the current panel (a showing cover is left). The demo app (CMS preview) waits for `ready` when the shell is (re)created, so a host may send `config` with an edited work and `showClosing` back to back. Nothing happens for a work without a closing page, in scroll view and on stage. |
 
 ### `config`
 
@@ -129,6 +135,7 @@ unused copy) and `preloadStatus` from `PreloadService.getQueueStatus()`.
   resume?, purchaseUi?, hostFullscreen?, // v4
   scrollView?                          // v4, additive (vertical scroll view)
   balloonSize?                         // v4, additive (balloon size, format 1.20)
+  closingHost?                         // additive (closing page, format 1.24)
 } }
 ```
 
@@ -160,6 +167,7 @@ only updates the settings (and the seed for the first load).
 | `showToolbar` (v2) | `showToolbar` | live |
 | `purchaseUi` (v4: `in_place` / `link_out` / `hidden`) | `purchaseUi` | live |
 | `hostFullscreen` (v4) | `hostFullscreen` | live: where the browser has no Fullscreen API (WebViews), the fullscreen button stays and emits `fullscreenRequest` |
+| `closingHost` (format 1.24) | `closingHost` | live: `{ support?, newsletter?, feedback? }`, what the host handles itself on the closing page; anything but an object clears it |
 | `stage` (capability `stage`) | — (`pw-stage` instead of the shell) | live: `true` or `StageOptions` put the work on stage where the reader is; `false` / `null` take it back to the reader where the stage stood; other values are ignored |
 
 Note: `autoplay` and `viewMode` are input bindings; if the reader changed
@@ -205,6 +213,36 @@ offered no presenter window.
 The reader and standalone pages take stage mode from their URL
 (`?stage=1&steps=&to=`) or `PANELWAVE_CONFIG.stage` instead — see
 [STAGE_MODE.md](STAGE_MODE.md).
+
+## Closing page (format 1.24)
+
+A work with a top-level `closing` block ends with a closing page: after the
+last panel or page, Next opens it over the last panel; in scroll view it
+follows the strip's end card (see the README, "Closing page"). The page opens
+https addresses in a new tab itself. Every action also reaches the host:
+
+```ts
+pw:event closingAction
+  { action: 'support', url?, tierFrom?, amount?, currency? }   // amount/currency: checkout mode (stage 2)
+| { action: 'share', target }                                  // twitter, facebook, reddit, email, copy, qr, native
+| { action: 'newsletter', url?, email? }                       // email: form mode the host handles (stage 1b)
+| { action: 'feedback', url?, rating?, text?, email? }
+| { action: 'link', url } | { action: 'made_with', url }
+```
+
+A host that runs a section itself says so up front (`closingHost` in
+`config` / `setOptions`) and answers each such action with `closingResult`.
+Newsletter and feedback in form mode show their form only with such a host
+(stage 1b); checkout mode (stage 2) is not built yet, so `support` stays a
+link. A form's entry (`email`, `rating`, `text`) reaches only a host whose
+`closingHost` names that form: any other host gets `{ action }` (and `url`).
+On read.panelwave.org the reader app runs both forms itself against the
+PanelWave API unless the framing page takes them. For a newsletter with
+double opt-in, answer `{ type: 'closingResult', action: 'newsletter', ok: true, confirm: true }`:
+the page then asks the reader to confirm the e-mail.
+
+The CMS preview shows the page while it is edited: it posts `config` with the
+edited work and then `showClosing`.
 
 ## Protocol 4
 
@@ -314,3 +352,5 @@ For the CMS analytics worker (unchanged beacon, `TrackingService`):
 | `like` | `workId, liked, panelId, chapterId` |
 | `bookmark` | `workId, chapterId, panelId, bookmarked` |
 | `share` | `workId, channel ('copy' \| 'twitter' \| 'facebook' …), panelId, chapterId, url` — on the share dialog's copy/post, not on opening it |
+| `closing_view` | `view ('panel' \| 'page' \| 'canvas' \| 'scroll')` — the closing page was shown, once per session (format 1.24) |
+| `closing_action` | `action ('support' \| 'share' \| 'newsletter' \| 'feedback' \| 'link' \| 'made_with'), target? (share), tierFrom? (support)` — never an address, an amount or a text (format 1.24) |

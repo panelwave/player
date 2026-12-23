@@ -54,6 +54,8 @@ rules (graph, variables, paywall, tracking) into behaviour.
 | `loadManifestFonts` | `boolean` | `true` | Register the manifest's `font` catalog items (format 1.17) as `FontFace`s before the first render; downloaded on first use, print renders wait for them (8 s). Off for hosts that serve every font themselves. |
 | `showSoundCredits` | `boolean` | `true` | Offer the "Sound credits" sheet — an entry in the settings sheet and at the foot of the contents overlay — when the work's audio catalog items carry an `attribution` (format 1.18). Off for hosts that print these credits themselves; a credit the licence demands (`required: true`, CC BY) must stay reachable for the audience. |
 | `themeOverride` | `PwThemeOverride` (`UITheme`) \| `null` | — | Widget theme on top of the manifest's `ui.theme` (format 1.10): fields set here win, e.g. a live theme preview. Applied live. |
+| `shareUrl` | `string` | current address + position | Link the share dialog offers; also what the closing page's share buttons share (there without a reading position: `distribution.canonical`, else the page's address without it; always with `?lang=`). |
+| `closingHost` | `ClosingHost \| null` | `null` | Closing page (format 1.24): what the host handles itself (`{ support?, newsletter?, feedback? }`); answer each such `closingAction` with `closingResult()`. Every section is a link until the form and checkout modes ship. |
 
 Inputs may change after init: `manifest` / `manifestUrl` reload the work
 (position, non-persistent variables, open overlays and autoplay reset),
@@ -79,6 +81,7 @@ Inputs may change after init: `manifest` / `manifestUrl` reload the work
 | `likeChange` | `{ workId: string; liked: boolean }` | Like toggled (persisted on the device). |
 | `bookmarkChange` | `{ workId, chapterId, panelId, bookmarked }` | Bookmark set/cleared (persisted on the device, resumed on load). |
 | `widgetEvent` | `WidgetEvent`: `{ type: 'download' \| 'play' \| 'pause' \| 'ended' \| 'open' \| 'close'; layerId; kind; panelId?; assetId? }` | A reader acted on a content widget layer (format 1.10): a download, audio player / video modal playback, the video modal or an iframe shown. Tracked as `download`, `widgetPlay`, `widgetOpen`. |
+| `closingAction` | `ClosingActionEvent`: `{ action: 'support' \| 'share' \| 'newsletter' \| 'feedback' \| 'link' \| 'made_with', … }` | The reader acted on the closing page (format 1.24); links have opened already. Tracked as `closing_action`. |
 | `error` | `Error` | Load or navigation failure. |
 
 ### Methods
@@ -106,6 +109,14 @@ credits" sheet (format 1.18); the first call fetches its chunk. For hosts
 that hide the player's entries (`showSoundCredits: false`) and offer the
 sheet from a menu of their own. Does nothing for a work without credits;
 `hasSoundCredits`, `soundCreditsOffered` and `soundCreditsOpen` tell the state.
+
+`openClosingPage()` / `closeClosingPage()` / `closingResult(result)` — the
+closing page (format 1.24). `openClosingPage()` lays it over the current
+panel as Next at the end of the work does (the CMS preview shows it while it
+is edited) and returns whether it opened: not in scroll view, on the cover,
+on stage or for a work without one. `closingResult({ action, ok, message? })`
+is the host's answer to an action it handles (`closingHost`). `closing`,
+`closingOffered` and `closingOpen` tell the state.
 
 ### Device-local state
 
@@ -171,6 +182,11 @@ instead of an export, so a host's bundler keeps them out of its first load:
 
 `manifestHasSoundCredits(manifest)` and `isCreditedSound(item)` are part of
 the main bundle and answer without loading anything.
+
+The closing page (format 1.24, `pw-closing-page`) is a chunk too, without a
+loader: the shell renders it in a `@defer` block when the reader gets to it
+(scroll view: when the end of the strip comes near). `closingHasContent(closing)`
+and `manifestClosing(manifest)` are part of the main bundle.
 
 ## Services
 

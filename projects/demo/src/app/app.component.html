@@ -120,6 +120,8 @@
             (likeChange)="onShellEvent('likeChange', $event)"
             (bookmarkChange)="onShellEvent('bookmarkChange', $event)"
             (widgetEvent)="onShellEvent('widgetEvent', $event)"
+            [closingHost]="closingHost"
+            (closingAction)="onShellEvent('closingAction', $event)"
             [themeOverride]="themeOverride"
             (error)="onError($event)">
           </pw-player-shell>

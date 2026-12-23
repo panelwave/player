@@ -30,13 +30,16 @@
       [purchaseUi]="purchaseUi()"
       [purchaseLinkUrl]="purchaseLinkUrl"
       [hostFullscreen]="hostFullscreen()"
+      [shareUrl]="shareUrl"
+      [closingHost]="closingHost()"
       [initialViewMode]="initialViewMode"
       [viewModeOverride]="viewModeOverride()"
       [scrollView]="scrollView()"
       [balloonSize]="balloonSize()"
       [viewPrompt]="viewPrompt"
       (locationChange)="onLocationChange($event)"
-      (localeChange)="onLocaleChange($event)" />
+      (localeChange)="onLocaleChange($event)"
+      (closingAction)="onClosingAction($event)" />
     }
   }
   @case ('loading') {
