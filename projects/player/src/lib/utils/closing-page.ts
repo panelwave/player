@@ -42,6 +42,8 @@ export interface ClosingResult {
   ok: boolean;
   /** Shown to the reader instead of the player's own text. */
   message?: string;
+  /** Newsletter: a confirmation e-mail is on its way (double opt-in); the page asks the reader to confirm. */
+  confirm?: boolean;
 }
 
 const said = (value: LocalizedString | undefined): boolean =>

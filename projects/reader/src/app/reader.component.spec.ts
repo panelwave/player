@@ -395,6 +395,72 @@ describe('ReaderComponent', () => {
       expect(shellOf(fixture).trackingContext).toEqual({ embedHost: 'https://course.example' });
     });
 
+    describe('closing page forms (stage 1b)', () => {
+      const MANIFEST = '/api/public/read/studio-x/night-city/manifest';
+      const boot = (extra: Record<string, unknown> = {}) => ({
+        manifestUrl: MANIFEST,
+        embed: false,
+        locale: 'de-DE',
+        closingForms: { feedback: true, newsletter: true },
+        ...extra,
+      });
+
+      it('offers the forms the API takes and posts them next to the manifest', () => {
+        const fixture = setup(boot());
+        http.expectOne(MANIFEST).flush(validManifest());
+        fixture.detectChanges();
+        const shell = shellOf(fixture);
+        expect(shell.closingHost).toEqual({ newsletter: true, feedback: true });
+        const results = spyOn(shell, 'closingResult');
+
+        shell.closingAction.emit({ action: 'feedback', rating: 4, text: 'Loved it' });
+        const fb = http.expectOne('/api/public/read/studio-x/night-city/feedback');
+        expect(fb.request.method).toBe('POST');
+        expect(fb.request.body).toEqual({ rating: 4, text: 'Loved it', locale: fixture.componentInstance.locale() });
+        fb.flush({ ok: true }, { status: 201, statusText: 'Created' });
+        expect(results).toHaveBeenCalledWith({ action: 'feedback', ok: true });
+
+        shell.closingAction.emit({ action: 'newsletter', email: 'reader@example.org' });
+        const nl = http.expectOne('/api/public/read/studio-x/night-city/newsletter');
+        expect(nl.request.body).toEqual({ email: 'reader@example.org', consent: true, locale: fixture.componentInstance.locale() });
+        nl.flush({ ok: true, mode: 'confirm' });
+        expect(results).toHaveBeenCalledWith({ action: 'newsletter', ok: true, confirm: true });
+
+        shell.closingAction.emit({ action: 'feedback', text: 'Again' });
+        http
+          .expectOne('/api/public/read/studio-x/night-city/feedback')
+          .flush({ ok: false, error: 'Too many' }, { status: 429, statusText: 'Too Many Requests' });
+        expect(results).toHaveBeenCalledWith({ action: 'feedback', ok: false });
+      });
+
+      it('leaves other actions and forms the API does not take alone', () => {
+        const fixture = setup(boot({ closingForms: { feedback: true } }));
+        http.expectOne(MANIFEST).flush(validManifest());
+        fixture.detectChanges();
+        const shell = shellOf(fixture);
+        expect(shell.closingHost).toEqual({ feedback: true });
+        shell.closingAction.emit({ action: 'newsletter', email: 'reader@example.org' });
+        shell.closingAction.emit({ action: 'share', target: 'copy' });
+        http.expectNone(() => true);
+      });
+
+      it('a framing page that takes a form gets it; the reader does not post it', () => {
+        const fixture = setup(boot({ embed: true, embedOrigin: window.location.origin }));
+        http.expectOne(MANIFEST).flush(validManifest());
+        fixture.detectChanges();
+        window.dispatchEvent(
+          new MessageEvent('message', { origin: window.location.origin, data: { type: 'setOptions', data: { closingHost: { feedback: true } } } })
+        );
+        fixture.detectChanges();
+        const shell = shellOf(fixture);
+        expect(shell.closingHost).toEqual({ feedback: true, newsletter: true });
+        shell.closingAction.emit({ action: 'feedback', rating: 2 });
+        http.expectNone(() => true);
+        shell.closingAction.emit({ action: 'newsletter', email: 'reader@example.org' });
+        http.expectOne('/api/public/read/studio-x/night-city/newsletter').flush({ ok: true, mode: 'subscribed' });
+      });
+    });
+
     it('shares the work\'s public page in a frame, its own address outside one; takes closingHost (format 1.24)', () => {
       const link = document.createElement('link');
       link.rel = 'canonical';

@@ -1,4 +1,4 @@
-import { readBootConfig, readEmbedOptions, stageEndCardUrl } from './boot-config';
+import { readBootConfig, readClosingForms, readEmbedOptions, stageEndCardUrl } from './boot-config';
 
 function fakeWin(search: string, injected?: unknown): Window {
   return { location: { search }, __PW_READER__: injected } as unknown as Window;
@@ -181,5 +181,28 @@ describe('stageEndCardUrl', () => {
 
   it('is none on a review link (its canonical URL is the private link)', () => {
     expect(stageEndCardUrl(document, at, 'review')).toBeUndefined();
+  });
+});
+
+describe('readClosingForms', () => {
+  const win = (closingForms: unknown) => ({ __PW_READER__: { closingForms } }) as unknown as Window;
+  const read = { manifestUrl: '/api/public/read/studio-x/night-city/manifest', embed: false, mode: 'read' as const };
+
+  it('posts each form the server reports next to the work\'s manifest', () => {
+    expect(readClosingForms(win({ feedback: true, newsletter: true }), read)).toEqual({
+      feedback: '/api/public/read/studio-x/night-city/feedback',
+      newsletter: '/api/public/read/studio-x/night-city/newsletter',
+    });
+    expect(readClosingForms(win({ feedback: true, newsletter: false }), read)).toEqual({
+      feedback: '/api/public/read/studio-x/night-city/feedback',
+    });
+  });
+
+  it('has none without the flags, on a review link or for a manifest elsewhere', () => {
+    expect(readClosingForms(win(undefined), read)).toEqual({});
+    expect(readClosingForms(win({ feedback: 'true' }), read)).toEqual({});
+    expect(readClosingForms(win({ feedback: true }), { ...read, mode: 'review' })).toEqual({});
+    expect(readClosingForms(win({ feedback: true }), { ...read, manifestUrl: 'https://x/m.json' })).toEqual({});
+    expect(readClosingForms(win({ feedback: true }), { ...read, manifestUrl: '/api/public/review/abc/manifest' })).toEqual({});
   });
 });

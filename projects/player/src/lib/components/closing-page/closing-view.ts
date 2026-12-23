@@ -113,13 +113,36 @@ export interface ClosingLinkSectionView {
   url: string;
 }
 
+/** The newsletter form (form mode, a host that takes it, a consent text and an https privacy address). */
+export interface ClosingNewsletterFormView {
+  headline: string;
+  body: string;
+  button: string;
+  /** The creator's consent sentence beside the (never pre-ticked) box. */
+  consent: string;
+  privacyUrl: string;
+}
+
+/** The feedback form (form mode and a host that takes it). */
+export interface ClosingFeedbackFormView {
+  headline: string;
+  body: string;
+  button: string;
+  /** 1 to 5 stars besides the text. */
+  stars: boolean;
+}
+
 export interface ClosingView {
   headline: string;
   body: string;
   support: ClosingSupportView | null;
   share: ClosingShareView | null;
+  /** The newsletter as a link (link mode, or form mode without a host that takes it); null with a form. */
   newsletter: ClosingLinkSectionView | null;
+  newsletterForm: ClosingNewsletterFormView | null;
+  /** Feedback as a link (as `newsletter`); null with a form. */
   feedback: ClosingLinkSectionView | null;
+  feedbackForm: ClosingFeedbackFormView | null;
   links: { label: string; url: string }[];
   /** The invitation to build a work: the creator's sentence ('' = the player's) and the website address; null when switched off. */
   madeWith: { text: string; url: string } | null;
@@ -171,22 +194,27 @@ function tierViews(tiers: ClosingTier[] | undefined, text: (value: LocalizedStri
 
 /**
  * What the closing page shows. A section without anything to show is left
- * out: support without a text, a step or an address; newsletter and feedback
- * without a usable address (their forms come from the host); share without an
- * address to share.
+ * out: support without a text, a step or an address; share without an address
+ * to share. Newsletter and feedback show their form in form mode when the host
+ * takes it (`closingHost`; the newsletter also needs a consent text and an
+ * https privacy address), else their link, else nothing.
  */
 export function closingView(closing: Closing, context: ClosingViewContext): ClosingView {
   const fallback = context.defaultLocale || context.locale;
   const text = (value: LocalizedString | undefined): string =>
     value && typeof value === 'object' ? resolveLocalizedString(value, context.locale, fallback).trim() : '';
+  const newsletterForm = newsletterFormView(closing, context, text);
+  const feedbackForm = feedbackFormView(closing, context, text);
 
   return {
     headline: text(closing.headline),
     body: text(closing.body),
     support: supportView(closing, context, text),
     share: shareView(closing, context, text),
-    newsletter: linkSection(closing.newsletter, closingHttpsUrl(closing.newsletter?.url), text),
-    feedback: linkSection(closing.feedback, closingFeedbackUrl(closing.feedback?.url), text),
+    newsletter: newsletterForm ? null : linkSection(closing.newsletter, closingHttpsUrl(closing.newsletter?.url), text),
+    newsletterForm,
+    feedback: feedbackForm ? null : linkSection(closing.feedback, closingFeedbackUrl(closing.feedback?.url), text),
+    feedbackForm,
     links: (Array.isArray(closing.links) ? closing.links : [])
       .map((link) => ({ label: text(link?.label), url: closingHttpsUrl(link?.url) ?? '' }))
       .filter((link) => link.label !== '' && link.url !== '')
@@ -232,6 +260,29 @@ function shareView(
   const native = context.nativeShare ?? nativeShareAvailable();
   const targets = SHARE_PLATFORMS.filter((target) => (!wanted || wanted.has(target)) && (target !== 'native' || native));
   return targets.length ? { headline: text(share.headline), text: text(share.text), targets } : null;
+}
+
+function newsletterFormView(
+  closing: Closing,
+  context: ClosingViewContext,
+  text: (value: LocalizedString | undefined) => string
+): ClosingNewsletterFormView | null {
+  const section = closing.newsletter;
+  if (!section || typeof section !== 'object' || section.mode !== 'form' || !context.host?.newsletter) return null;
+  const consent = text(section.consent);
+  const privacyUrl = closingHttpsUrl(section.privacyUrl);
+  if (!consent || !privacyUrl) return null;
+  return { headline: text(section.headline), body: text(section.body), button: text(section.button), consent, privacyUrl };
+}
+
+function feedbackFormView(
+  closing: Closing,
+  context: ClosingViewContext,
+  text: (value: LocalizedString | undefined) => string
+): ClosingFeedbackFormView | null {
+  const section = closing.feedback;
+  if (!section || typeof section !== 'object' || section.mode !== 'form' || !context.host?.feedback) return null;
+  return { headline: text(section.headline), body: text(section.body), button: text(section.button), stars: section.rating === 'stars' };
 }
 
 function linkSection(

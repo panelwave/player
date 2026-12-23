@@ -46,7 +46,21 @@ semver. The reader-facing product changelog lives on the docs site
     it, and a work with one only when the reader gets there (scroll view:
     when the end comes near). The entry file grew by 1.0 KB (227 KB of the
     228 KB budget).
-  - 25 interface texts (`closing.*`) in all 13 languages.
+  - **Forms (stage 1b).** Where the host takes them (`closingHost`), the
+    newsletter section in form mode (with a consent text and an https
+    `privacyUrl`) and the feedback section in form mode are forms: an
+    address, a consent box that is never ticked in advance and the privacy
+    link; 1 to 5 stars (`rating: 'stars'`), a text up to 2,000 characters and
+    an optional address. The page checks the entry, hands it to the host
+    (`closingAction` newsletter `{email}`, feedback `{rating?, text?, email?}`)
+    and shows sending, the thank-you or the error from `closingResult`
+    (new `confirm: true`: "please confirm the link in the e-mail"). A filled
+    honeypot field looks sent and goes nowhere. Without such a host the
+    section stays a link. The tracking never carries what the reader wrote.
+  - **Embed bridge.** A form's entry (address, rating, text) goes only to a
+    framing page that said it takes that form; any other host gets the bare
+    `closingAction`. `closingResult` passes `confirm` on.
+  - 39 interface texts (`closing.*`) in all 13 languages.
   - New types: `Closing`, `ClosingSupport`, `ClosingTier`, `ClosingPerk`,
     `ClosingShare`, `ClosingShareTarget`, `ClosingNewsletter`,
     `ClosingFeedback`, `ClosingLink`, `ClosingMadeWith`,
@@ -57,6 +71,11 @@ semver. The reader-facing product changelog lives on the docs site
     `ShareService`, `shareServiceUrl()`, `sharePopupFeatures()`,
     `openShareService()`, `nativeShareAvailable()`. The share dialog's e-mail
     without a description now carries just the address in its body.
+- **Reader app: closing forms.** The reader server's `closingForms` flags
+  (`__PW_READER__`) switch on the forms the PanelWave API takes; the reader
+  posts them to `/api/public/read/{team}/{work}/feedback|newsletter` next to
+  the manifest and hands the answer to the page. A framing page that takes a
+  form itself (`closingHost`) keeps it.
 - **Reader app.** An embed passes its own address as the share address, so
   the closing page's share buttons point at the reader, and takes
   `closingHost` from `setOptions`. Review links drop `closing.share` unless

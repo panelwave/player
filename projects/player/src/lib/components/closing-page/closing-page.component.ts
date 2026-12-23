@@ -17,6 +17,14 @@
  * is tracked here (`closing_action`) and goes out through `action` (the shell
  * hands it to the host). `closing_view` is the shell's (once per session).
  *
+ * Forms (stage 1b): where the host takes them (`closingHost`), the newsletter
+ * and feedback sections are forms. The page checks what it can (address,
+ * consent box, a rating or a text), hands the entry to the host
+ * (`action`: newsletter { email } / feedback { rating, text, email }) and
+ * waits for its answer (`result`); the tracking never carries what the reader
+ * wrote. A filled honeypot field is answered with the thank-you and sent
+ * nowhere.
+ *
  * The component is a lazy chunk of its own (the shell's `@defer` blocks): a
  * work without a closing page never downloads it. It may import from the rest
  * of the library only what the public API exports (see `utils/closing-page.ts`).
@@ -73,7 +81,31 @@ export const CLOSING_TEXT_EN: Record<string, string> = {
   new_tab: '(opens in a new tab)',
   result_ok: 'Thank you!',
   result_error: 'That did not work. Please try again.',
+  email_label: 'Your e-mail address',
+  email_optional: 'Your e-mail address (optional, if you would like an answer)',
+  email_invalid: 'Please enter a valid e-mail address.',
+  consent_needed: 'Please tick the box to agree.',
+  privacy: 'Privacy policy',
+  send: 'Send',
+  sending: 'Sending…',
+  newsletter_confirm: 'Almost done: please confirm the link in the e-mail we have just sent you.',
+  newsletter_done: 'Thank you! You are on the list.',
+  rating_label: 'Your rating',
+  stars: '{{count}} of 5 stars',
+  message_label: 'Your message',
+  feedback_empty: 'Give a rating or write a few words.',
+  feedback_done: 'Thank you! Your message goes straight to the creator.',
 };
+
+/** A plausible e-mail address (the host checks it again). */
+const EMAIL_RE = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[A-Za-z]{2,}$/;
+/** Longest feedback text (the API's limit). */
+export const FEEDBACK_MAX = 2000;
+/** How long the page waits for the host's answer before it lets the reader try again. */
+const RESULT_TIMEOUT_MS = 30000;
+
+/** Where a form is: being filled in, sent and waiting for the host, done, or failed. */
+export type ClosingFormState = 'idle' | 'sending' | 'done' | 'error';
 
 /** Labels of the share buttons: the share dialog's keys where it has one. */
 const SHARE_LABEL_KEYS: Record<SharePlatform, [string, string]> = {
@@ -144,7 +176,8 @@ export class ClosingPageComponent implements OnChanges, AfterViewInit, OnDestroy
   workTitle = '';
   /** The address the share buttons share ('' = no share section). */
   shareLink = '';
-  readonly titleId = `pw-closing-title-${nextId++}`;
+  readonly titleId = `pw-closing-title-${nextId}`;
+  readonly ratingName = `pw-closing-rating-${nextId++}`;
 
   /** The QR code of the share address is shown. */
   qrOpen = false;
@@ -153,6 +186,25 @@ export class ClosingPageComponent implements OnChanges, AfterViewInit, OnDestroy
   /** "Link copied" is shown. */
   copied = false;
   private copiedTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly starValues = [1, 2, 3, 4, 5];
+  readonly feedbackMax = FEEDBACK_MAX;
+  /** The newsletter form. */
+  nlEmail = '';
+  nlConsent = false;
+  nlTrap = '';
+  nlState: ClosingFormState = 'idle';
+  /** What is wrong with the entry ('' = nothing), shown under the form. */
+  nlProblem = '';
+  /** The feedback form. */
+  fbRating = 0;
+  fbText = '';
+  fbEmail = '';
+  fbTrap = '';
+  fbState: ClosingFormState = 'idle';
+  fbProblem = '';
+  private readonly waiting: Partial<Record<'newsletter' | 'feedback', ReturnType<typeof setTimeout>>> = {};
+  private lastResult: ClosingResult | null = null;
 
   ngOnChanges(): void {
     const manifest = this.manifest;
@@ -175,6 +227,10 @@ export class ClosingPageComponent implements OnChanges, AfterViewInit, OnDestroy
         })
       : null;
     if (this.qrOpen) this.buildQr();
+    if (this.result !== this.lastResult) {
+      this.lastResult = this.result;
+      this.takeResult(this.result);
+    }
   }
 
   ngAfterViewInit(): void {
@@ -188,6 +244,7 @@ export class ClosingPageComponent implements OnChanges, AfterViewInit, OnDestroy
 
   ngOnDestroy(): void {
     if (this.copiedTimer) clearTimeout(this.copiedTimer);
+    for (const timer of Object.values(this.waiting)) clearTimeout(timer);
   }
 
   /** A `closing.*` UI string (English fallback). */
@@ -199,7 +256,100 @@ export class ClosingPageComponent implements OnChanges, AfterViewInit, OnDestroy
   resultText(action: ClosingResult['action']): string {
     const result = this.result;
     if (!result || result.action !== action) return '';
-    return result.message?.trim() || this.t(result.ok ? 'result_ok' : 'result_error');
+    if (result.message?.trim()) return result.message.trim();
+    if (result.ok && action === 'newsletter' && result.confirm) return this.t('newsletter_confirm');
+    return this.t(result.ok ? 'result_ok' : 'result_error');
+  }
+
+  /** What a form says under its button: sending, the thank-you, or the error ('' while it is filled in). */
+  formStatus(form: 'newsletter' | 'feedback'): string {
+    const state = form === 'newsletter' ? this.nlState : this.fbState;
+    if (state === 'sending') return this.t('sending');
+    if (state === 'idle') return '';
+    const result = this.result?.action === form && this.result.ok === (state === 'done') ? this.result : null;
+    if (result?.message?.trim()) return result.message.trim();
+    if (state === 'error') return this.t('result_error');
+    if (form === 'feedback') return this.t('feedback_done');
+    return this.t(result?.confirm ? 'newsletter_confirm' : 'newsletter_done');
+  }
+
+  /** The newsletter form was sent. */
+  onNewsletterSubmit(event?: Event): void {
+    event?.preventDefault();
+    if (this.nlState === 'sending' || this.nlState === 'done') return;
+    const email = this.nlEmail.trim();
+    if (!EMAIL_RE.test(email)) return this.problem('newsletter', this.t('email_invalid'));
+    if (!this.nlConsent) return this.problem('newsletter', this.t('consent_needed'));
+    if (this.nlTrap.trim()) return this.pretendSent('newsletter');
+    this.nlProblem = '';
+    this.nlState = 'sending';
+    this.wait('newsletter');
+    this.send({ action: 'newsletter', email });
+  }
+
+  /** The feedback form was sent. */
+  onFeedbackSubmit(event?: Event): void {
+    event?.preventDefault();
+    if (this.fbState === 'sending' || this.fbState === 'done') return;
+    const stars = !!this.view?.feedbackForm?.stars;
+    const rating = stars && this.fbRating >= 1 && this.fbRating <= 5 ? this.fbRating : 0;
+    const text = this.fbText.trim().slice(0, FEEDBACK_MAX);
+    const email = this.fbEmail.trim();
+    if (!rating && !text) return this.problem('feedback', this.t('feedback_empty'));
+    if (email && !EMAIL_RE.test(email)) return this.problem('feedback', this.t('email_invalid'));
+    if (this.fbTrap.trim()) return this.pretendSent('feedback');
+    this.fbProblem = '';
+    this.fbState = 'sending';
+    this.wait('feedback');
+    this.send({ action: 'feedback', ...(rating ? { rating } : {}), ...(text ? { text } : {}), ...(email ? { email } : {}) });
+  }
+
+  setRating(value: number): void {
+    this.fbRating = value;
+    if (this.fbProblem) this.fbProblem = '';
+  }
+
+  /** Input handlers (the chunk carries no forms module). */
+  inputValue(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? '';
+  }
+
+  inputChecked(event: Event): boolean {
+    return !!(event.target as HTMLInputElement | null)?.checked;
+  }
+
+  private problem(form: 'newsletter' | 'feedback', message: string): void {
+    if (form === 'newsletter') this.nlProblem = message;
+    else this.fbProblem = message;
+    this.cdr.markForCheck();
+  }
+
+  /** A filled honeypot: look done, send nothing. */
+  private pretendSent(form: 'newsletter' | 'feedback'): void {
+    if (form === 'newsletter') this.nlState = 'done';
+    else this.fbState = 'done';
+    this.cdr.markForCheck();
+  }
+
+  /** Wait for the host's answer; without one the reader may try again. */
+  private wait(form: 'newsletter' | 'feedback'): void {
+    clearTimeout(this.waiting[form]);
+    this.waiting[form] = setTimeout(() => {
+      delete this.waiting[form];
+      if (form === 'newsletter' && this.nlState === 'sending') this.nlState = 'error';
+      if (form === 'feedback' && this.fbState === 'sending') this.fbState = 'error';
+      this.cdr.markForCheck();
+    }, RESULT_TIMEOUT_MS);
+  }
+
+  /** The host answered: done (the form gives way to the thank-you) or failed (the entry stays). */
+  private takeResult(result: ClosingResult | null): void {
+    if (!result || (result.action !== 'newsletter' && result.action !== 'feedback')) return;
+    clearTimeout(this.waiting[result.action]);
+    delete this.waiting[result.action];
+    const state: ClosingFormState = result.ok ? 'done' : 'error';
+    if (result.action === 'newsletter') this.nlState = state;
+    else this.fbState = state;
   }
 
   amount(value: number): string {

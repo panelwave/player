@@ -5,6 +5,7 @@ import {
   OnDestroy,
   OnInit,
   ViewChild,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -20,6 +21,7 @@ import {
   parseBalloonSizeHostMode,
   parseScrollViewHostMode,
   type BalloonSizeHostMode,
+  type ClosingActionEvent,
   type ClosingHost,
   type EmbedOptions,
   type PanelWaveManifest,
@@ -28,7 +30,14 @@ import {
   type ScrollViewHostMode,
   type StageOptions,
 } from 'player';
-import { STAGE_URL_PARAMS, readBootConfig, readEmbedOptions, stageEndCardUrl, type ReaderBootConfig } from './boot-config';
+import {
+  STAGE_URL_PARAMS,
+  readBootConfig,
+  readClosingForms,
+  readEmbedOptions,
+  stageEndCardUrl,
+  type ReaderBootConfig,
+} from './boot-config';
 import { forReview } from './review-rules';
 import { readRememberedLocale, rememberLocale, startLocale } from './start-locale';
 import { releaseBootCover, removeBootCover } from './boot-cover';
@@ -131,7 +140,17 @@ export class ReaderComponent implements OnInit, OnDestroy {
    */
   readonly shareUrl = this.config.embed ? stageEndCardUrl(document, window.location, this.config.mode) : undefined;
   /** Closing page (format 1.24): what the framing page handles itself (`config` / `setOptions.closingHost`). */
-  readonly closingHost = signal<ClosingHost | null>(null);
+  private readonly hostClosing = signal<ClosingHost | null>(null);
+  /** The closing forms this reader posts itself (stage 1b): what the API takes, unless the framing page takes it. */
+  readonly closingForms = readClosingForms(window, this.config);
+  /** What the shell's closing page may offer: the framing page's part plus the reader's own forms. */
+  readonly closingHost = computed<ClosingHost | null>(() => {
+    const host: ClosingHost = { ...(this.hostClosing() ?? {}) };
+    if (this.closingForms.newsletter) host.newsletter = true;
+    if (this.closingForms.feedback) host.feedback = true;
+    return Object.keys(host).length ? host : null;
+  });
+  private shell?: PlayerShellComponent;
   /** Several chapter embeds share the device: each keeps a smaller image cache. */
   readonly imageCacheBudgetMb = this.config.embed && this.chapterScope ? 32 : undefined;
 
@@ -154,6 +173,7 @@ export class ReaderComponent implements OnInit, OnDestroy {
   /** The shell, once mounted: the embed bridge follows it. */
   @ViewChild(PlayerShellComponent)
   set shellRef(shell: PlayerShellComponent | undefined) {
+    this.shell = shell;
     if (shell && this.bridge.connected) {
       this.bridge.attach(shell);
     }
@@ -207,7 +227,7 @@ export class ReaderComponent implements OnInit, OnDestroy {
     if (typeof options.hostFullscreen === 'boolean') this.hostFullscreen.set(options.hostFullscreen);
     if ('closingHost' in options) {
       const host = options.closingHost;
-      this.closingHost.set(host && typeof host === 'object' ? host : null);
+      this.hostClosing.set(host && typeof host === 'object' ? host : null);
     }
     const scrollView = parseScrollViewHostMode(options.scrollView);
     if (scrollView) {
@@ -222,6 +242,36 @@ export class ReaderComponent implements OnInit, OnDestroy {
       if (viewMode === 'scroll' && !this.scrollViewSet && this.scrollView() === 'off') this.scrollView.set('auto');
       this.viewModeOverride.set(viewMode);
     }
+  }
+
+  /**
+   * A closing form was sent: the reader posts it to the work's API address
+   * (unless the framing page takes that form) and hands the answer to the page.
+   * The page only sends a newsletter address after the consent box was ticked.
+   */
+  onClosingAction(event: ClosingActionEvent): void {
+    if (event.action !== 'newsletter' && event.action !== 'feedback') return;
+    const url = this.closingForms[event.action];
+    if (!url || this.hostClosing()?.[event.action]) return;
+    const locale = this.locale();
+    const body =
+      event.action === 'newsletter'
+        ? { email: event.email ?? '', consent: true, locale }
+        : {
+            ...(event.rating ? { rating: event.rating } : {}),
+            ...(event.text ? { text: event.text } : {}),
+            ...(event.email ? { email: event.email } : {}),
+            locale,
+          };
+    const action = event.action;
+    this.http
+      .post<{ ok?: boolean; mode?: string }>(url, body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) =>
+          this.shell?.closingResult({ action, ok: true, ...(action === 'newsletter' && res?.mode === 'confirm' ? { confirm: true } : {}) }),
+        error: () => this.shell?.closingResult({ action, ok: false }),
+      });
   }
 
   load(): void {

@@ -507,6 +507,20 @@
     "made_with_button": "Aller sur panelwave.org",
     "new_tab": "(s'ouvre dans un nouvel onglet)",
     "result_ok": "Merci !",
-    "result_error": "Cela n'a pas fonctionné. Veuillez réessayer."
+    "result_error": "Cela n'a pas fonctionné. Veuillez réessayer.",
+    "email_label": "Ton adresse e-mail",
+    "email_optional": "Ton adresse e-mail (facultative, si tu veux une réponse)",
+    "email_invalid": "Saisis une adresse e-mail valide.",
+    "consent_needed": "Coche la case pour donner ton accord.",
+    "privacy": "Politique de confidentialité",
+    "send": "Envoyer",
+    "sending": "Envoi…",
+    "newsletter_confirm": "Presque fini : confirme le lien dans l’e-mail que nous venons de t’envoyer.",
+    "newsletter_done": "Merci ! Tu es inscrit·e.",
+    "rating_label": "Ta note",
+    "stars": "{{count}} étoiles sur 5",
+    "message_label": "Ton message",
+    "feedback_empty": "Donne une note ou écris quelques mots.",
+    "feedback_done": "Merci ! Ton message va directement à l’auteur ou l’autrice."
   }
 }

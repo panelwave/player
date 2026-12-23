@@ -507,6 +507,20 @@
     "made_with_button": "Naar panelwave.org",
     "new_tab": "(opent in een nieuw tabblad)",
     "result_ok": "Bedankt!",
-    "result_error": "Dat is niet gelukt. Probeer het opnieuw."
+    "result_error": "Dat is niet gelukt. Probeer het opnieuw.",
+    "email_label": "Je e-mailadres",
+    "email_optional": "Je e-mailadres (optioneel, als je een antwoord wilt)",
+    "email_invalid": "Vul een geldig e-mailadres in.",
+    "consent_needed": "Vink het vakje aan om akkoord te gaan.",
+    "privacy": "Privacyverklaring",
+    "send": "Versturen",
+    "sending": "Wordt verstuurd…",
+    "newsletter_confirm": "Bijna klaar: bevestig de link in de e-mail die we je net hebben gestuurd.",
+    "newsletter_done": "Bedankt! Je staat op de lijst.",
+    "rating_label": "Je beoordeling",
+    "stars": "{{count}} van 5 sterren",
+    "message_label": "Je bericht",
+    "feedback_empty": "Geef een beoordeling of schrijf een paar woorden.",
+    "feedback_done": "Bedankt! Je bericht gaat rechtstreeks naar de maker."
   }
 }

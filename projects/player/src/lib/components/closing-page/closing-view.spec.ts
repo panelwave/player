@@ -154,6 +154,59 @@ describe('closing page view (format 1.24)', () => {
     expect(none.feedback).toBeNull();
   });
 
+  describe('forms (stage 1b)', () => {
+    const forms: Closing = {
+      newsletter: {
+        mode: 'form',
+        url: 'https://news.example/signup',
+        headline: en('Stay in touch'),
+        consent: { 'en-US': 'Yes, send me news.', 'de-DE': 'Ja, schickt mir Neuigkeiten.' },
+        privacyUrl: 'https://panelwave.org/privacy',
+      },
+      feedback: { mode: 'form', url: 'mailto:creator@example.org', rating: 'stars', button: en('Send it') },
+    };
+
+    it('shows the forms where the host takes them, instead of the links', () => {
+      const view = closingView(forms, context({ locale: 'de-DE', host: { newsletter: true, feedback: true } }));
+      expect(view.newsletterForm).toEqual({
+        headline: 'Stay in touch',
+        body: '',
+        button: '',
+        consent: 'Ja, schickt mir Neuigkeiten.',
+        privacyUrl: 'https://panelwave.org/privacy',
+      });
+      expect(view.newsletter).toBeNull();
+      expect(view.feedbackForm).toEqual({ headline: '', body: '', button: 'Send it', stars: true });
+      expect(view.feedback).toBeNull();
+    });
+
+    it('falls back to the links without a host that takes the form', () => {
+      const view = closingView(forms, context({ host: { support: true } }));
+      expect(view.newsletterForm).toBeNull();
+      expect(view.newsletter?.url).toBe('https://news.example/signup');
+      expect(view.feedbackForm).toBeNull();
+      expect(view.feedback?.url).toBe('mailto:creator@example.org');
+    });
+
+    it('needs a consent text and an https privacy address for the newsletter form', () => {
+      const host = { newsletter: true, feedback: true };
+      const noConsent = closingView({ newsletter: { ...forms.newsletter, consent: en('  ') } }, context({ host }));
+      expect(noConsent.newsletterForm).toBeNull();
+      expect(noConsent.newsletter?.url).toBe('https://news.example/signup');
+      const insecure = closingView({ newsletter: { ...forms.newsletter, url: undefined, privacyUrl: 'http://x.example/p' } }, context({ host }));
+      expect(insecure.newsletterForm).toBeNull();
+      expect(insecure.newsletter).toBeNull();
+    });
+
+    it('link mode stays a link even where the host takes forms; no stars without rating', () => {
+      const host = { newsletter: true, feedback: true };
+      const view = closingView({ newsletter: { ...forms.newsletter, mode: 'link' }, feedback: { mode: 'form' } }, context({ host }));
+      expect(view.newsletterForm).toBeNull();
+      expect(view.newsletter).not.toBeNull();
+      expect(view.feedbackForm?.stars).toBeFalse();
+    });
+  });
+
   it('keeps up to four links with a label and an https address', () => {
     const links = closingView(
       {

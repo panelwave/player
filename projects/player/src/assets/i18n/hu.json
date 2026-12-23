@@ -507,6 +507,20 @@
     "made_with_button": "Tovább a panelwave.org oldalra",
     "new_tab": "(új lapon nyílik meg)",
     "result_ok": "Köszönjük!",
-    "result_error": "Ez nem sikerült. Kérjük, próbáld újra."
+    "result_error": "Ez nem sikerült. Kérjük, próbáld újra.",
+    "email_label": "Az e-mail-címed",
+    "email_optional": "Az e-mail-címed (nem kötelező, ha választ szeretnél)",
+    "email_invalid": "Adj meg egy érvényes e-mail-címet.",
+    "consent_needed": "Jelöld be a négyzetet a hozzájáruláshoz.",
+    "privacy": "Adatvédelmi tájékoztató",
+    "send": "Küldés",
+    "sending": "Küldés folyamatban…",
+    "newsletter_confirm": "Majdnem kész: erősítsd meg a linket az e-mailben, amelyet most küldtünk neked.",
+    "newsletter_done": "Köszönjük! Rajta vagy a listán.",
+    "rating_label": "Az értékelésed",
+    "stars": "{{count}} / 5 csillag",
+    "message_label": "Az üzeneted",
+    "feedback_empty": "Adj értékelést, vagy írj pár szót.",
+    "feedback_done": "Köszönjük! Az üzeneted egyenesen az alkotóhoz jut."
   }
 }

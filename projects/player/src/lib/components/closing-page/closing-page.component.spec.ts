@@ -201,6 +201,98 @@ describe('ClosingPageComponent', () => {
     expect(text('[data-section="support"] .result')).toBe('See you soon');
   });
 
+  describe('forms (stage 1b)', () => {
+    const FORMS: Closing = {
+      newsletter: { mode: 'form', consent: en('Yes, send me news.'), privacyUrl: 'https://panelwave.org/privacy' },
+      feedback: { mode: 'form', rating: 'stars' },
+    };
+    const host = { newsletter: true, feedback: true };
+    const input = (sel: string) => root.querySelector<HTMLInputElement>(sel)!;
+    const type = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+      el.value = value;
+      el.dispatchEvent(new Event('input'));
+    };
+    const submit = (form: string) => {
+      root.querySelector<HTMLFormElement>(`[data-form="${form}"] form`)!.dispatchEvent(new Event('submit', { cancelable: true }));
+      fixture.detectChanges();
+    };
+
+    it('newsletter: needs an address and the (unticked) consent box, then hands the address to the host', () => {
+      create({ manifest: manifest(FORMS), host });
+      const box = input('[data-form="newsletter"] input[type="checkbox"]');
+      expect(box.checked).toBeFalse();
+      expect(root.querySelector('[data-form="newsletter"] .privacy')?.getAttribute('href')).toBe('https://panelwave.org/privacy');
+      expect(text('[data-form="newsletter"] .consent')).toBe('Yes, send me news.');
+
+      submit('newsletter');
+      expect(text('[data-form="newsletter"] .problem')).toBe('Please enter a valid e-mail address.');
+      type(input('[data-form="newsletter"] input[type="email"]'), ' reader@example.org ');
+      submit('newsletter');
+      expect(text('[data-form="newsletter"] .problem')).toBe('Please tick the box to agree.');
+      expect(actions).toEqual([]);
+
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+      submit('newsletter');
+      expect(actions).toEqual([{ action: 'newsletter', email: 'reader@example.org' }]);
+      expect(track).toHaveBeenCalledWith('closing_action', { action: 'newsletter' });
+      expect(text('[data-form="newsletter"] .result')).toBe('Sending…');
+      expect(input('[data-form="newsletter"] button[type="submit"]').disabled).toBeTrue();
+
+      fixture.componentRef.setInput('result', { action: 'newsletter', ok: true, confirm: true });
+      fixture.detectChanges();
+      expect(root.querySelector('[data-form="newsletter"] form')).toBeNull();
+      expect(text('[data-form="newsletter"] .result')).toBe('Almost done: please confirm the link in the e-mail we have just sent you.');
+    });
+
+    it('feedback: stars and a text, an optional address; an error keeps the entry for another try', () => {
+      create({ manifest: manifest(FORMS), host });
+      submit('feedback');
+      expect(text('[data-form="feedback"] .problem')).toBe('Give a rating or write a few words.');
+
+      const stars = Array.from(root.querySelectorAll<HTMLInputElement>('[data-form="feedback"] .star input'));
+      expect(stars.length).toBe(5);
+      stars[3].checked = true;
+      stars[3].dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(all('[data-form="feedback"] .star.on').length).toBe(4);
+      type(root.querySelector<HTMLTextAreaElement>('[data-form="feedback"] textarea')!, '  Loved the ferry.  ');
+      type(input('[data-form="feedback"] input[type="email"]'), 'nope');
+      submit('feedback');
+      expect(text('[data-form="feedback"] .problem')).toBe('Please enter a valid e-mail address.');
+      type(input('[data-form="feedback"] input[type="email"]'), '');
+      submit('feedback');
+      expect(actions).toEqual([{ action: 'feedback', rating: 4, text: 'Loved the ferry.' }]);
+      expect(track).toHaveBeenCalledWith('closing_action', { action: 'feedback' });
+
+      fixture.componentRef.setInput('result', { action: 'feedback', ok: false });
+      fixture.detectChanges();
+      expect(text('[data-form="feedback"] .result')).toBe('That did not work. Please try again.');
+      expect(root.querySelector<HTMLTextAreaElement>('[data-form="feedback"] textarea')!.value).toBe('  Loved the ferry.  ');
+      submit('feedback');
+      expect(actions.length).toBe(2);
+      fixture.componentRef.setInput('result', { action: 'feedback', ok: true });
+      fixture.detectChanges();
+      expect(text('[data-form="feedback"] .result')).toBe('Thank you! Your message goes straight to the creator.');
+    });
+
+    it('a filled honeypot looks sent and goes nowhere', () => {
+      create({ manifest: manifest(FORMS), host });
+      type(root.querySelector<HTMLTextAreaElement>('[data-form="feedback"] textarea')!, 'Buy pills');
+      type(input('[data-form="feedback"] .trap input'), 'https://spam.example');
+      submit('feedback');
+      expect(actions).toEqual([]);
+      expect(track).not.toHaveBeenCalled();
+      expect(text('[data-form="feedback"] .result')).toBe('Thank you! Your message goes straight to the creator.');
+    });
+
+    it('without a host that takes them there are no forms', () => {
+      create({ manifest: manifest(FORMS) });
+      expect(root.querySelector('[data-form]')).toBeNull();
+      expect(root.querySelector('[data-section="feedback"]')).toBeNull();
+    });
+  });
+
   it('leaves out the invitation when the creator switched it off, and renders nothing without a closing page', () => {
     create({ manifest: manifest({ headline: en('Bye'), madeWith: { show: false } }) });
     expect(root.querySelector('.made-with')).toBeNull();

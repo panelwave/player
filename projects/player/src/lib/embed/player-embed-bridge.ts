@@ -5,6 +5,7 @@ import { UserGestureService } from '../services/user-gesture.service';
 import { TrackingService } from '../services/tracking.service';
 import type { PlayerShellComponent } from '../components/player-shell/player-shell.component';
 import type { Chapter, PlayerPanelChangeEvent } from '../types';
+import type { ClosingActionEvent, ClosingHost } from '../utils/closing-page';
 import { EmbedStateService } from './embed-state.service';
 import {
   EMBED_CAPABILITIES,
@@ -114,6 +115,8 @@ export class PlayerEmbedBridge {
 
   private options?: EmbedBridgeConnectOptions;
   private shell?: PlayerShellComponent;
+  /** What the host takes on the closing page (`closingHost`); a form's entry goes to the host only then. */
+  private hostClosing: ClosingHost = {};
   private subscriptions: Subscription[] = [];
   private stateTimer: ReturnType<typeof setTimeout> | null = null;
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
@@ -324,6 +327,8 @@ export class PlayerEmbedBridge {
       const message = (value as Error)?.message ?? String(value);
       this.pushError(message);
       data = { message };
+    } else if (name === 'closingAction') {
+      data = this.closingActionForHost(value as ClosingActionEvent);
     }
     this.post({ type: 'pw:event', name, data });
     if (POSITION_OUTPUTS.has(name)) {
@@ -335,12 +340,32 @@ export class PlayerEmbedBridge {
     }
   }
 
+  /**
+   * A closing form's entry (the reader's address, rating, text) goes only to a
+   * host that said it takes that form (`closingHost`); any other host learns
+   * only that the form was used. The reader app may run the form itself.
+   */
+  private closingActionForHost(event: ClosingActionEvent): ClosingActionEvent {
+    if ((event.action === 'newsletter' || event.action === 'feedback') && !this.hostClosing[event.action]) {
+      return { action: event.action, ...(event.url ? { url: event.url } : {}) };
+    }
+    return event;
+  }
+
+  /** What the host said it handles on the closing page (`config` / `setOptions.closingHost`). */
+  private noteClosingHost(options: EmbedOptions): void {
+    if (!('closingHost' in options)) return;
+    const host = options.closingHost;
+    this.hostClosing = host && typeof host === 'object' ? { ...host } : {};
+  }
+
   private handle(message: EmbedInboundMessage): void {
     const handlers = this.options!.handlers;
     const shell = this.shell;
     switch (message.type) {
       case 'config':
         if (message.data && typeof message.data === 'object') {
+          this.noteClosingHost(message.data);
           if (handlers.config) {
             handlers.config(message.data);
           } else {
@@ -379,6 +404,7 @@ export class PlayerEmbedBridge {
         break;
       case 'setOptions':
         if (message.data && typeof message.data === 'object') {
+          this.noteClosingHost(message.data);
           this.applyOptions(message.data);
           this.scheduleState();
         }
@@ -429,6 +455,7 @@ export class PlayerEmbedBridge {
             action: message.action,
             ok: message.ok,
             message: typeof message.message === 'string' ? message.message : undefined,
+            ...(message.confirm === true ? { confirm: true } : {}),
           });
         }
         break;

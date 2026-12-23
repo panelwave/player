@@ -38,7 +38,8 @@
       [balloonSize]="balloonSize()"
       [viewPrompt]="viewPrompt"
       (locationChange)="onLocationChange($event)"
-      (localeChange)="onLocaleChange($event)" />
+      (localeChange)="onLocaleChange($event)"
+      (closingAction)="onClosingAction($event)" />
     }
   }
   @case ('loading') {

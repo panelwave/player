@@ -268,6 +268,21 @@ describe('PlayerEmbedBridge', () => {
     expect(shell.openClosingPage).toHaveBeenCalled();
   });
 
+  it('closing forms: the entry goes only to a host that takes that form; confirm passes through', () => {
+    shell.closingAction.emit({ action: 'feedback', rating: 4, text: 'Loved it', email: 'r@example.org' });
+    shell.closingAction.emit({ action: 'newsletter', email: 'r@example.org' });
+    const events = () => posted('pw:event').filter((m) => m.name === 'closingAction').map((m) => m.data);
+    expect(events()).toEqual([{ action: 'feedback' }, { action: 'newsletter' }]);
+
+    send({ type: 'setOptions', data: { closingHost: { newsletter: true } } });
+    shell.closingAction.emit({ action: 'newsletter', email: 'r@example.org' });
+    shell.closingAction.emit({ action: 'feedback', text: 'Hi', url: 'mailto:c@example.org' });
+    expect(events().slice(2)).toEqual([{ action: 'newsletter', email: 'r@example.org' }, { action: 'feedback', url: 'mailto:c@example.org' }]);
+
+    send({ type: 'closingResult', action: 'newsletter', ok: true, confirm: true });
+    expect(shell.closingResult).toHaveBeenCalledWith({ action: 'newsletter', ok: true, message: undefined, confirm: true });
+  });
+
   it('stops talking after disconnect', () => {
     bridge.disconnect();
     host.postMessage.calls.reset();

@@ -121,7 +121,7 @@ unused copy) and `preloadStatus` from `PreloadService.getQueueStatus()`.
 | `{ type: 'setPrivacy', tracking }` | v4: analytics on (`true`) or off (`false`) in this frame, e.g. after the host's own consent step. See privacy mode. |
 | `{ type: 'restore', panelId, variables? }` | v4: continue where the host says — variables are seeded first, then the player jumps; waits for `ready` when sent earlier. Same as `config.resume`. |
 | `{ type: 'purchaseHandled', productId? }` | v4: the host took over a purchase after `paywallAction` (its own checkout). The fallback to PanelWave's hosted checkout follows with reader purchases; until then the message is only handed to the app. |
-| `{ type: 'closingResult', action, ok, message? }` | Format 1.24: the host's answer to a closing-page action it handles (`action`: `support` / `newsletter` / `feedback`). The section shows `message`, else the player's thanks (`ok: true`) or error text. Ignored without a boolean `ok`. |
+| `{ type: 'closingResult', action, ok, message?, confirm? }` | Format 1.24: the host's answer to a closing-page action it handles (`action`: `support` / `newsletter` / `feedback`). The section shows `message`, else the player's thanks (`ok: true`; with `confirm: true` the newsletter asks to confirm the e-mail) or error text. Ignored without a boolean `ok`. |
 | `{ type: 'showClosing' }` | Format 1.24: open the closing page now, over the current panel (a showing cover is left). The demo app (CMS preview) waits for `ready` when the shell is (re)created, so a host may send `config` with an edited work and `showClosing` back to back. Nothing happens for a work without a closing page, in scroll view and on stage. |
 
 ### `config`
@@ -232,8 +232,14 @@ pw:event closingAction
 
 A host that runs a section itself says so up front (`closingHost` in
 `config` / `setOptions`) and answers each such action with `closingResult`.
-Until the form and checkout modes ship, every section is a link and
-`closingHost` changes nothing on the page; hosts may already send it.
+Newsletter and feedback in form mode show their form only with such a host
+(stage 1b); checkout mode (stage 2) is not built yet, so `support` stays a
+link. A form's entry (`email`, `rating`, `text`) reaches only a host whose
+`closingHost` names that form: any other host gets `{ action }` (and `url`).
+On read.panelwave.org the reader app runs both forms itself against the
+PanelWave API unless the framing page takes them. For a newsletter with
+double opt-in, answer `{ type: 'closingResult', action: 'newsletter', ok: true, confirm: true }`:
+the page then asks the reader to confirm the e-mail.
 
 The CMS preview shows the page while it is edited: it posts `config` with the
 edited work and then `showClosing`.
