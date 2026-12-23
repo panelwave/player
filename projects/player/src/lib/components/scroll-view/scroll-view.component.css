@@ -51,6 +51,13 @@
   text-align: center;
 }
 
+/* The end card is followed by the inline closing page (format 1.24): stack them,
+   full width (the page's inline-size containment gives it no width in a row). */
+.pw-scroll-card-end {
+  flex-direction: column;
+  align-items: stretch;
+}
+
 .pw-scroll-card-cover {
   min-height: 0;
   padding: 0;

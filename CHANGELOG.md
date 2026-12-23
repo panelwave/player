@@ -7,6 +7,15 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+### Fixed
+
+- **Closing page in the vertical scroll view.** The page now stands below the
+  end card at the strip's full width. In 2.16.0 both shared one row, which
+  squeezed the page to no width at all, so on phones in scroll view only a
+  thin column of letters showed at the right edge.
+
+## [2.16.0] — 2026-12-23
+
 ### Added
 
 - **Closing page (format 1.24).** Top-level `closing` is a page from the

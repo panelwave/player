@@ -178,6 +178,15 @@ test.describe('closing page (format 1.24)', () => {
     const inline = closingPage(page);
     await inline.scrollIntoViewIfNeeded();
     await expect(headline(page)).toHaveText('Thank you for reading NIGHT SHIFT');
+    // it stands below the end card at the strip's full width, its text not centred
+    // (2.16.0 laid both out in one flex row, which shrank the page to 0 px)
+    const card = await endCard.boundingBox();
+    const box = await inline.boundingBox();
+    const strip = await page.locator('.pw-scroll-card-end').boundingBox();
+    expect(card && box && strip).toBeTruthy();
+    expect(box!.y).toBeGreaterThanOrEqual(card!.y + card!.height - 1);
+    expect(box!.width).toBeGreaterThan(strip!.width * 0.8);
+    expect(await headline(page).evaluate((el) => getComputedStyle(el).textAlign)).not.toBe('center');
     // no back button: the page is part of the strip
     await expect(inline.getByRole('button', { name: 'Back to the story' })).toHaveCount(0);
     await expect(inline.locator('[data-section="share"]')).toBeVisible();

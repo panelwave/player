@@ -2,7 +2,7 @@
 :host(.pw-closing-layer){position:absolute;inset:0;z-index:40;overflow-y:auto;overscroll-behavior:contain;background:var(--pw-theme-surface,#111);animation:pw-closing-in .28s ease-out}
 :host(.pw-closing-reduced-motion){animation:none}
 @keyframes pw-closing-in{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
-:host(.pw-closing-inline){background:transparent}
+:host(.pw-closing-inline){background:transparent;width:100%;text-align:start}
 .page{box-sizing:border-box;max-width:1080px;margin:0 auto;padding:24px 20px 96px}
 :host(.pw-closing-inline) .page{padding:8px 16px 48px}
 .back{display:inline-flex;align-items:center;gap:6px;margin:0 0 16px;padding:8px 12px 8px 8px;font:inherit;font-size:14px;color:var(--pw-theme-on-surface-muted,rgba(255,255,255,.75));background:none;border:0;border-radius:var(--pw-theme-radius,12px);cursor:pointer}
