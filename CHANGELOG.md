@@ -9,6 +9,14 @@ semver. The reader-facing product changelog lives on the docs site
 
 ### Fixed
 
+- **Conditional balloons and artwork layers.** `SpeechBubble.visibleIf` was
+  never evaluated: balloons for different choices all showed at once, one on
+  top of the other. `resolvePanelVariant` now leaves out balloons whose
+  condition does not hold, so every view, the voices, the timing and the
+  footnotes see the same list. `visibleIf` on image, video, text and vector
+  layers was ignored too; it now works like on every other layer kind. Without
+  a variable context everything shows, as before, and the
+  `{ "var": "prefs.speech" }` conditions of manifests before 1.3 are ignored.
 - **Closing page in the vertical scroll view.** The page now stands below the
   end card at the strip's full width. In 2.16.0 both shared one row, which
   squeezed the page to no width at all, so on phones in scroll view only a

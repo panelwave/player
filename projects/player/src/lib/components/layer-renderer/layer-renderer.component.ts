@@ -256,13 +256,11 @@ export class LayerRendererComponent {
   }
 
   /**
-   * Whether the layer is shown. Content widgets honour `visibleIf`; the
-   * older kinds keep their behaviour (always rendered).
+   * Whether the layer is shown: `visibleIf` holds for every kind (schema
+   * LayerCommon). Until 2.16 artwork layers ignored it.
    */
   isVisible(): boolean {
-    // Sound effects (schema 1.18) and text blocks (1.22) honour `visibleIf` like widgets do.
-    if (isSfxLayer(this.layer) || isDisplayTextLayer(this.layer)) return isLayerVisible(this.layer, this.variableContext);
-    if (!this.isWidget()) return true;
+    if (!this.isWidget()) return isLayerVisible(this.layer, this.variableContext);
     // Stage mode (live readings): no content widgets on the projector.
     if (this.stage?.hidesWidgets) return false;
     // Print renders leave out widgets set to `print: "hide"` (or all of them).

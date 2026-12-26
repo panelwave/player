@@ -386,7 +386,7 @@ describe('LayerRendererComponent content widget layers (schema 1.10)', () => {
     expect(emitted).not.toHaveBeenCalled();
   });
 
-  it('honours visibleIf for widgets only', () => {
+  it('honours visibleIf for widgets', () => {
     component.layer = { ...widget, visibleIf: { var: 'shown' } };
     component.variableContext = { shown: false };
     fixture.detectChanges();
@@ -416,9 +416,12 @@ describe('LayerRendererComponent content widget layers (schema 1.10)', () => {
     }
   });
 
-  it('older kinds ignore visibleIf (unchanged behaviour)', () => {
+  it('artwork layers honour visibleIf too', () => {
     component.layer = { ...background, visibleIf: { var: 'shown' } };
+    expect(component.isVisible()).toBeTrue(); // no variables yet
     component.variableContext = { shown: false };
+    expect(component.isVisible()).toBeFalse();
+    component.variableContext = { shown: true };
     expect(component.isVisible()).toBeTrue();
   });
 
