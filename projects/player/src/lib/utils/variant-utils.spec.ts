@@ -4,7 +4,7 @@ import {
   resolvePanels,
   selectVariant,
 } from './variant-utils';
-import type { Panel, Layer } from '../types/panel.types';
+import type { Panel, Layer, SpeechBubble } from '../types/panel.types';
 
 describe('variant-utils', () => {
   const baseLayer: Layer = { kind: 'image', id: 'ly-base', assetId: 'img-base', z: 0 };
@@ -126,6 +126,54 @@ describe('variant-utils', () => {
       expect(resolved['a']).toBe(plain);
       expect(resolved['b']).not.toBe(panel);
       expect(resolved['b'].durationMs).toBe(9000);
+    });
+  });
+
+  describe('conditional balloons (SpeechBubble.visibleIf)', () => {
+    const says = (id: string, visibleIf?: unknown) =>
+      ({ id, text: { 'en-US': id }, shape: { x: 0, y: 0, w: 0.2, h: 0.1 }, ...(visibleIf ? { visibleIf } : {}) }) as unknown as SpeechBubble;
+    const chose = (value: string) => ({ '==': [{ var: 'choice' }, value] });
+    const talking: Panel = { layers: [], speechBubbles: [says('always'), says('left', chose('left')), says('right', chose('right'))] };
+    const ids = (p: Panel) => (p.speechBubbles ?? []).map((b) => b.id);
+
+    it('shows only the balloons whose condition holds', () => {
+      expect(ids(resolvePanelVariant(talking, { choice: 'left' }).panel)).toEqual(['always', 'left']);
+      expect(ids(resolvePanelVariant(talking, { choice: 'right' }).panel)).toEqual(['always', 'right']);
+      expect(ids(resolvePanelVariant(talking, {}).panel)).toEqual(['always']);
+      expect(ids(talking)).toEqual(['always', 'left', 'right']); // the manifest stays as it is
+    });
+
+    it('shows every balloon while there is no variable context yet', () => {
+      expect(resolvePanelVariant(talking, null).panel).toBe(talking);
+    });
+
+    it('keeps object identity while the same balloons show', () => {
+      const first = resolvePanelVariant(talking, { choice: 'left' }).panel;
+      const again = resolvePanelVariant(talking, { choice: 'left', other: 1 }).panel;
+      expect(again).toBe(first);
+      const all: Panel = { layers: [], speechBubbles: [says('a', chose('left'))] };
+      expect(resolvePanelVariant(all, { choice: 'left' }).panel).toBe(all);
+    });
+
+    it('applies to the balloons of a variant and to a forced base panel', () => {
+      const varied: Panel = { ...talking, variants: [{ id: 'v', when: { var: 'on' }, overrides: { speechBubbles: [says('v-left', chose('left')), says('v')] } }] };
+      expect(ids(resolvePanelVariant(varied, { on: true }).panel)).toEqual(['v']);
+      expect(resolvePanelVariant(varied, { on: true }).variantId).toBe('v');
+      expect(ids(resolvePanelVariant(varied, { on: true, choice: 'right' }, null).panel)).toEqual(['always', 'right']);
+      // the list of a variant is the same array each time, so nothing is drawn anew
+      expect(resolvePanelVariant(varied, { on: true }).panel.speechBubbles).toBe(resolvePanelVariant(varied, { on: true }).panel.speechBubbles);
+    });
+
+    it('ignores the speech preference of old manifests (the toggle is implicit since 1.3)', () => {
+      const old: Panel = { layers: [], speechBubbles: [says('a', { var: 'prefs.speech' }), says('b', { '==': [{ var: 'prefs.speech' }, true] })] };
+      expect(resolvePanelVariant(old, { choice: 'left' }).panel).toBe(old);
+    });
+
+    it('resolvePanels filters the balloons of every panel', () => {
+      const plain: Panel = { layers: [] };
+      const resolved = resolvePanels({ a: plain, b: talking }, { choice: 'left' });
+      expect(resolved['a']).toBe(plain);
+      expect(ids(resolved['b'])).toEqual(['always', 'left']);
     });
   });
 });

@@ -50,7 +50,7 @@ audio: button + time).
   (the reader's Audio toggle, or the master mute of a live reading).
   They play through their own `<audio>` / `<video>` element, not Web Audio,
   so the media need no CORS headers.
-- `visibleIf` is evaluated for widget kinds (`isLayerVisible`).
+- `visibleIf` is evaluated like on every layer (`isLayerVisible`).
 - Iframes mount only while their panel is current (panel / canvas view) or on
   screen (page view) unless `lazy: false`.
 
