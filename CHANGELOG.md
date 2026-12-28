@@ -7,6 +7,8 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.16.2] — 2026-12-28
+
 ### Fixed
 
 - **Conditional balloons and artwork layers.** `SpeechBubble.visibleIf` was
@@ -17,6 +19,11 @@ semver. The reader-facing product changelog lives on the docs site
   layers was ignored too; it now works like on every other layer kind. Without
   a variable context everything shows, as before, and the
   `{ "var": "prefs.speech" }` conditions of manifests before 1.3 are ignored.
+
+## [2.16.1] — 2026-12-25
+
+### Fixed
+
 - **Closing page in the vertical scroll view.** The page now stands below the
   end card at the strip's full width. In 2.16.0 both shared one row, which
   squeezed the page to no width at all, so on phones in scroll view only a
