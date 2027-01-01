@@ -245,7 +245,7 @@ export class TocOverlayComponent implements OnInit, OnChanges {
    */
   getPanels(chapter: Chapter): { id: string; panel: Panel }[] {
     if (!chapter.panels) return [];
-    return chapterReadingOrder(chapter)
+    return chapterReadingOrder(chapter, this.pageFormat)
       .filter((id) => chapter.panels[id])
       .map((id) => ({ id, panel: chapter.panels[id] }));
   }

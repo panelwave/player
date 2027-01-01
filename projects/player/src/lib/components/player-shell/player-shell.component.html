@@ -1,4 +1,4 @@
-<div class="player-shell" [class.has-error]="hasError" [class.pw-on-stage]="stageActive">
+<div class="player-shell" [class.has-error]="hasError" [class.pw-on-stage]="stageActive" [style.background]="stripBackground">
   <!-- Loading state -->
   @if (loading) {
     <div class="loading-container">
@@ -120,6 +120,7 @@
         <pw-scroll-view
           #strip
           [controller]="scrollController"
+          [background]="stripBackground"
           [locale]="locale"
           [rtl]="footnotesRtl"
           [speechEnabled]="shownSpeech"
@@ -270,6 +271,7 @@
       <pw-thumbnail-strip
         [visible]="thumbnailsVisible"
         [chapters]="listedChapters"
+        [pageFormat]="activePageFormat"
         [currentChapterId]="currentChapter?.id"
         [currentPanelId]="coverVisible ? undefined : getCurrentPanelId()"
         [currentPanelIds]="currentPagePanelIds"

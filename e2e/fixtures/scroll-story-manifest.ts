@@ -11,7 +11,8 @@
 const ids = ['s1', 's2', 's3', 'L1', 'L2', 'R1', 'R2', 'x1', 'x2'];
 const picture = (id: string): string => `https://picsum.photos/seed/story-${id}/1080/480`;
 
-export function scrollStoryManifest() {
+/** `pageColor`: the work's page colour (`settings.typography.default_page_bg_color`), which lies behind the strip. */
+export function scrollStoryManifest(pageColor?: string) {
   const pages: unknown[] = [];
   for (let start = 0; start < ids.length; start += 3) {
     const onPage = ids.slice(start, start + 3);
@@ -45,6 +46,7 @@ export function scrollStoryManifest() {
         variants: [{ src: picture(id), w: 1080, h: 480, mime: 'image/jpeg' }],
       })),
     },
+    ...(pageColor ? { settings: { typography: { default_page_bg_color: pageColor } } } : {}),
     paywall: {
       products: [{ id: 'book', name: { 'en-US': 'Full book' }, price: { amount: 4.99, currency: 'USD' } }],
       rules: [{ id: 'buy-x1', scope: 'panel', refId: 'x1', entitlementType: 'purchase', requiredProductIds: ['book'] }],
@@ -74,4 +76,34 @@ export function scrollStoryManifest() {
       },
     ],
   };
+}
+
+/**
+ * The same pictures as a creator's first work: no paths, white pages, and the
+ * panels listed in the order they were made (the last one first); x2 is on no
+ * page. The pages decide the order: s1 … x1.
+ */
+export function unlinkedManifest() {
+  const manifest = scrollStoryManifest('#ffffff');
+  const [chapter] = manifest.chapters;
+  return {
+    ...manifest,
+    paywall: undefined,
+    chapters: [
+      {
+        ...chapter,
+        panels: Object.fromEntries(Object.entries(chapter.panels).reverse()),
+        graph: { entry: 'x2', edges: [] },
+        pages: pagesWithout(chapter.pages, 'x2'),
+      },
+    ],
+  };
+}
+
+function pagesWithout(pages: unknown[], panelId: string): unknown[] {
+  return (pages as { readingOrder: string[]; layout: { placements: { panelId: string }[] } }[]).map((page) => ({
+    ...page,
+    readingOrder: page.readingOrder.filter((id) => id !== panelId),
+    layout: { ...page.layout, placements: page.layout.placements.filter((placement) => placement.panelId !== panelId) },
+  }));
 }

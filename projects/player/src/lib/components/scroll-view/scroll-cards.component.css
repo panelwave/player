@@ -55,9 +55,9 @@
   width: 100%;
   min-height: 52px;
   padding: 10px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
   border-radius: var(--pw-theme-radius, 12px);
-  background: var(--pw-theme-surface, rgba(255, 255, 255, 0.08));
+  background: var(--pw-theme-surface, color-mix(in srgb, currentColor 8%, transparent));
   color: inherit;
   font: inherit;
   font-size: 1rem;
@@ -67,7 +67,7 @@
 }
 
 .pw-choice-option:hover:not([aria-disabled='true']) {
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
 .pw-choice-option:focus-visible,
@@ -98,7 +98,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
+  background: color-mix(in srgb, currentColor 14%, transparent);
   font-weight: 600;
   font-size: 0.9rem;
 }
@@ -136,12 +136,12 @@
 }
 
 .pw-card-button {
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
 .pw-card-button:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, currentColor 16%, transparent);
 }
 
 .pw-card-button--on {

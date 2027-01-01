@@ -4,7 +4,7 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { stubExternalImages, stubManifest, toolbarContainer } from './helpers/player';
 import { panelId, panelNumber, scrollManifest } from './fixtures/scroll-manifest';
-import { scrollStoryManifest } from './fixtures/scroll-story-manifest';
+import { scrollStoryManifest, unlinkedManifest } from './fixtures/scroll-story-manifest';
 
 /**
  * Vertical scroll view on a phone (panelwave-cms/docs/improvements/scroll-view.md,
@@ -122,6 +122,20 @@ test.describe('vertical scroll view on a phone', () => {
     await chooseView(page, 'scroll');
     const first = Math.floor((here - 1) / 4) * 4 + 1;
     await expect(current(page)).toHaveAttribute('data-key', `p${String(first).padStart(3, '0')}#1`);
+  });
+});
+
+test.describe("a creator's first work: pages, but no paths", () => {
+  test('the strip follows the pages and lies on their colour', async ({ page }) => {
+    await stubExternalImages(page);
+    await stubManifest(page, unlinkedManifest());
+    await page.goto('/?view=scroll&scrollView=on');
+    await expect(current(page)).toHaveAttribute('data-key', 's1#1', { timeout: 30_000 });
+    await expect(page.locator('.player-shell')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(page.locator('.pw-scroll-chapter-title')).toHaveCSS('color', 'rgb(17, 24, 39)');
+
+    const order = ['chapter:c1#1', ...['s1', 's2', 's3', 'L1', 'L2', 'R1', 'R2', 'x1'].map((id) => `${id}#1`), 'end'];
+    await expect.poll(() => items(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-key')))).toEqual(order);
   });
 });
 
@@ -395,18 +409,20 @@ test.describe('scroll view accessibility (Block J)', () => {
     expect(blocking, blocking.map((v) => `${v.id} (${v.impact}): ${v.help}`).join('\n')).toEqual([]);
   }
 
-  test('the strip with a chapter divider, panels and a choice card has no serious violations', async ({ page }, testInfo) => {
-    await stubExternalImages(page);
-    await stubManifest(page, scrollStoryManifest());
-    await page.goto('/?view=scroll&scrollView=on');
-    await expect(items(page).first()).toBeVisible({ timeout: 30_000 });
-    const feed = scroller(page);
-    await expect(feed).toHaveAttribute('role', 'feed');
-    await expect(feed).toHaveAttribute('aria-busy', 'false');
-    await page.locator('pw-scroll-view .pw-scroll-item[data-kind="decision"]').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(500);
-    await scan(page, testInfo, 'scroll-strip', 'pw-scroll-view');
-  });
+  for (const pageColor of [undefined, '#ffffff']) {
+    test(`the strip with a chapter divider, panels and a choice card has no serious violations (page colour ${pageColor ?? 'not set'})`, async ({ page }, testInfo) => {
+      await stubExternalImages(page);
+      await stubManifest(page, scrollStoryManifest(pageColor));
+      await page.goto('/?view=scroll&scrollView=on');
+      await expect(items(page).first()).toBeVisible({ timeout: 30_000 });
+      const feed = scroller(page);
+      await expect(feed).toHaveAttribute('role', 'feed');
+      await expect(feed).toHaveAttribute('aria-busy', 'false');
+      await page.locator('pw-scroll-view .pw-scroll-item[data-kind="decision"]').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(500);
+      await scan(page, testInfo, 'scroll-strip', 'pw-scroll-view');
+    });
+  }
 
   test('the first-visit sheet has no serious violations', async ({ page }, testInfo) => {
     await stubExternalImages(page);

@@ -9,6 +9,7 @@ import { PreloadService } from '../../services/preload.service';
 import { FlowEngineService } from '../../services/flow-engine.service';
 import { VariableStoreService } from '../../services/variable-store.service';
 import { ScrollViewController } from '../../services/scroll-view.controller';
+import { contrastRatio } from '../../services/theme.service';
 import type { Chapter, Edge, Panel, PanelWaveManifest } from '../../types';
 import type { ScrollPathSource } from '../../utils/scroll-path';
 import { SCROLL_MAX_MOUNTED_PANELS } from '../../utils/scroll-layout';
@@ -235,6 +236,23 @@ describe('ScrollViewComponent', () => {
     const p1 = controller.indexOfKey('p1#1');
     expect(scroller().scrollTop).toBe(controller.layout.topOf(p1));
     expect(controller.currentItem()?.key).toBe('p1#1');
+  });
+
+  it('writes its cards so that they can be read on the background, and leaves the panels alone', () => {
+    setup([linear('c1', 'p', 1), linear('c2', 'q', 2)], ['c1', 'p1']);
+    const title = (): string => getComputedStyle(host().querySelector('.pw-scroll-chapter-title') as HTMLElement).color;
+    const surfaceOf = (el: HTMLElement): string => getComputedStyle(el).getPropertyValue('--pw-theme-surface').trim();
+    const hex = (rgb: string): string =>
+      '#' + (rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+    for (const background of ['#ffffff', '#fdf6e3', '#1a1a1a', '#000000']) {
+      fixture.componentRef.setInput('background', background);
+      fixture.detectChanges();
+      expect(contrastRatio(hex(title()), background)).withContext(background).toBeGreaterThanOrEqual(4.5);
+    }
+    fixture.componentRef.setInput('background', '#ffffff');
+    fixture.detectChanges();
+    expect(surfaceOf(host().querySelector('.pw-scroll-card') as HTMLElement)).toBe('#ffffff');
+    expect(surfaceOf(panelItems()[0])).toBe('');
   });
 
   it('measures cards (chapter dividers) from the DOM', async () => {

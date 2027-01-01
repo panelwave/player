@@ -649,7 +649,7 @@ The player renders **PanelWave manifest format 1.24** (the schema lives at `sche
 | 1.6 | Paywall product lists (`requiredProductIds` on purchase rules) and product display info (`paywall.products`) | ✅ |
 | 1.6 | Layer keyframe animations (`animations.keyframes` / `loop`) | ✅ |
 | 1.6 | Several alternative covers (`extras.alt_cover` as an array) and ensemble character sheets (`characterIds`) | ✅ |
-| 1.7 | Chapter graphs may have no edges (the chapter then follows its reading order); `x-` extension properties on panels and extras blocks | ✅ |
+| 1.7 | Chapter graphs may have no edges (the chapter then follows its pages in the format shown, each in its reading order; without pages the order of `chapter.panels`); `x-` extension properties on panels and extras blocks | ✅ |
 | 1.8 | Balloons grow with their text (`BalloonConfig.textFit`); work-wide timeline audio (`sequenceAudio` `span: 'work'`) | ✅ |
 | 1.9 | `paywallAction` tracking event | ✅ |
 | 1.10 | Content widget layers, `file` assets, `ui.theme`, timed balloons (`showAtMs`) | ✅ |
