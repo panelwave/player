@@ -1,6 +1,6 @@
 {
   "name": "@panelwave/player",
-  "version": "2.16.2",
+  "version": "2.17.0",
   "description": "Open-source Angular library for PanelWave interactive graphic novels",
   "keywords": [
     "angular",
