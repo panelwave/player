@@ -30,6 +30,9 @@ semver. The reader-facing product changelog lives on the docs site
   with `autoplay` on moved on by itself, although scroll view has no autoplay
   and no button to stop it. It now waits for the next view, also when the host
   switches `autoplay` on while scroll view is open.
+- **Public reader: cover over the strip.** A link that opens scroll view or a
+  canvas chapter directly showed only the cover for up to eight seconds, because
+  the cover drawn while the app starts waited for the page or panel view.
 
 ## [2.16.2] — 2026-12-28
 
