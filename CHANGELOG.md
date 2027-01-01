@@ -7,6 +7,8 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.17.0] — 2027-01-01
+
 ### Changed
 
 - **Reading order of chapters without edges.** Where such a chapter has pages,
