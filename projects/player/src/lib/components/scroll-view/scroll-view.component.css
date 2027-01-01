@@ -84,6 +84,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  color: var(--pw-theme-on-surface, #fff);
 }
 
 .pw-scroll-chapter-number {

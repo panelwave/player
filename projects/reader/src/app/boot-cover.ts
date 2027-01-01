@@ -39,7 +39,7 @@ export function releaseBootCover(doc: Document, timeoutMs = 8000): void {
     const cover = doc.querySelector<HTMLImageElement>('.pw-cover-image');
     if (cover?.complete && cover.naturalWidth > 0) return finishAfterPaint();
     // The player opened somewhere else than the cover, or failed: nothing to wait for.
-    if (doc.querySelector('pw-viewport, .player-shell.has-error')) finish();
+    if (doc.querySelector('pw-viewport, pw-scroll-view, pw-canvas-stage, .player-shell.has-error')) finish();
   };
   function onLoad(event: Event): void {
     if ((event.target as Element | null)?.classList?.contains('pw-cover-image')) check();

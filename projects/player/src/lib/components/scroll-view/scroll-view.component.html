@@ -52,7 +52,7 @@
             (click)="onPanelClick(m.item, $event)"
           />
         } @else {
-          <div pwScrollMeasure [class]="'pw-scroll-card pw-scroll-card-' + m.item.kind">
+          <div pwScrollMeasure [class]="'pw-scroll-card pw-scroll-card-' + m.item.kind" [style]="cardTheme()">
             @if (m.item.kind === 'chapter') {
               <div class="pw-scroll-chapter">
                 @if (chapterNumber(m.item); as number) {

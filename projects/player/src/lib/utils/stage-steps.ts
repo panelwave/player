@@ -58,7 +58,7 @@ export function buildStageSteps(
   for (const chapter of chapters) {
     const pages = pagesForFormat(chapter.pages, options.pageFormat);
     const panelSteps = (): void => {
-      for (const panelId of chapterReadingOrder(chapter)) {
+      for (const panelId of chapterReadingOrder(chapter, options.pageFormat)) {
         const pageId = pageHolding(pages, panelId)?.id;
         steps.push({ kind: 'panel', chapterId: chapter.id, panelId, ...(pageId ? { pageId } : {}) });
       }

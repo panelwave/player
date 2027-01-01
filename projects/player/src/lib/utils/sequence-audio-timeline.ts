@@ -132,7 +132,7 @@ export function buildWorkTimeline(
   let t = 0;
   for (const chapter of (manifest?.chapters ?? []) as Chapter[]) {
     const pages = pagesForFormat(chapter.pages, format);
-    const order = pages.length ? pages.flatMap(pagePanels) : chapterReadingOrder(chapter);
+    const order = pages.length ? pages.flatMap(pagePanels) : chapterReadingOrder(chapter, format);
     const chapterStart = t;
     for (const panelId of order) {
       const panel = chapter.panels?.[panelId];

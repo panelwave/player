@@ -16,7 +16,7 @@
  * so it stays pure and testable on fixtures.
  */
 import type { Chapter, Edge, Hotspot, Mutation, Panel } from '../types';
-import { isChapterEndPanel } from './reading-order';
+import { chapterEntry, isChapterEndPanel } from './reading-order';
 import { resolvePanelVariant } from './variant-utils';
 import { isChapterHeadingPanel } from './text-panel';
 
@@ -83,6 +83,8 @@ export interface ScrollPathSource {
   inScope(chapterId: string): boolean;
   /** The chapter that holds a panel (edges may cross chapters). */
   chapterOf(panelId: string): string | undefined;
+  /** The page format whose pages order a chapter without edges (absent: every page). `next` uses the same one. */
+  pageFormat?: string | null;
   /** The step *next* takes: `FlowEngineService.getNextInChapter`. */
   next(chapter: Chapter, panelId: string, context: Record<string, unknown>): { nextPanelId: string | null; action?: Mutation[] };
   /** The reader decides at this panel (labelled edges, hotspot choices). */
@@ -100,11 +102,6 @@ export interface ScrollPathSource {
 /** A simulation that evaluates on a store but never changes it (walks over parts already read). */
 function readOnly(sim: ScrollSimulation): ScrollSimulation {
   return { createContext: (chapterId) => sim.createContext(chapterId), applyMutations: () => undefined };
-}
-
-function firstEntry(chapter: Chapter | undefined): string | undefined {
-  const entry = chapter?.graph?.entry as string | string[] | undefined;
-  return typeof entry === 'string' ? entry : entry?.[0];
 }
 
 /** How a strip starts. */
@@ -180,7 +177,7 @@ export class ScrollPathWalker {
     if (options.cover) {
       this.items.push({ key: 'cover', kind: 'cover', chapterId });
     } else if (options.divider) {
-      this.pushDivider(chapterId, options.fromEntry ? firstEntry(this.chapterById(chapterId)) : panelId);
+      this.pushDivider(chapterId, options.fromEntry ? this.entryOf(this.chapterById(chapterId)) : panelId);
     }
     let onPath = true;
     if (options.fromEntry) {
@@ -258,7 +255,7 @@ export class ScrollPathWalker {
     if (!first) return null;
     const index = this.src.chapters.findIndex((chapter) => chapter.id === first.chapterId);
     const chapter = index > 0 ? this.src.chapters[index - 1] : undefined;
-    const entry = firstEntry(chapter);
+    const entry = this.entryOf(chapter);
     if (!chapter || !entry || !this.src.inScope(chapter.id)) return null;
     const sub = new ScrollPathWalker(this.src, readOnly(this.sim));
     sub.dividers = this.dividers;
@@ -309,10 +306,10 @@ export class ScrollPathWalker {
       this.goTo(cursor.chapterId, result.nextPanelId, result.action?.length ? result.action : undefined);
       return;
     }
-    if (isChapterEndPanel(chapter, cursor.panelId)) {
+    if (isChapterEndPanel(chapter, cursor.panelId, this.src.pageFormat ?? null)) {
       const index = this.src.chapters.findIndex((c) => c.id === chapter.id);
       const nextChapter = index >= 0 ? this.src.chapters[index + 1] : undefined;
-      const entry = firstEntry(nextChapter);
+      const entry = this.entryOf(nextChapter);
       if (nextChapter && entry && this.src.inScope(nextChapter.id)) {
         this.pushDivider(nextChapter.id, entry);
         this.pushPanel(nextChapter.id, entry, undefined, undefined);
@@ -320,6 +317,10 @@ export class ScrollPathWalker {
       }
     }
     this.pushEnd(cursor.chapterId);
+  }
+
+  private entryOf(chapter: Chapter | undefined): string | undefined {
+    return chapterEntry(chapter, this.src.pageFormat ?? null);
   }
 
   /** Move to a panel reached from `fromChapter` (an edge or a choice). */
@@ -397,7 +398,7 @@ export class ScrollPathWalker {
    */
   private prefixTo(chapterId: string, panelId: string, maxSteps: number): ScrollPathItem[] | null {
     const chapter = this.chapterById(chapterId);
-    const entry = firstEntry(chapter);
+    const entry = this.entryOf(chapter);
     if (!chapter || !entry) return null;
     if (entry === panelId) return [];
     const sub = new ScrollPathWalker(this.src, readOnly(this.sim));

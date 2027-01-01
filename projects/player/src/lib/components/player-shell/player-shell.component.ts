@@ -87,7 +87,7 @@ import {
 import { evaluateJsonLogic } from '../../utils/json-logic-utils';
 import { resolvePanelVariant, resolvePanels } from '../../utils/variant-utils';
 import { extrasFromManifest, type CatalogLike } from '../../utils/extras-utils';
-import { chapterReadingOrder, isChapterEndPanel } from '../../utils/reading-order';
+import { chapterEntry, chapterReadingOrder, isChapterEndPanel, previousInReadingOrder } from '../../utils/reading-order';
 import { pageAspectRatio, pageFormatsOf, pagesForFormat, pickPageFormat } from '../../utils/page-format-utils';
 import { OUTPUT_FORMAT_ASPECT } from '../../utils/focus-rect-utils';
 import { resolvePageBackground } from '../../utils/page-background';
@@ -923,7 +923,9 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   /** A switch to scroll view waiting for its chunk (`changeView`); any other switch cancels it. */
   private scrollKitWaiting: { source: PlayerViewChange['source'] } | null = null;
   private availableViewsMemo: { key: string; value: ViewMode[] } | null = null;
-  private readingOrderMemo: { chapter: Chapter; order: string[] } | null = null;
+  private readingOrderMemo: { chapter: Chapter; format: string | null; order: string[] } | null = null;
+  /** The page format a running strip took its order from. */
+  private stripFormat: string | null = null;
 
   /**
    * Page view available (has pages defined)
@@ -1299,16 +1301,17 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       chapter,
       panelId,
       this.variableStore.createContext(chapter.id),
-      this.flowEngine.getDefaultTransition(settings)
+      this.flowEngine.getDefaultTransition(settings),
+      undefined,
+      this.orderFormat
     );
     let target: { chapterId: string; panelId: string } | null = null;
     if (result.nextPanelId) {
       const chapterId = this.manifestService.getPanel(result.nextPanelId)?.chapterId ?? chapter.id;
       target = this.inScope(chapterId) ? { chapterId, panelId: result.nextPanelId } : null;
-    } else if (isChapterEndPanel(chapter, panelId)) {
+    } else if (isChapterEndPanel(chapter, panelId, this.orderFormat)) {
       const next = this.adjacentChapter(1);
-      const entry = next ? this.flowEngine.getEntry(next.graph) : undefined;
-      const first = typeof entry === 'string' ? entry : entry?.[0];
+      const first = chapterEntry(next, this.orderFormat);
       if (next && first) target = { chapterId: next.id, panelId: first };
     }
     if (!target) return null;
@@ -2022,7 +2025,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (changes['pauseAutoplayWhenHidden'] && !this.pauseAutoplayWhenHidden && this.autoplaySuspended) {
       this.resumeAutoplay();
     }
-    if (changes['autoplay'] && this.autoplay !== this.autoplayEnabled) {
+    if (changes['autoplay'] && this.autoplay !== this.autoplayWanted) {
       this.onToggleAutoplay();
     } else if ((changes['secondsPerPanel'] || changes['reducedMotion']) && this.autoplayEnabled) {
       // Re-arm with the new timing / video start modes.
@@ -2487,7 +2490,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
 
       // The host's `autoplay` input decides at start; the reader's toolbar
       // toggle takes over afterwards.
-      if (this.autoplay && !this.autoplayEnabled) {
+      if (this.autoplay && !this.autoplayWanted) {
         this.onToggleAutoplay();
       }
 
@@ -2549,7 +2552,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.analyticsPanelOrder.clear();
     let order = 0;
     for (const chapter of manifest.chapters ?? []) {
-      for (const panelId of chapterReadingOrder(chapter)) {
+      for (const panelId of chapterReadingOrder(chapter, this.orderFormat)) {
         if (!this.analyticsPanelOrder.has(panelId)) {
           this.analyticsPanelOrder.set(panelId, ++order);
         }
@@ -2671,7 +2674,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (chapters.length > 0 && chapters[chapters.length - 1]?.id !== chapter.id) {
       return false;
     }
-    return isChapterEndPanel(chapter, panelId);
+    return isChapterEndPanel(chapter, panelId, this.orderFormat);
   }
 
   /**
@@ -2811,9 +2814,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         throw new Error(`Chapter not found: ${chapterId}`);
       }
 
-      // First panel in chapter from graph entry
-      const entry = this.flowEngine.getEntry(chapter.graph);
-      const firstPanelId = typeof entry === 'string' ? entry : entry[0];
+      // The chapter's first panel: the graph's entry, or the first one on its pages.
+      const firstPanelId = chapterEntry(chapter, this.orderFormat);
 
       // A chapter jump (TOC) into a gated entry stops like any other move:
       // the gate opens and the reader stays where they were.
@@ -3274,7 +3276,8 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         currentPanelId,
         context,
         this.flowEngine.getDefaultTransition(this.manifestService.getManifest()?.settings),
-        this.flowEngine.getDefaultCameraMove(this.manifestService.getManifest()?.settings)
+        this.flowEngine.getDefaultCameraMove(this.manifestService.getManifest()?.settings),
+        this.orderFormat
       );
 
       if (result.nextPanelId) {
@@ -3285,7 +3288,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
           result.cameraMove,
           result.action
         );
-      } else if (isChapterEndPanel(this.currentChapter, currentPanelId)) {
+      } else if (isChapterEndPanel(this.currentChapter, currentPanelId, this.orderFormat)) {
         // The chapter ends here: reading continues with the next chapter;
         // after the work's last panel comes its closing page (format 1.24).
         const next = this.adjacentChapter(1);
@@ -3324,7 +3327,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       const currentPanelId = this.getCurrentPanelId();
       if (!currentPanelId) return;
 
-      const previousPanels = this.flowEngine.getPreviousInChapter(this.currentChapter, currentPanelId);
+      const previousPanels = this.flowEngine.getPreviousInChapter(this.currentChapter, currentPanelId, this.orderFormat);
 
       if (previousPanels.length > 0) {
         // Navigate to the first previous panel, replaying the traversed
@@ -3706,17 +3709,34 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     return this.viewMode === 'scroll' && !!this.scrollController?.chromeHidden();
   }
 
+  /**
+   * Scroll view: the work's page colour lies behind the strip, which has no
+   * pages of its own. Null in the other views (see {@link pageBackground}).
+   */
+  get stripBackground(): string | null {
+    return this.viewMode === 'scroll' ? resolvePageBackground(null, this.manifestService.getManifest()?.settings) : null;
+  }
+
   /** How far the reader is through the current chapter (0–1): the progress line in scroll view. */
   get scrollProgress(): number {
     const chapter = this.currentChapter;
     const panelId = this.getCurrentPanelId();
     if (!chapter || !panelId) return 0;
-    if (this.readingOrderMemo?.chapter !== chapter) {
-      this.readingOrderMemo = { chapter, order: chapterReadingOrder(chapter) };
+    const format = this.orderFormat;
+    if (this.readingOrderMemo?.chapter !== chapter || this.readingOrderMemo.format !== format) {
+      this.readingOrderMemo = { chapter, format, order: chapterReadingOrder(chapter, format) };
     }
     const order = this.readingOrderMemo.order;
     const index = order.indexOf(panelId);
     return order.length && index >= 0 ? (index + 1) / order.length : 0;
+  }
+
+  /**
+   * The page format whose pages order a chapter without edges. A running strip
+   * keeps the one it started with, so turning the device does not reorder it.
+   */
+  private get orderFormat(): string | null {
+    return this.viewMode === 'scroll' && this.scrollController ? this.stripFormat : this.activePageFormat;
   }
 
   /**
@@ -3763,6 +3783,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
   private scrollSource(): ScrollPathSource {
     const manifest = this.manifestService.getManifest();
     const settings = manifest?.settings;
+    const pageFormat = this.stripFormat;
     const ageOnly = (panelId: string): boolean =>
       !this.entitlementAdapter && this.paywallService.evaluate(panelId).reason === 'age_verification_required';
     // A decision (concept §7.2): two or more open edges with a label, else a
@@ -3783,13 +3804,15 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       chapters: manifest?.chapters ?? [],
       inScope: (chapterId) => this.inScope(chapterId),
       chapterOf: (panelId) => this.manifestService.getPanel(panelId)?.chapterId,
+      pageFormat,
       next: (chapter, panelId, context) =>
         this.flowEngine.getNextInChapter(
           chapter,
           panelId,
           context,
           this.flowEngine.getDefaultTransition(settings),
-          this.flowEngine.getDefaultCameraMove(settings)
+          this.flowEngine.getDefaultCameraMove(settings),
+          pageFormat
         ),
       isDecision: (chapter, panelId, context, panel) => choices(chapter, panelId, context, panel).length > 1,
       choices,
@@ -3840,6 +3863,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     this.disposeStrip();
     const kit = scrollKit();
     if (!kit) return;
+    this.stripFormat = this.activePageFormat;
     const controller = new kit.ScrollViewController(this.scrollSource(), () => this.variableStore.clone(), this.scrollContext());
     controller.start(chapterId, panelId, { cover: options.cover, divider: !options.cover, fromEntry: true, offset: options.offset });
     const subscription = new Subscription();
@@ -4537,7 +4561,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (Number.isFinite(seconds) && seconds > 0 && seconds !== this.secondsPerPanel) {
       this.onSecondsPerPanelChange(seconds);
     }
-    if (prefs.autoplay !== this.autoplayEnabled) {
+    if (prefs.autoplay !== this.autoplayWanted) {
       this.onToggleAutoplay();
     }
 
@@ -4550,7 +4574,16 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     });
   }
 
+  /** Autoplay is on, or comes on with the next view: scroll view has none (the reader scrolls). */
+  private get autoplayWanted(): boolean {
+    return this.viewMode === 'scroll' ? this.autoplayBeforeScroll : this.autoplayEnabled;
+  }
+
   onToggleAutoplay(): void {
+    if (this.viewMode === 'scroll') {
+      this.autoplayBeforeScroll = !this.autoplayBeforeScroll;
+      return;
+    }
     this.autoplayEnabled = !this.autoplayEnabled;
     this.autoplayChange.emit(this.autoplayEnabled);
 
@@ -4619,7 +4652,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       voices: this.voicesEnabled,
       descriptions: this.descriptionsEnabled,
       footnotes: this.footnotesEnabled,
-      autoplay: this.autoplayEnabled,
+      autoplay: this.autoplayWanted,
       secondsPerPanel: this.secondsPerPanel,
       mangaMode: prefs.mangaMode,
       reducedMotion: prefs.reducedMotion,
@@ -5327,7 +5360,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       const pages = this.chapterPages(chapter).filter((page) => !this.isPageOffPath(page));
       return !!this.currentPage && pages[pages.length - 1]?.id === this.currentPage.id;
     }
-    return isChapterEndPanel(chapter, panelId);
+    return isChapterEndPanel(chapter, panelId, this.orderFormat);
   }
 
   /** Dwell time of one panel: authored `durationMs`, or the reader's seconds per panel. */
@@ -5557,8 +5590,10 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       return direct;
     }
 
-    const order = chapterReadingOrder(chapter);
-    const target = order.indexOf(panelId);
+    const order = chapterReadingOrder(chapter, this.activePageFormat);
+    // On no page of a chapter without edges: where the panel before it is.
+    const placed = order.includes(panelId) ? panelId : previousInReadingOrder(chapter, panelId, this.activePageFormat);
+    const target = placed ? order.indexOf(placed) : -1;
     let best: Page | undefined;
     let bestIndex = -1;
     for (const page of pages) {
@@ -5823,7 +5858,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       endPanelId = ids[ids.length - 1] ?? this.getCurrentPanelId();
     } else {
       const panelId = this.getCurrentPanelId();
-      if (!panelId || !isChapterEndPanel(chapter, panelId)) {
+      if (!panelId || !isChapterEndPanel(chapter, panelId, this.orderFormat)) {
         return;
       }
       endPanelId = panelId;
@@ -6025,8 +6060,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       const first = this.scopedChapterId
         ? this.manifestService.getChapter(this.scopedChapterId)
         : this.manifestService.getManifest()?.chapters?.[0];
-      const entry = first ? this.flowEngine.getEntry(first.graph) : undefined;
-      const panelId = typeof entry === 'string' ? entry : entry?.[0];
+      const panelId = chapterEntry(first, this.activePageFormat);
       if (first && panelId) this.startStrip(first.id, panelId, { cover: true });
       return;
     }
@@ -6141,7 +6175,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
         }
       }
     } else {
-      const order = chapterReadingOrder(chapter);
+      const order = chapterReadingOrder(chapter, this.orderFormat);
       const currentId = this.getCurrentPanelId();
       const index = currentId ? order.indexOf(currentId) : -1;
       order.slice(index + 1, index + 1 + ahead).forEach((id) => {
@@ -6150,7 +6184,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
       });
       const next = this.adjacentChapter(1);
       if (targets.length < ahead && next) {
-        chapterReadingOrder(next).slice(0, ahead - targets.length).forEach((id) => {
+        chapterReadingOrder(next, this.orderFormat).slice(0, ahead - targets.length).forEach((id) => {
           const panel = next.panels[id];
           if (panel) targets.push({ panelId: id, panel });
         });
@@ -6173,7 +6207,7 @@ export class PlayerShellComponent implements OnInit, OnChanges, AfterViewChecked
     if (!chapter || !currentId || !this.manifestService.usesSfx() || this.manifestPreloadSettings?.strategy === 'none') {
       return;
     }
-    const order = chapterReadingOrder(chapter);
+    const order = chapterReadingOrder(chapter, this.orderFormat);
     const index = order.indexOf(currentId);
     if (index < 0) {
       return;

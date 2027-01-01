@@ -472,4 +472,4 @@ export { LockedPanelComponent as ɵLockedPanelComponent } from './lib/components
 export { PanelAnimationDirective as ɵPanelAnimationDirective } from './lib/directives/panel-animation.directive';
 export { artworkLetteringScale as ɵartworkLetteringScale } from './lib/utils/balloon-config';
 export { knownArtworkAspect as ɵknownArtworkAspect } from './lib/utils/layer-reference';
-export { isChapterEndPanel as ɵisChapterEndPanel } from './lib/utils/reading-order';
+export { chapterEntry as ɵchapterEntry, isChapterEndPanel as ɵisChapterEndPanel } from './lib/utils/reading-order';

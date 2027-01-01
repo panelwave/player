@@ -43,12 +43,15 @@ import {
   signal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import type { BalloonConfig, Character, Hotspot, LocaleCode, PreloadSettings, VariableContext } from '../../types';
 import { PanelBodyComponent } from '../panel-body/panel-body.component';
 import { ManifestService } from '../../services/manifest.service';
 import { PreloadService } from '../../services/preload.service';
 import { AssetUrlService } from '../../services/asset-url.service';
+import { DEFAULT_THEME_COLORS, ThemeService, contrastRatio, readableOn, themeOverrideVars } from '../../services/theme.service';
 import { ScrollViewController, type ScrollMountedItem } from '../../services/scroll-view.controller';
 import type { ScrollPathItem } from '../../utils/scroll-path';
 import type { ScrollRange } from '../../utils/scroll-layout';
@@ -121,6 +124,22 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   private readonly preloadService = inject(PreloadService);
   private readonly assetUrlService = inject(AssetUrlService);
   private readonly translate = inject(TranslateService, { optional: true });
+  private readonly theme = toSignal(inject(ThemeService, { optional: true })?.theme$ ?? of(null), { requireSync: true });
+  private readonly backgroundColor = signal<string | null>(null);
+
+  /**
+   * Theme colours of the cards, which lie directly on the background: where
+   * the theme's text could not be read there (a dark theme on white pages),
+   * those of the default theme that can. The panels keep the work's theme.
+   */
+  readonly cardTheme = computed<Record<string, string>>(() => {
+    const background = this.backgroundColor();
+    const colors = this.theme()?.colors ?? DEFAULT_THEME_COLORS.dark;
+    if (!background || contrastRatio(colors.onSurface, background) >= 4.5) return {};
+    const { surface, onSurface, surfaceMuted, onSurfaceMuted, border } =
+      DEFAULT_THEME_COLORS[readableOn(background) === '#ffffff' ? 'dark' : 'light'];
+    return themeOverrideVars({ surface, onSurface, surfaceMuted, onSurfaceMuted, border });
+  });
 
   @Input({ required: true }) controller!: ScrollViewController;
   @Input() locale: LocaleCode = 'en-US';
@@ -137,6 +156,10 @@ export class ScrollViewComponent implements OnChanges, AfterViewInit, OnDestroy 
   @Input() coverUrl = '';
   @Input() coverSrcset = '';
   @Input() coverSizes = '';
+  /** Hex colour behind the strip (the host paints it): what the cards write on it stays readable. */
+  @Input() set background(color: string | null) {
+    this.backgroundColor.set(color);
+  }
   /**
    * The footnotes of a chapter, numbered as the shell numbers them (panel id
    * → notes); null = none. Marks are drawn while `footnotesEnabled`.

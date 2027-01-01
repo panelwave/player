@@ -129,8 +129,15 @@ options. `parseLocationSearch` / `locationUrl` read and write `view=scroll`.
   sides only, so it fills the width.
 - **Gaps.** `scrollGap` of the home preset (a share of the strip width,
   default 0.05), overridden per panel by `scrollGapBefore`.
+- **Background.** The strip lies on the work's page colour
+  (`settings.typography.default_page_bg_color`). Chapter titles and cards
+  written on it use the work's theme, or the default light or dark colours
+  where the theme's text could not be read there.
 - **Path.** The strip follows the story graph in reading order. Panels behind
-  conditions show when their condition holds.
+  conditions show when their condition holds. A chapter without edges follows
+  its pages in the format the player shows, each in its own reading order; a
+  panel that is on no page is left out. Turning the device does not reorder a
+  strip that is open.
   - A choice ends the strip in a choice card. Once a choice is made, the
     strip continues with that branch; *Change choice* goes back to the card.
   - A locked panel ends the strip in a lock card with the paywall, under the

@@ -7,6 +7,35 @@ semver. The reader-facing product changelog lives on the docs site
 
 ## [Unreleased]
 
+## [2.17.0] — 2027-01-01
+
+### Changed
+
+- **Reading order of chapters without edges.** Where such a chapter has pages,
+  the pages of the format shown now decide: page by page, each in its own
+  reading order, in panel view, scroll view, the contents, the thumbnails, on
+  stage and in `progress`. The chapter starts with the first panel on its
+  pages, and a panel that is on no page is left out (a link or a hotspot still
+  opens it). Before, the order of `chapter.panels` decided, which is usually
+  the order the panels were made in, so scroll view could run backwards while
+  page view was right. Chapters with edges, without pages or on a canvas read
+  as before. `FlowEngineService.getNextInChapter` and `getPreviousInChapter`
+  take the page format as a new last argument.
+- **Background of the vertical scroll view.** The strip lies on the work's page
+  colour (`settings.typography.default_page_bg_color`) instead of always on
+  black. Chapter titles and cards written on it switch to the default light or
+  dark theme colours where the work's own could not be read there.
+
+### Fixed
+
+- **Autoplay in the vertical scroll view.** A work that opened in scroll view
+  with `autoplay` on moved on by itself, although scroll view has no autoplay
+  and no button to stop it. It now waits for the next view, also when the host
+  switches `autoplay` on while scroll view is open.
+- **Public reader: cover over the strip.** A link that opens scroll view or a
+  canvas chapter directly showed only the cover for up to eight seconds, because
+  the cover drawn while the app starts waited for the page or panel view.
+
 ## [2.16.2] — 2026-12-28
 
 ### Fixed

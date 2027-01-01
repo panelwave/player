@@ -113,6 +113,12 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
   @Input() chapters: Chapter[] = [];
 
   /**
+   * Page format the player shows: its pages order a chapter without edges
+   * (null: every page).
+   */
+  @Input() pageFormat: string | null = null;
+
+  /**
    * Current chapter ID
    */
   @Input() currentChapterId?: string;
@@ -200,7 +206,7 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
       delete changes['currentPanelIds'];
     }
 
-    const rebuild =['chapters', 'currentChapterId', 'currentPanelId', 'currentPanelIds', 'lockedPanels', 'coverThumbnail', 'coverCurrent', 'locale'];
+    const rebuild =['chapters', 'pageFormat', 'currentChapterId', 'currentPanelId', 'currentPanelIds', 'lockedPanels', 'coverThumbnail', 'coverCurrent', 'locale'];
     if (rebuild.some((key) => changes[key])) {
       // Hidden, the items are not rendered: build them when the strip opens
       // (vertical scroll view changes the current panel on every few frames).
@@ -327,7 +333,7 @@ export class ThumbnailStripComponent implements OnChanges, AfterViewInit {
     if (!chapter.panels) return [];
     const lookup = (assetId: string): CatalogLike | null =>
       this.manifestService.getAsset(assetId, this.locale) as CatalogLike | null;
-    return chapterReadingOrder(chapter)
+    return chapterReadingOrder(chapter, this.pageFormat)
       .filter((id) => chapter.panels[id])
       .map((id) => {
         const panel = chapter.panels[id];

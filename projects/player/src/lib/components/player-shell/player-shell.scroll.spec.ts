@@ -333,6 +333,39 @@ describe('PlayerShellComponent vertical scroll view', () => {
       expect(shell.autoplayEnabled).toBeTrue();
     });
 
+    it('opens without autoplay in scroll view, even when the host asks for it, and starts it in the next view', async () => {
+      phone();
+      shell.autoplay = true;
+      const arm = spyOn(shell as unknown as { armAutoplayTimer(ms: number): void }, 'armAutoplayTimer').and.callThrough();
+      await init(buildManifest('scroll'));
+      expect(shell.viewMode).toBe('scroll');
+      expect(shell.autoplayEnabled).toBeFalse();
+      expect(arm).not.toHaveBeenCalled();
+      shell.onSelectView('panel');
+      expect(shell.autoplayEnabled).toBeTrue();
+      expect(arm).toHaveBeenCalled();
+    });
+
+    it('a host that switches autoplay on or off in scroll view changes only what the next view does', async () => {
+      phone();
+      await init(buildManifest('scroll'));
+      const arm = spyOn(shell as unknown as { armAutoplayTimer(ms: number): void }, 'armAutoplayTimer').and.callThrough();
+      const change = (value: boolean): void => {
+        const previousValue = shell.autoplay;
+        shell.autoplay = value;
+        shell.ngOnChanges({ autoplay: { currentValue: value, previousValue, firstChange: false, isFirstChange: () => false } });
+      };
+      change(true);
+      expect(shell.autoplayEnabled).toBeFalse();
+      shell.secondsPerPanel = 2;
+      shell.ngOnChanges({ secondsPerPanel: { currentValue: 2, previousValue: 5, firstChange: false, isFirstChange: () => false } });
+      expect(arm).not.toHaveBeenCalled();
+      change(false);
+      shell.onSelectView('panel');
+      expect(shell.autoplayEnabled).toBeFalse();
+      expect(arm).not.toHaveBeenCalled();
+    });
+
     it('leaves scroll view when it is no longer offered (stage mode)', async () => {
       await init(buildManifest('scroll'));
       expect(shell.viewMode).toBe('scroll');
@@ -944,6 +977,56 @@ describe('PlayerShellComponent vertical scroll view', () => {
       // An unknown note opens nothing new.
       shell.onStripFootnote({ item: item('L1#1').item, footnoteId: 'nope' });
       expect(shell.footnoteSheet?.footnoteId).toBe('fn1');
+    });
+  });
+
+  describe('a chapter without paths (pages decide the order)', () => {
+    /** One chapter, panels made in the order p4, p1, p3, p2; p4 is on no page. */
+    const unlinked = (): PanelWaveManifest => {
+      const manifest = buildManifest('scroll') as unknown as { chapters: unknown[]; settings: Record<string, unknown> };
+      manifest.chapters = [
+        {
+          id: 'c1',
+          panels: { p4: art('b1'), p1: art('a1'), p3: art('b2'), p2: art('a2') },
+          graph: { entry: 'p4', edges: [] },
+          pages: [page('D1', ['p1', 'p2']), page('D2', ['p3'])],
+        },
+      ];
+      return manifest as unknown as PanelWaveManifest;
+    };
+
+    it('the strip shows the pages in their order and no panel that is on no page', async () => {
+      phone();
+      await init(unlinked());
+      mountStrip();
+      expect(shell.viewMode).toBe('scroll');
+      expect(keys().filter((key) => /^p\d/.test(key))).toEqual(['p1#1', 'p2#1', 'p3#1']);
+      expect(controller().items().some((entry) => entry.kind === 'end')).toBeTrue();
+    });
+
+    it('panel view starts, goes on, goes back and ends the same way', async () => {
+      await init(unlinked());
+      shell.onSelectView('panel');
+      expect(shell.getCurrentPanelId()).toBe('p1');
+      await shell.navigateNext();
+      await shell.navigateNext();
+      expect(shell.getCurrentPanelId()).toBe('p3');
+      await shell.navigateNext();
+      expect(shell.getCurrentPanelId()).toBe('p3');
+      await shell.navigatePrevious();
+      expect(shell.getCurrentPanelId()).toBe('p2');
+    });
+  });
+
+  describe('background', () => {
+    it("is the work's page colour, only in scroll view", async () => {
+      phone();
+      const manifest = buildManifest('scroll') as unknown as { settings: Record<string, unknown> };
+      manifest.settings['typography'] = { default_page_bg_color: '#fdf6e3' };
+      await init(manifest as unknown as PanelWaveManifest);
+      expect(shell.stripBackground).toBe('#fdf6e3');
+      shell.onSelectView('panel');
+      expect(shell.stripBackground).toBeNull();
     });
   });
 });

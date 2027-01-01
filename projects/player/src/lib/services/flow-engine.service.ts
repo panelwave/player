@@ -6,7 +6,7 @@
 import { inject, Injectable } from '@angular/core';
 import type { CameraMove, Chapter, Edge, Graph, Mutation, Settings, Transition } from '../types';
 import { evaluateJsonLogic } from '../utils';
-import { chapterReadingOrder, isEdgelessChapter } from '../utils/reading-order';
+import { isEdgelessChapter, nextInReadingOrder, previousInReadingOrder } from '../utils/reading-order';
 import { EntitlementService } from './entitlement.service';
 
 /**
@@ -79,23 +79,22 @@ export class FlowEngineService {
   /**
    * Next panel within a chapter. A chapter WITH edges uses the graph
    * ({@link getNextPanel}, conditions and priorities included). A chapter
-   * without any edges follows its reading order (entry, then
-   * `chapter.panels` key order) with the format defaults; null after the
-   * last panel.
+   * without any edges follows its reading order (its pages of `pageFormat`,
+   * else entry, then `chapter.panels` key order) with the format defaults;
+   * null after the last panel.
    */
   getNextInChapter(
     chapter: Chapter,
     currentPanelId: string,
     context: Record<string, unknown>,
     defaultTransition?: Transition,
-    defaultCameraMove?: CameraMove
+    defaultCameraMove?: CameraMove,
+    pageFormat: string | null = null
   ): NavigationResult {
     if (!isEdgelessChapter(chapter)) {
       return this.getNextPanel(chapter.graph, currentPanelId, context, defaultTransition, defaultCameraMove);
     }
-    const order = chapterReadingOrder(chapter);
-    const index = order.indexOf(currentPanelId);
-    const next = index < 0 ? undefined : order[index + 1];
+    const next = nextInReadingOrder(chapter, currentPanelId, pageFormat);
     return next
       ? { nextPanelId: next, transition: defaultTransition, cameraMove: defaultCameraMove }
       : { nextPanelId: null };
@@ -105,13 +104,12 @@ export class FlowEngineService {
    * Previous panel(s) within a chapter: the sources of edges into the panel,
    * or — in a chapter without edges — the panel before it in reading order.
    */
-  getPreviousInChapter(chapter: Chapter, currentPanelId: string): string[] {
+  getPreviousInChapter(chapter: Chapter, currentPanelId: string, pageFormat: string | null = null): string[] {
     if (!isEdgelessChapter(chapter)) {
       return this.getPreviousPanels(chapter.graph, currentPanelId);
     }
-    const order = chapterReadingOrder(chapter);
-    const index = order.indexOf(currentPanelId);
-    return index > 0 ? [order[index - 1]] : [];
+    const previous = previousInReadingOrder(chapter, currentPanelId, pageFormat);
+    return previous ? [previous] : [];
   }
 
   /**

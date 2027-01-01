@@ -14,7 +14,7 @@ export type EmbedStateShell = Pick<
   PlayerShellComponent,
   'currentChapter' | 'currentPage' | 'getCurrentPanelId' | 'coverVisible' | 'viewMode' | 'visitedPanelIds' | 'paywallVisible' | 'paywallGate'
 > &
-  Partial<Pick<PlayerShellComponent, 'scopedChapterId' | 'chapterCompleted' | 'autoplayRunning'>>;
+  Partial<Pick<PlayerShellComponent, 'scopedChapterId' | 'chapterCompleted' | 'autoplayRunning' | 'activePageFormat'>>;
 
 /** What the host app knows beyond the shell. */
 export interface EmbedStateExtras {
@@ -82,7 +82,7 @@ export class EmbedStateService {
     const completed = shell?.chapterCompleted === true;
     let percent = 0;
     if (chapter) {
-      const reachable = chapterReadingOrder(chapter);
+      const reachable = chapterReadingOrder(chapter, shell?.activePageFormat ?? null);
       if (reachable.length) {
         const inChapter = new Set(reachable);
         const seen = new Set((shell?.visitedPanelIds ?? []).filter((id) => inChapter.has(id)));

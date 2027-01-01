@@ -37,6 +37,16 @@ describe('boot cover', () => {
     expect(present()).toBeFalse();
   });
 
+  for (const view of ['pw-scroll-view', 'pw-canvas-stage']) {
+    it(`leaves when the player opens in ${view}`, async () => {
+      boot();
+      releaseBootCover(document, 5000);
+      host.appendChild(document.createElement(view));
+      await new Promise((r) => setTimeout(r, 0)); // MutationObserver callback
+      expect(present()).toBeFalse();
+    });
+  }
+
   it('stays until the player cover image has loaded, then leaves after paint', async () => {
     boot();
     releaseBootCover(document, 5000);
